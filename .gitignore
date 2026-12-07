@@ -1,0 +1,24 @@
+# Derleme çıktıları
+target/
+*.class
+*.jar
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Gizli / yerel dosyalar
+.env
+CLAUDE.md
+.claude/settings.local.json
+
+# İşletim sistemi
+Thumbs.db
+.DS_Store
+
+# Başka öğrencilerin teslim ettiği örnek raporlar (yalnızca yerelde dursun)
+docs/referans/BSM401_Tasarim_*.pdf
+
+# Word geçici dosyaları
+~$*.docx

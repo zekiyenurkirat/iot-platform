@@ -1,0 +1,26 @@
+Altyapi dogrulama - 2026-12-07 23:45
+
+# docker compose ps -a
+NAME             STATUS                      PORTS
+iot-kafka        Up 57 seconds (healthy)     0.0.0.0:9092->9092/tcp, [::]:9092->9092/tcp
+iot-kafka-init   Exited (0) 48 seconds ago   
+iot-mosquitto    Up 57 seconds (healthy)     0.0.0.0:1883->1883/tcp, [::]:1883->1883/tcp
+iot-postgres     Up 57 seconds (healthy)     0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp
+
+# Kafka topic
+Topic: sensor.readings	TopicId: OP5hSemCRFSEO3TLniQvgA	PartitionCount: 3	ReplicationFactor: 1	Configs: 
+	Topic: sensor.readings	Partition: 0	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+	Topic: sensor.readings	Partition: 1	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+	Topic: sensor.readings	Partition: 2	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+
+# PostgreSQL surumu
+PostgreSQL 16.14 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+
+# MQTT yayin/abonelik testi (test/ilk konusu)
+gonderilen: merhaba-iot
+alinan: merhaba-iot
+
+# Bellek kullanimi
+iot-postgres: 54.82MiB / 7.609GiB
+iot-mosquitto: 2.699MiB / 7.609GiB
+iot-kafka: 413.4MiB / 7.609GiB
