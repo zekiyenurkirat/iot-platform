@@ -54,3 +54,34 @@ bölümünde gerçek sürümler yazılmalı.
 | --- | --- | --- | --- |
 | MQTT sürümü | 5.0 (kaynak [1]) | 3.1.1 (ISO/IEC 20922) | Paho mqttv3 istemcisi olgun, manuel onay ve kalıcı oturum destekliyor |
 | TLS | "zaman kalırsa eklenecek" | MQTT ve REST API için 3. rapor kapsamında zorunlu | Projenin güvenlik iddiası |
+
+## DY-4: U3 sensör simülatöründe alınan kararlar (U3-1 ... U3-12)
+
+Tasarımla **çelişen** bir değişiklik yoktur: F1–F3 (ayarlanabilir sensör sayısı ve hız, Tablo 4.1 alanları, mükerrer
+modu) ve "yük üretimi simülatörle yapılır" kararı aynen geçerlidir. Aşağıdakiler 2. raporda olmayan, uygulama sırasında
+verilen yeni kararlardır (ayrıntı: `docs/adr/0003-sensor-simulatoru.md`, problemler: `docs/karsilasilan-problemler-notlari.md`).
+
+| No | Karar | 2. raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U3-1 | `--rate` toplam mesaj/sn (mükerrer dahil) | belirtilmemişti | Brokera binen gerçek yük budur | Yalnızca benzersiz mesaj sayısı |
+| U3-2 | Yayıncıda `cleanSession=true`, bellekte kalıcılık, otomatik yeniden bağlanma kapalı | yok | Dosya bırakmaz; sessiz yeniden bağlanma mesajı gizlice tekrarlayabilir | Dosya kalıcılığı, otomatik yeniden bağlanma |
+| U3-3 | Seed yalnızca değerleri ve mükerrer kararını belirler; eventId her zaman rastgele UUID | seed yoktu | Aynı seed'li iki çalıştırma veritabanında mükerrer sayılmasın | eventId'yi seed'den türetmek |
+| U3-4 | Yayın hatası yeniden denenmez; `hata` ve `onaysız` sayaçları tutulur | yoktu | Simülatör ölçüm aracıdır; yeniden deneme gönderilen sayısını belirsizleştirir ve istemeden mükerrer üretir | Uygulama düzeyinde yeniden deneme |
+| U3-5 | Bitişte zaman sınırlı PUBACK bekleme; Ctrl+C kancası; sonuç TAMAM / YARIDA KESİLDİ / SORUN VAR; çıkış kodları 0 / 1 / 2 / 3 / 130 | yoktu | Bilerek yapılan temiz durdurma hata değildir | İkili (temiz / değil) sonuç |
+| U3-6 | `--summary-file` ile JSON özet | yoktu | U7'de veritabanı sayılarıyla karşılaştırılacak | Yalnızca ekran günlüğü |
+| U3-7 | Parola yalnızca `MQTT_PASSWORD` ortam değişkeninden; `--password` benzeri parametreler reddedilir | yoktu | Komut satırı süreç listesinde ve komut geçmişinde görünür | Komut satırı parametresi |
+| U3-8 | Paho mqttv3 1.2.5 sürümü sabitlendi; CVE denetimi yapıldı (1.2.5 etkilenmez; kayıt CVE-2019-11777 yalnızca 1.2.1'den öncesini etkiler) | yoktu | Spring Boot BOM'u yönetmiyor; CVE TLS ana bilgisayar adı doğrulamasıyla ilgili | Paho v5 istemcisi, Spring Integration MQTT |
+| U3-9 | Konsol çıktısına UTF-8 zorlanmaz (`stdout.encoding` varsayılanı); JSON özet UTF-8 (P1) | yoktu | Varsayılan Windows PowerShell 5.1'de Türkçe harfler bozuluyordu | Zorla UTF-8 |
+| U3-10 | `scripts/run-simulator.ps1`: gerçek `java.exe`'yi `JAVA_HOME` üzerinden çağırır (P3) | yoktu | PATH'teki Oracle `javapath` yönlendiricisi Ctrl+C'de çıkış kodunu ve özeti bozuyordu | PATH'teki `java` komutu |
+| U3-11 | Birimler `C`, `%`, `mm/s`; normal ve anomali değer aralıkları | yoktu | U4'te eşikler bu aralıklarla uyumlu seçilecek | — |
+| U3-12 | Mükerrer taklidi yalnızca bitişik ve bayt bayt aynı yeniden gönderimdir; araya karışmış ve gecikmeli mükerrer, U7'ye T-D testi olarak eklendi | yoktu | Gerçekte mükerrer geç ve başka mesajların arasında gelebilir | Simülatöre gecikmeli mükerrer modu (U6'da karar) |
+
+**Sayaç notu.** Proje belgesindeki dört sayaç (gönderilen benzersiz, gönderilen mükerrer, kaydedilen, reddedilen)
+U3 ve sonraki adımlar arasında bölünür. U3'ün payı: gönderilen benzersiz, gönderilen mükerrer, onaylanan (PUBACK),
+hata ve onaysız sayaçları (simülatör tarafı). "Kaydedilen" ve "reddedilen" (ve mükerrer olarak atılan) sayaçları veri alım
+ve işleme servislerindedir (U5, U6); raporda "dört sayaç U3'te tamam" denmez. PUBACK toplamı mükerrerleri de içerir
+(ör. 12 = 10 benzersiz + 2 mükerrer); veritabanı satır sayısıyla karşılaştırılacak değer benzersiz gönderilen sayısıdır
+ve kesin eşitlik için hata ile onaysız sayaçlarının 0 olması gerekir.
+
+**Doğrulama kanıtı.** Testlerin kuralları gerçekten koruduğu, bilerek bozulan 10 satırla gösterildi; her denemede en az bir
+test kırıldı (`docs/test-results/04-mutasyon-denemeleri.md`).

@@ -13,7 +13,8 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   kullanılıyor. JSON özet dosyası konsoldan bağımsız olarak UTF-8 kaldı. UTF-8 konsolu olanlar için isteğe bağlı
   `-Dstdout.encoding=UTF-8` seçeneği `--help` çıktısında belirtildi.
 - **Ders:** Çıktı kodlaması, çıktının gösterileceği ortama bırakılmalı; dosya biçimleri ise sabit (UTF-8) olmalı.
-  Kanıt: özetin varsayılan PowerShell'de ek ayar olmadan doğru görünen ekran görüntüsü.
+  Bu problemin "önce" ekran görüntüsü alınmadı; raporda metinle anlatılır. "Sonra" durumunda Türkçe harflerin düzgün
+  göründüğü ekran görüntüleri: `docs/screenshots/07-simulator-ozet-tamam.png`, `09-simulator-ctrl-c-gercek-java.png`.
 
 ## P2. Ctrl+C ile temiz durdurmanın "SORUN VAR" sayılması (U3)
 
@@ -21,7 +22,11 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   yazılıyordu.
 - **Neden:** Sonuç yalnızca "temiz mi, değil mi" ikilisiyle değerlendiriliyordu; bilerek durdurma "değil" tarafına düşüyordu.
 - **Çözüm:** Üç durumlu değerlendirme: TAMAM (0), YARIDA KESİLDİ (130), SORUN VAR (1). Hata veya onaysız mesaj
-  varsa kesilme olsa bile SORUN VAR kalır. Üç kombinasyon birim testle kilitlendi.
+  varsa kesilme olsa bile SORUN VAR kalır. Üç kombinasyon birim testle kilitlendi; çıkış kodunu 130'dan 1'e bozan
+  mutasyon iki testi, "kesilme sorun sayılır" mutasyonu üç testi kırdı (`docs/test-results/04-mutasyon-denemeleri.md`,
+  M7 ve M8).
+- **Kanıt:** "önce": `docs/screenshots/10-simulator-ctrl-c-sorun-var-eski.png` (hatasız kesilmeye `SORUN VAR`
+  yazıyor). "Sonra": `09-simulator-ctrl-c-gercek-java.png` ve `11-simulator-ctrl-c-betik.png` (`YARIDA KESİLDİ`, kod 130).
 
 ## P3. Windows'ta Ctrl+C: kabuk çıkış kodunu ve özeti yanlış gördü (U3)
 
@@ -44,15 +49,17 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Sonuç:** Programın davranışı doğru; sorun Windows'taki java yönlendiricisinde. Düzeltilemeyen değil, belgelenen bir
   ortam sınırlamasıdır. Yardım metnine not eklendi. Docker'da (U11) bu yönlendirici olmadığından etkilenmez.
 - **Türkçe harf bozulması (varsayım, desteklendi):** Yönlendiriciyle özetin harfleri bozuk çıkmıştı
-  (`docs/screenshots/08-...`). Varsayım: istem özetten önce dönünce konsol kod sayfası değişiyor ve geç yazılan
-  özet yanlış çözülüyor. Aynı Windows PowerShell 5.1'de gerçek `java.exe` ile özet istemden önce eksiksiz yazıldı,
-  harfler düzgün çıktı, `$LASTEXITCODE` 130 oldu (`docs/screenshots/09-...`). Bu varsayımla tutarlıdır; ama tek bir
-  gözlemdir ve kod sayfasının gerçekten değiştiği ayrıca ölçülmedi.
+  (`docs/screenshots/08-simulator-ctrl-c-javapath-sorunu.png`). Varsayım: istem özetten önce dönünce konsol kod
+  sayfası değişiyor ve geç yazılan özet yanlış çözülüyor. Aynı Windows PowerShell 5.1'de gerçek `java.exe` ile özet
+  istemden önce eksiksiz yazıldı, harfler düzgün çıktı, `$LASTEXITCODE` 130 oldu
+  (`09-simulator-ctrl-c-gercek-java.png`). Bu varsayımla tutarlıdır; ama tek bir gözlemdir ve kod sayfasının gerçekten
+  değiştiği ayrıca ölçülmedi.
 - **Çözüm:** `scripts/run-simulator.ps1` simülatörü `%JAVA_HOME%\bin\java.exe` ile çalıştırır ve parametreleri
   aynen geçirir; yönlendirici sorunu yüzünden vardır, JAVA_HOME tanımsızsa açık hata verir (bu makinede JAVA_HOME
   tanımlı değildi; betik bunu bildirir ve `setx` komutunu gösterir). Betik de PowerShell olduğundan Ctrl+C onu durdurur; çıkış kodu
   `try/finally` içinde iletilir (otomatik Ctrl+C deneyinde betik özetten sonra bitti ve 130 verdi). 3. rapordaki
-  simülatör komutları bu betikle verilir.
+  simülatör komutları bu betikle verilir. Kanıt: `11-simulator-ctrl-c-betik.png` (betikle Ctrl+C: özet istemden önce,
+  `SONUÇ: YARIDA KESİLDİ (çıkış kodu 130)`, `$LASTEXITCODE` 130).
 
 ## P4. Ortam ve araç sorunları (U2, kısa)
 
