@@ -28,7 +28,7 @@ docker compose ps -a
 `kafka-init` servisi `sensor.readings` topic'ini oluşturup kapanır; `flyway` işi veritabanı göçlerini (tablolar, eşikler,
 kullanıcılar) uygulayıp kapanır. İkisinde de `Exited (0)` görmek normaldir.
 
-Durdurmak için `docker compose down` (Kafka ve PostgreSQL verisi korunur). Kafka ve PostgreSQL verisini de **silmek** için
+Durdurmak için `docker compose down` (Kafka, PostgreSQL ve Mosquitto verisi korunur). Bu verilerin hepsini **silmek** için
 `docker compose down -v`. Veritabanı parolası yalnızca veritabanı ilk oluşturulurken okunur; `.env`'de değiştirirseniz
 `down -v` gerekir.
 

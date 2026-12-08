@@ -1,8 +1,8 @@
 # IoT Platformu - altyapı servisleri (Mosquitto, Kafka KRaft, PostgreSQL, Flyway)
 # Önce .env dosyasını oluşturun (şablon: .env.example). Gizli değerler .env'den gelir, depoya girmez.
 # Başlatmak için:  docker compose up -d
-# Durdurmak için:  docker compose down        (veri korunur: Kafka ve PostgreSQL diskleri durur)
-#                  docker compose down -v     (Kafka ve PostgreSQL verisini de SİLER)
+# Durdurmak için:  docker compose down        (veri korunur: Kafka, PostgreSQL ve Mosquitto diskleri durur)
+#                  docker compose down -v     (Kafka, PostgreSQL ve Mosquitto verisini de SİLER)
 
 services:
   # MQTT broker: sensörler buraya mesaj yollar
@@ -13,6 +13,8 @@ services:
       - "1883:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      # Kalıcılık (oturumlar, kuyruklar): broker yeniden başlayınca kaybolmasın (mosquitto.conf, ADR-0006)
+      - mosquittodata:/mosquitto/data
     healthcheck:
       test: ["CMD-SHELL", "mosquitto_sub -h localhost -t '$$SYS/broker/uptime' -C 1 -W 3 || exit 1"]
       interval: 10s
@@ -118,3 +120,4 @@ services:
 volumes:
   pgdata:
   kafkadata:
+  mosquittodata:
