@@ -14,6 +14,7 @@ import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.MqttException;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
+import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
 
 /**
  * Eclipse Paho (mqttv3, MQTT 3.1.1) ile asenkron yayın.

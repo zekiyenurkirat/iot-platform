@@ -1,12 +1,13 @@
-package tr.edu.sakarya.iot.simulator;
+package tr.edu.sakarya.iot.common.mqtt;
 
 import java.util.Objects;
 
 /**
  * MQTT bağlantı ayarlarının TEK yeri: sunucu, port, kullanıcı adı ve parola.
  *
- * <p>U9'da TLS eklenirken değişecek yerler yalnızca burası ({@link #serverUri()}, şema tcp:// yerine ssl://)
- * ve {@code PahoMessagePublisher.connectOptions} olacak; simülatörün geri kalanı bu ayarları bilmez.
+ * <p>Simülatör ve veri alım servisi aynı ayarı kullanır (bu yüzden common modülünde). U9'da TLS eklenirken değişecek
+ * yerler yalnızca burası ({@link #serverUri()}, şema tcp:// yerine ssl://) ve istemcilerin Paho bağlantı
+ * seçenekleri olacak; geri kalan kod bu ayarları bilmez.
  *
  * <p>Parola asla komut satırından alınmaz (süreç listesinde ve kabuk geçmişinde görünür), ortam değişkeninden
  * okunur. {@link #toString()} parolayı gizler, böylece yanlışlıkla loga yazılsa bile sızmaz.

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.junit.jupiter.api.Test;
+import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
 
 /** Gerçek broker gerektirmeyen Paho testleri: bağlantı seçenekleri ve bağlantısız davranış. Broker testi U10'da. */
 class PahoMessagePublisherTest {

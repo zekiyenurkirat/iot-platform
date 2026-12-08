@@ -1,4 +1,4 @@
-package tr.edu.sakarya.iot.simulator;
+package tr.edu.sakarya.iot.common.mqtt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -7,6 +7,7 @@ import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
 
 /**
  * Giriş noktası: parametreleri okur, parçaları birleştirir, çalıştırır, özeti yazar.
