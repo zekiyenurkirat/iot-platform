@@ -1,0 +1,51 @@
+﻿<#
+.SYNOPSIS
+  Sensör simülatörünü %JAVA_HOME%\bin\java.exe ile çalıştırır; parametreleri aynen simülatöre geçirir.
+
+.DESCRIPTION
+  Neden var: PATH'teki "C:\Program Files\Common Files\Oracle\Java\javapath\java.exe" gerçek JVM değil, bir
+  yönlendiricidir (gerçek JVM'i alt süreç olarak başlatır). Ctrl+C'de kabuk yönlendiriciyi bekler; istem özet
+  yazılmadan döner ve çıkış kodu 130 yerine 0xC000013A olarak görünür (docs/karsilasilan-problemler-notlari.md, P3).
+  Bu betik gerçek java.exe'yi doğrudan çağırır.
+
+  Çıkış kodları: simülatörün kodları aynen döner (0, 1, 2, 3, 130). Betiğin kendi hata kodu 4'tür
+  (JAVA_HOME tanımsız/hatalı ya da jar yok).
+
+  Not: Bu dosya BOM'lu UTF-8 kaydedilmiştir; Windows PowerShell 5.1 BOM'suz dosyayı ANSI sanıp Türkçe harfleri bozar.
+
+.EXAMPLE
+  .\scripts\run-simulator.ps1 --devices=3 --rate=5 --count=100
+#>
+
+$ErrorActionPreference = "Stop"
+
+function Stop-WithError([string]$message) {
+    [Console]::Error.WriteLine("HATA: $message")
+    exit 4
+}
+
+if ([string]::IsNullOrWhiteSpace($env:JAVA_HOME)) {
+    Stop-WithError ("JAVA_HOME tanımlı değil. Bir kez ayarlayın (JDK 21 klasörünüzü yazın), sonra YENİ bir terminal açın:`n" +
+        '  setx JAVA_HOME "C:\Program Files\Java\jdk-21.0.10"')
+}
+
+$java = Join-Path $env:JAVA_HOME "bin\java.exe"
+if (-not (Test-Path -LiteralPath $java -PathType Leaf)) {
+    Stop-WithError "JAVA_HOME altında bin\java.exe bulunamadı: $java"
+}
+
+$target = Join-Path $PSScriptRoot "..\simulator\target"
+$jar = Get-ChildItem -LiteralPath $target -Filter "simulator-*.jar" -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if (-not $jar) {
+    Stop-WithError "Simülatör jar'ı bulunamadı ($target). Önce proje kökünde: .\mvnw.cmd -B verify"
+}
+
+# Ctrl+C betiği durdurur ama java özeti yazıp bitene kadar beklenir; çıkış kodu finally içinde iletilir,
+# yoksa Ctrl+C'de "exit" satırına hiç varılmaz ve kod kaybolur.
+try {
+    & $java -jar $jar.FullName @args
+}
+finally {
+    exit $LASTEXITCODE
+}
