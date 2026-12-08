@@ -2,3 +2,6 @@
 *.conf text eol=lf
 docker-compose.yml text eol=lf
 *.sh text eol=lf
+# Maven Wrapper betikleri: satir sonu Windows uzerinde bozulmasin (Docker/Linux derlemesinde mvnw calismali)
+mvnw text eol=lf
+*.cmd text eol=crlf
