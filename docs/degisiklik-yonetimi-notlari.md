@@ -85,3 +85,26 @@ ve kesin eşitlik için hata ile onaysız sayaçlarının 0 olması gerekir.
 
 **Doğrulama kanıtı.** Testlerin kuralları gerçekten koruduğu, bilerek bozulan 10 satırla gösterildi; her denemede en az bir
 test kırıldı (`docs/test-results/04-mutasyon-denemeleri.md`).
+
+## DY-5: U4 veritabanı ve altyapı kararları (U4-1 ... U4-9)
+
+2. raporun ER modeliyle ve başlangıç eşiklerinin Flyway ile yüklenmesi kararıyla **çelişen** bir değişiklik yoktur.
+Aşağıdakiler 2. raporda olmayan, uygulama sırasında verilen kararlar ya da tamamlamalardır (ayrıntı:
+`docs/adr/0004-veritabani-gocleri.md`, `docs/adr/0005-kafka-kalici-disk.md`).
+
+| No | Karar | 2. raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U4-1 | Göçleri ayrı, tek seferlik `flyway` compose işi çalıştırır; SQL `db/migration/` içinde | kimin çalıştıracağı belirtilmemişti | İşleme servisi henüz yok; servisler Flyway bağımlılığı taşımaz; tek sahip çift çalışmayı önler | İşleme servisi / sorgulama API'si çalıştırsın, ayrı Maven modülü |
+| U4-2 | Kullanıcı parolaları Flyway yer tutucusu + `pgcrypto` (BCrypt) ile V3'te hash'lenir; düz parola yalnızca yerel `.env`'de | "parolalar ortam değişkenlerinde" (N4) | Depoda düz parola yok; hash'i Postgres üretir | Hazır hash, Java tabanlı göç, uygulama açılışında oluşturma |
+| U4-3 | ER'ye tamamlama: NOT NULL, `DEFAULT now()`, `thresholds` için iki CHECK, `users.role` CHECK, `alarms(created_at)` indeksi, okunur kısıt adları | ER ve Tablo 4.4'te yok (role kuralı yazılıydı) | Eksik veri yazılmasın; `GET /api/alarms` sorgusu hızlı olsun | Yalnızca raporlanan kısıtlar |
+| U4-4 | Başlangıç eşikleri: TEMPERATURE 10–50, HUMIDITY 20–80, VIBRATION 0–10 | değerler belirtilmemişti | Simülatörün normal aralığı eşiğin içinde, anomali aralığı dışında kalsın | Başka eşik değerleri |
+| U4-5 | V3'e en az 12 karakterlik parola denetimi eklendi | yoktu | Boş yer tutucu değeri boş parolalı kullanıcı üretebilirdi (ölçülerek doğrulandı) | Yalnızca compose'un `:?` denetimi |
+| U4-6 | `docker-compose.yml`'den varsayılan parola kaldırıldı; `.env` zorunlu, `.env.example` depoda | geliştirme parolası compose içindeydi | Bilinen parolaya sessizce düşülmesin | Varsayılan parolayı bırakmak |
+| U4-7 | Flyway imajı 12.4.0 (Spring Boot 4.1.3 ile aynı sürüm) | yoktu | U10 testleriyle aynı sürüm; 13.x çıkmış olsa da bilerek geride | En yeni sürüm |
+| U4-8 | Kafka verisi kalıcı diskte (`kafkadata`), sabit KRaft `CLUSTER_ID` | 1. raporda "Mesajları kalıcı olarak tutan" (Kafka satırı) deniyordu, compose'ta disk yoktu | Rapordaki ifade `docker compose down` sonrasında da doğru olsun | Bind mount; disksiz bırakmak |
+| U4-9 | `.gitattributes`: `*.sql text eol=lf` | yoktu | SQL dosyaları Linux konteynerine bağlanıyor; satır sonu sabit kalsın | Varsayılan |
+
+**Sınırlamalar (raporda açık yazılacak).** V3 yalnızca bir kez çalıştığı için `.env`'deki parola sonradan değişirse
+veritabanındaki parola değişmez (yeni göç ya da yönetim işlemi gerekir). "Kafka mesajları kalıcı olarak tutar" cümlesi
+saklama süresi (varsayılan 168 saat) boyunca geçerlidir ve tek brokerlı, replikasyonsuz yapıda disk kaybı veri kaybıdır.
+Hash'in Spring ile uyumu U8'de gerçek girişle sınanacak.

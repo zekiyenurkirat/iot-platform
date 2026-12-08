@@ -6,6 +6,14 @@ BSM401 Bilgisayar Mühendisliği Tasarımı projesi. Ayrıntılı bilgi için `d
 
 Gereksinim: Docker Desktop.
 
+Önce gizli değerler için `.env` dosyasını oluşturun (depoya girmez):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+`.env` içindeki `DEGISTIR` yazan yerlere parola yazın: yalnızca harf ve rakam, en az 12 karakter.
+
 ```powershell
 docker compose up -d
 docker compose ps -a
@@ -17,11 +25,15 @@ docker compose ps -a
 | Kafka | `localhost:9092` (Docker ağı içinden `kafka:19092`) |
 | PostgreSQL | `localhost:5433`, veritabanı `iotdb`, kullanıcı `iot` |
 
-`kafka-init` servisi `sensor.readings` topic'ini oluşturup kapanır; `Exited (0)` görmek normaldir.
+`kafka-init` servisi `sensor.readings` topic'ini oluşturup kapanır; `flyway` işi veritabanı göçlerini (tablolar, eşikler,
+kullanıcılar) uygulayıp kapanır. İkisinde de `Exited (0)` görmek normaldir.
 
-Durdurmak için `docker compose down`, veritabanı verisini de silmek için `docker compose down -v`.
+Durdurmak için `docker compose down` (Kafka ve PostgreSQL verisi korunur). Kafka ve PostgreSQL verisini de **silmek** için
+`docker compose down -v`. Veritabanı parolası yalnızca veritabanı ilk oluşturulurken okunur; `.env`'de değiştirirseniz
+`down -v` gerekir.
 
 ## Klasörler
 
 `simulator/`, `ingestion-service/`, `processing-service/`, `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
 `docs/adr/` mimari karar kayıtları, `docs/test-results/` rapora girecek test çıktıları.
+`db/migration/` Flyway göçleri (veritabanı şeması), `scripts/` yardımcı betikler ve kanıt komutları.

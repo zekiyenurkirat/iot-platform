@@ -67,3 +67,22 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - Spring Boot 3.5 hattının desteği sona erdiği için Spring Boot 4.1.x seçildi; bu hatta Jackson 3'ün varsayılanı bilinmeyen
   alanları reddetmediğinden bu denetim `ReadingValidator` içinde elle yapıldı (ADR-0002).
 - Windows'ta `/tmp` yolu `C:\tmp` olarak çözüldüğünden, deneme sırasında depo dışında bir dosya oluştu; elle temizlendi.
+
+## P5. Türkçe yerel ayarda PowerShell `-match` büyük `I` harfini kaçırıyor (U4)
+
+- **Belirti:** `.env` okuyan betik `POSTGRES_PASSWORD` satırını okuyor, ama `ADMIN_PASSWORD` ve `VIEWER_PASSWORD` satırlarını
+  okumuyordu ("üç parola da tanımlı olmalı" hatası). Üç anahtarın ortak noktası: adlarında `I` harfi var.
+- **Neden (ölçülerek doğrulandı):** Yerel ayar `tr-TR`. PowerShell'in `-match` operatörü varsayılan olarak büyük/küçük
+  harfe duyarsızdır ve bu modda Türkçe kültürde `[A-Z]` aralığı `I` harfiyle eşleşmedi: `'ADMIN_PASSWORD=x' -match '^[A-Z_]+='`
+  `False`, aynı ifade `-cmatch` (duyarlı eşleşme) ile `True` verdi. Sebebi Türkçedeki noktalı/noktasız `i` ile `I` ilişkisidir.
+- **Çözüm:** Büyük harfli anahtar adları okunurken `-cmatch` kullanıldı (`scripts/parola-sizinti-kontrolu.ps1`).
+- **Ders:** Bu hata sessizdir; eksik anahtar "yok" olarak görünür. Bir tarayıcı betiğinin "0 bulundu" demesi tek başına
+  kanıt değildir: betiğe taranan satır sayısı da yazdırıldı ve geçici bir dosyaya parola konarak tarayıcının sızıntıyı
+  gerçekten yakaladığı gösterildi (pozitif kontrol: 1 eşleşme, sonra dosya silindi).
+
+## P6. `git ls-files` Türkçe karakterli dosya adlarını tırnaklı verir (U4)
+
+- **Belirti:** Betik, `git ls-files` çıktısındaki yolları `Test-Path` ile denerken "Yolda geçersiz karakterler var" hatası
+  verdi (dosya: `Bilgisayar_Tasarımı_Formu.docx`).
+- **Neden:** Git, ASCII dışı karakter içeren yolları tırnak içinde ve sekizlik (octal) kaçışla yazar; PowerShell bunu gerçek yola çeviremez.
+- **Çözüm:** Dosya listesi `Get-ChildItem -Recurse` ile doğrudan alındı (`.git`, `target` vb. hariç, yalnızca metin uzantıları).
