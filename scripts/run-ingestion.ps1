@@ -44,9 +44,18 @@ if (-not $jar) {
     Stop-WithError "Veri alım servisi jar'ı bulunamadı ($target). Önce proje kökünde: .\mvnw.cmd -B verify"
 }
 
+# Kafka istemcisi Java NIO Selector kullanır; Windows'ta JDK 21 bunun için TEMP klasöründe bir Unix domain socket
+# açar. Bu makinede TEMP (AppData\Local\Temp) altında bu bağlantı "Unable to establish loopback connection / Invalid
+# argument: connect" hatasıyla başarısız oldu; proje içindeki .tmp klasörüyle çalışıyor (problem notları P8).
+$socketDir = Join-Path $PSScriptRoot "..\.tmp"
+New-Item -ItemType Directory -Force -Path $socketDir | Out-Null
+$socketDir = (Resolve-Path -LiteralPath $socketDir).Path
+
 # Ctrl+C servisi durdurur ama özet yazılıp java bitene kadar beklenir; çıkış kodu finally içinde iletilir
 try {
-    & $java -Xmx256m -Duser.timezone=UTC -jar $jar.FullName @args
+    # "-Duser.timezone=UTC" TIRNAK İÇİNDE olmalı: Windows PowerShell 5.1 tırnaksız -Dx.y=z argümanını noktadan bölüp
+    # Java'ya iki parça verir ("main class .timezone=UTC bulunamadı" hatası, problem notları P7)
+    & $java -Xmx256m "-Duser.timezone=UTC" "-Djdk.net.unixdomain.tmpdir=$socketDir" -jar $jar.FullName @args
 }
 finally {
     exit $LASTEXITCODE

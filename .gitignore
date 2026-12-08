@@ -50,3 +50,6 @@ tools/plantuml.jar
 
 # Öğrencinin kişisel çalışma planı (rapora/depoya girmez)
 docs/ADIMLAR_U2-U13.md
+
+# Java Unix-socket geçici klasörü (scripts/run-ingestion.ps1)
+.tmp/

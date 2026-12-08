@@ -55,7 +55,7 @@ public final class IngestionMain {
         try {
             sink = new KafkaReadingSink(config);
         } catch (RuntimeException e) {
-            log.error("Kafka üreticisi oluşturulamadı: {}", e.toString());
+            log.error("Kafka üreticisi oluşturulamadı (iç neden aşağıda)", e);
             return 1;
         }
 
