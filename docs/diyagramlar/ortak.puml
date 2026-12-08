@@ -1,0 +1,9 @@
+' Tüm diyagramlar için ortak görünüm ayarları (siyah-beyaz baskıya uygun)
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam dpi 200
+skinparam roundcorner 8
+skinparam ArrowFontSize 11
+skinparam padding 3

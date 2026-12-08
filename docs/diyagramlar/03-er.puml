@@ -1,0 +1,54 @@
+@startuml
+!include ortak.puml
+hide circle
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 50
+
+entity "thresholds" as TH {
+  * sensor_type : varchar <<PK>>
+  --
+  min_value : double precision
+  max_value : double precision
+  updated_at : timestamptz
+}
+
+entity "devices" as DV {
+  * device_id : varchar <<PK>>
+  --
+  sensor_type : varchar <<FK>>
+  unit : varchar
+  created_at : timestamptz
+}
+
+entity "readings" as RD {
+  * id : bigserial <<PK>>
+  --
+  event_id : uuid <<UNIQUE>>
+  device_id : varchar <<FK>>
+  value : double precision
+  measured_at : timestamptz
+  received_at : timestamptz
+}
+
+entity "alarms" as AL {
+  * id : bigserial <<PK>>
+  --
+  reading_id : bigint <<FK, UNIQUE>>
+  message : varchar
+  created_at : timestamptz
+}
+
+entity "users" as US {
+  * id : bigserial <<PK>>
+  --
+  username : varchar <<UNIQUE>>
+  password_hash : varchar
+  role : varchar
+}
+
+TH ||-right-o{ DV : "eşik tanımı"
+DV ||-down-o{ RD : "üretir"
+RD ||-right-o| AL : "tetikler"
+US -[hidden]right- RD
+@enduml

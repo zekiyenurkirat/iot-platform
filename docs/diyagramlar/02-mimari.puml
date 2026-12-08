@@ -1,0 +1,23 @@
+@startuml
+!include ortak.puml
+
+actor "Kullanıcı" as U
+
+package "Docker Compose ağı" {
+  component "Sensör\nSimülatörü" as SIM
+  queue "Mosquitto\n(MQTT broker)" as MQ
+  component "Veri Alım\nServisi" as ING
+  queue "Kafka (KRaft)\ntopic: sensor.readings\n3 bölüm" as KF
+  component "İşleme\nServisi" as PRC
+  database "PostgreSQL\nevent_id UNIQUE" as DB
+  component "Sorgulama API\nSpring Security + JWT" as API
+}
+
+SIM -right-> MQ : "MQTT\n(QoS 1)"
+MQ -right-> ING : "abonelik"
+ING -down-> KF : "acks=all\nidempotent\nproducer"
+KF -left-> PRC : "tüketici grubu"
+PRC -left-> DB : "INSERT ... ON CONFLICT\n(event_id) DO NOTHING"
+API -up-> DB : "okuma"
+U -right-> API : "HTTP + JWT"
+@enduml

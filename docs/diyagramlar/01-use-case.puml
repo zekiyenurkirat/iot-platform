@@ -1,0 +1,29 @@
+@startuml
+!include ortak.puml
+left to right direction
+
+actor "Sanal Sensör\n(Simülatör)" as S
+actor "Kullanıcı\n(VIEWER)" as V
+actor "Yönetici\n(ADMIN)" as A
+
+rectangle "IoT Veri Toplama ve İzleme Platformu" {
+  usecase "UC1\nSensör verisi gönder" as UC1
+  usecase "UC2\nMükerrer mesaj gönder\n(test modu)" as UC2
+  usecase "UC3\nGiriş yap\n(JWT al)" as UC3
+  usecase "UC4\nZaman aralığına göre\nokumaları sorgula" as UC4
+  usecase "UC5\nCihaz listesini ve\nson değeri sorgula" as UC5
+  usecase "UC6\nAlarmları listele" as UC6
+  usecase "UC7\nEşik değerlerini\ngüncelle" as UC7
+}
+
+S --> UC1
+S --> UC2
+UC2 .> UC1 : <<extend>>
+
+V --> UC3
+V --> UC4
+V --> UC5
+V --> UC6
+A --> UC7
+A -|> V
+@enduml

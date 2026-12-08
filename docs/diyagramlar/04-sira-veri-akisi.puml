@@ -1,0 +1,39 @@
+@startuml
+!include ortak.puml
+autonumber
+hide footbox
+skinparam sequenceMessageAlign center
+
+participant "Simülatör" as SIM
+participant "Mosquitto" as MQ
+participant "Veri Alım" as ING
+participant "Kafka" as KF
+participant "İşleme" as PRC
+participant "PostgreSQL" as DB
+
+SIM -> MQ : PUBLISH\n(QoS 1, eventId)
+MQ --> SIM : PUBACK
+MQ -> ING : PUBLISH
+ING -> ING : şemayı doğrula
+
+alt geçerli
+  ING -> KF : send(key=deviceId)\nacks=all
+  KF --> ING : onay
+else geçersiz
+  ING -> ING : reddet, logla
+end
+
+PRC -> KF : poll()
+KF --> PRC : mesaj
+PRC -> DB : BEGIN
+PRC -> DB : INSERT readings\nON CONFLICT (event_id)\nDO NOTHING
+alt yeni kayıt
+  opt değer eşik dışında
+    PRC -> DB : INSERT alarms
+  end
+else mükerrer
+  PRC -> PRC : sayaç artır
+end
+PRC -> DB : COMMIT
+PRC -> KF : offset commit
+@enduml

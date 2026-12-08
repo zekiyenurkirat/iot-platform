@@ -1,0 +1,33 @@
+@startuml
+!include ortak.puml
+autonumber
+hide footbox
+skinparam sequenceMessageAlign center
+
+actor "Kullanıcı" as U
+participant "Sorgulama API" as API
+database "PostgreSQL" as DB
+
+U -> API : POST /api/auth/login\n(kullanıcı adı, parola)
+API -> DB : kullanıcıyı oku
+DB --> API : password_hash, rol
+API -> API : parolayı doğrula,\nJWT üret ve imzala
+API --> U : 200 OK + JWT
+
+== Korumalı kaynağa erişim ==
+
+U -> API : GET /api/devices/{id}/readings\nAuthorization: Bearer <JWT>
+API -> API : imza ve süreyi doğrula
+alt belirteç yok, geçersiz veya süresi dolmuş
+  API --> U : 401 Unauthorized
+else belirteç geçerli
+  API -> API : rolü kontrol et
+  alt rol yetersiz (örn. VIEWER, PUT /api/thresholds)
+    API --> U : 403 Forbidden
+  else rol yeterli
+    API -> DB : sorgula
+    DB --> API : okumalar
+    API --> U : 200 OK + JSON
+  end
+end
+@enduml

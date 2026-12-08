@@ -1,0 +1,30 @@
+@startuml
+!include ortak.puml
+skinparam activityBorderColor black
+
+start
+:Kafka'dan mesaj oku;
+if (JSON okunabiliyor mu?) then (hayır)
+  :Hatalı mesajı logla,\noffset ilerlet;
+  stop
+else (evet)
+endif
+:BEGIN;
+:Cihazı kaydet (yoksa)\nINSERT readings\nON CONFLICT (event_id) DO NOTHING;
+if (Satır eklendi mi?) then (evet)
+  if (Değer eşik dışında mı?) then (evet)
+    :Alarm kaydı oluştur;
+  else (hayır)
+  endif
+else (hayır, mükerrer)
+  :Mükerrer sayacını artır;
+endif
+if (Veritabanı işlemi başarılı mı?) then (evet)
+  :COMMIT;
+  :Kafka offset commit;
+else (hayır)
+  :ROLLBACK;
+  :Offset ilerletme,\nmesajı yeniden dene;
+endif
+stop
+@enduml
