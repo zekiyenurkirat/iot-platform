@@ -1,6 +1,5 @@
 # ADR-0001: Altyapı servislerinin seçimi ve yapılandırması
 
-- Tarih: 2026-12-07
 - Durum: Kabul edildi
 
 ## Bağlam

@@ -1,6 +1,6 @@
 # Doğrulanmış kaynaklar (rapor kaynakçası için)
 
-Her kaynak, 2026-12-08 tarihinde bağlantısı açılarak (HTTP 200) ve künyesi kaynağın kendi metninden
+Her kaynak, bağlantısı açılarak (HTTP 200) ve künyesi kaynağın kendi metninden
 kontrol edilerek eklenmiştir. Rapora yalnızca bu listeden (ve ileride aynı yöntemle doğrulananlardan)
 kaynak girer. "Raporlarda kullanım" sütunu, kaynağın hangi iddiayı desteklediğini gösterir.
 
