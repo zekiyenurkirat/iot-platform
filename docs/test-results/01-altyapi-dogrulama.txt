@@ -1,4 +1,4 @@
-Altyapi dogrulama - 2026-12-07 23:45
+Altyapi dogrulama
 
 # docker compose ps -a
 NAME             STATUS                      PORTS
