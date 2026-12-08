@@ -1,0 +1,62 @@
+# Karşılaşılan Problemler (3. ara rapor için notlar)
+
+Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham maddesidir. Yalnızca gerçekten yaşananlar yazılır.
+
+## P1. Windows PowerShell 5.1'de Türkçe harflerin bozuk görünmesi (U3)
+
+- **Belirti:** Simülatör özeti varsayılan Windows PowerShell 5.1'de `Simülatör` yerine `Sim╝lat├Âr` gibi görünüyordu.
+- **Neden:** Konsol çıktısı kodda zorla UTF-8 yapılmıştı; PowerShell 5.1 konsolu ise başka bir kod sayfasıyla
+  çalışıyor. Baytlar UTF-8 yazılıyor, konsol başka biçimde okuyor.
+- **Geçici çözüm (kullanıcı tarafında):** `[Console]::OutputEncoding` UTF-8 yapılınca düzeliyordu; ama bu her
+  kullanıcıdan ek ayar istemek demekti.
+- **Kalıcı çözüm:** Kodda UTF-8 zorlaması kaldırıldı; Java 21'in `stdout.encoding` varsayılanı (konsolun kod sayfası)
+  kullanılıyor. JSON özet dosyası konsoldan bağımsız olarak UTF-8 kaldı. UTF-8 konsolu olanlar için isteğe bağlı
+  `-Dstdout.encoding=UTF-8` seçeneği `--help` çıktısında belirtildi.
+- **Ders:** Çıktı kodlaması, çıktının gösterileceği ortama bırakılmalı; dosya biçimleri ise sabit (UTF-8) olmalı.
+  Kanıt: özetin varsayılan PowerShell'de ek ayar olmadan doğru görünen ekran görüntüsü.
+
+## P2. Ctrl+C ile temiz durdurmanın "SORUN VAR" sayılması (U3)
+
+- **Belirti:** Kullanıcı Ctrl+C ile durdurunca hata ve onaysız mesaj 0 olduğu halde "SONUÇ: SORUN VAR (çıkış kodu 1)"
+  yazılıyordu.
+- **Neden:** Sonuç yalnızca "temiz mi, değil mi" ikilisiyle değerlendiriliyordu; bilerek durdurma "değil" tarafına düşüyordu.
+- **Çözüm:** Üç durumlu değerlendirme: TAMAM (0), YARIDA KESİLDİ (130), SORUN VAR (1). Hata veya onaysız mesaj
+  varsa kesilme olsa bile SORUN VAR kalır. Üç kombinasyon birim testle kilitlendi.
+
+## P3. Windows'ta Ctrl+C: kabuk çıkış kodunu ve özeti yanlış gördü (U3)
+
+- **Belirti:** Ctrl+C sonrası PowerShell istemi, simülatör özeti yazılmadan geri geldi; `$LASTEXITCODE` 130 yerine
+  `-1073741510` (0xC000013A, STATUS_CONTROL_C_EXIT) çıktı; özet istemin altına karışarak yazıldı.
+  Programın kendi çıktısındaki sayılar doğruydu (80 benzersiz, 80 PUBACK, 0 onaysız).
+- **Neden (ölçülerek doğrulandı):** `PATH`'teki `C:\Program Files\Common Files\Oracle\Java\javapath\java.exe` gerçek JVM
+  değil, bir yönlendiricidir; gerçek `C:\Program Files\Java\jdk-21.0.10\bin\java.exe`'yi alt süreç olarak başlatır
+  (süreç listesinde ana-çocuk ilişkisi görüldü). Ctrl+C aynı konsoldaki tüm süreçlere gider. Yönlendirici sinyali
+  karşılamadığı için hemen 0xC000013A koduyla ölür; kabuk onu beklediğinden istemi geri verir. Gerçek JVM ise
+  bağımsız olarak kancasını çalıştırıp özeti yazar ve 130 ile çıkar.
+- **Deney (otomatik Ctrl+C, cmd.exe ile, aynı jar, aynı koşul):**
+
+  | java.exe | cmd'nin gördüğü çıkış kodu | Özet dosyasından önce mi sonra mı |
+  | --- | --- | --- |
+  | yönlendirici (`javapath`) | -1073741510 | kod, özet dosyasından ÖNCE görüldü (Ctrl+C'den +20 ms; özet dosyası +90 ms) |
+  | gerçek (`jdk-21.0.10\bin`) | 130 | kod, özet dosyasından SONRA görüldü (özet +160 ms; kod +210 ms) |
+
+  Her durum için tek denemedir; milisaniyeler yalnızca sıralamayı gösterir. İki durumda da JSON özet eksiksizdi: `outcome=INTERRUPTED`, gönderilen = onaylanan, hata 0, onaysız 0.
+- **Sonuç:** Programın davranışı doğru; sorun Windows'taki java yönlendiricisinde. Düzeltilemeyen değil, belgelenen bir
+  ortam sınırlamasıdır. Yardım metnine not eklendi. Docker'da (U11) bu yönlendirici olmadığından etkilenmez.
+- **Türkçe harf bozulması (varsayım, desteklendi):** Yönlendiriciyle özetin harfleri bozuk çıkmıştı
+  (`docs/screenshots/08-...`). Varsayım: istem özetten önce dönünce konsol kod sayfası değişiyor ve geç yazılan
+  özet yanlış çözülüyor. Aynı Windows PowerShell 5.1'de gerçek `java.exe` ile özet istemden önce eksiksiz yazıldı,
+  harfler düzgün çıktı, `$LASTEXITCODE` 130 oldu (`docs/screenshots/09-...`). Bu varsayımla tutarlıdır; ama tek bir
+  gözlemdir ve kod sayfasının gerçekten değiştiği ayrıca ölçülmedi.
+- **Çözüm:** `scripts/run-simulator.ps1` simülatörü `%JAVA_HOME%\bin\java.exe` ile çalıştırır ve parametreleri
+  aynen geçirir; yönlendirici sorunu yüzünden vardır, JAVA_HOME tanımsızsa açık hata verir (bu makinede JAVA_HOME
+  tanımlı değildi; betik bunu bildirir ve `setx` komutunu gösterir). Betik de PowerShell olduğundan Ctrl+C onu durdurur; çıkış kodu
+  `try/finally` içinde iletilir (otomatik Ctrl+C deneyinde betik özetten sonra bitti ve 130 verdi). 3. rapordaki
+  simülatör komutları bu betikle verilir.
+
+## P4. Ortam ve araç sorunları (U2, kısa)
+
+- Makinede Maven kurulu değildi: Maven Wrapper (`mvnw`) kullanıldı; böylece kurulum gerektirmeden aynı sürüm çalışır.
+- Spring Boot 3.5 hattının desteği sona erdiği için Spring Boot 4.1.x seçildi; bu hatta Jackson 3'ün varsayılanı bilinmeyen
+  alanları reddetmediğinden bu denetim `ReadingValidator` içinde elle yapıldı (ADR-0002).
+- Windows'ta `/tmp` yolu `C:\tmp` olarak çözüldüğünden, deneme sırasında depo dışında bir dosya oluştu; elle temizlendi.
