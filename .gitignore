@@ -2,6 +2,7 @@
 target/
 *.class
 *.jar
+!.mvn/wrapper/maven-wrapper.jar
 
 # IDE
 .idea/
@@ -10,8 +11,29 @@ target/
 
 # Gizli / yerel dosyalar
 .env
+.env.*
+!.env.example
 CLAUDE.md
 .claude/settings.local.json
+
+# Sertifikalar, özel anahtarlar ve parola dosyaları (betikle üretilir, depoya girmez)
+certs/
+secrets/
+*.pem
+*.key
+*.crt
+*.csr
+*.srl
+*.p12
+*.pfx
+*.jks
+*.keystore
+mosquitto/passwd*
+mosquitto/*.pwd
+
+# Python önbelleği
+__pycache__/
+*.pyc
 
 # İşletim sistemi
 Thumbs.db
@@ -22,3 +44,6 @@ docs/referans/BSM401_Tasarim_*.pdf
 
 # Word geçici dosyaları
 ~$*.docx
+
+# Diyagram aracı (indirilen jar, repoya girmez)
+tools/plantuml.jar
