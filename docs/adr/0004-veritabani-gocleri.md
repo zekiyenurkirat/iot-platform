@@ -90,11 +90,18 @@ Flyway'de "tanımlı" sayılıp boş parolalı kullanıcı üretebileceği için
 - **Düz parola tamamen ortadan kalkmaz.** Yerel `.env` dosyasında durur; `docker inspect iot-flyway` konteynerin ortam
   değişkenlerini (parolalar dahil) gösterir (ölçüldü: 3 satır). Bu, yerel geliştirme makinesi için kabul edildi.
   Düz parola Postgres'e giden SQL metninde de bir an geçer; sunucu günlüğüne yazılmadığı ölçüldü (varsayılan
-  `log_statement` kapalı), ama bu ayar açılırsa yazılır.
+  `log_statement` kapalı), ama bu ayar açılırsa yazılır. `.env` düz bir dosyadır: kullanıcı hesabıyla çalışan her
+  program okuyabilir, yedekleme ve senkronizasyon yazılımları kopyalayabilir; "yalnızca yönetici erişir" denemez.
+  Ayrıca `docker compose config` komutu `.env` değerlerini açık yazar: bu çıktı ekran görüntüsüne ya da rapora
+  konmaz. Üretimde bir gizli bilgi yönetimi çözümü (ör. Docker secrets) gerekir; kapsam dışı.
 - **BCrypt uyumu henüz sınanmadı.** `pgcrypto`'nun `$2a$10$` hash'inin Spring Security `BCryptPasswordEncoder` ile
   doğrulanacağı bir varsayımdır; U8'de gerçek girişle (200) sınanacak.
 - **Eşikler iki yerde.** `SensorProfile.java` (simülatör) ve `V2` aynı sayılardan türetildi ama birbirine bağlı değil;
   biri değişirse diğeri otomatik değişmez. `scripts/esik-uyum-kontrolu.sql` sayıları elle içerir.
+- **Mükerrer kanıtı (K2) sıralıdır, eşzamanlı değildir.** `scripts/k2-mukerrer-kaniti.sql` aynı `event_id` ile iki
+  INSERT'i art arda çalıştırır. İki istemcinin AYNI ANDA aynı `event_id`'yi eklemesi denenmedi. PostgreSQL'de ikinci
+  ekleme birincinin bitmesini bekler (birinci onaylanırsa 0 satır, geri alınırsa ekler); bu belgelenmiş davranıştır,
+  bizim ölçümümüz değildir. Eşzamanlı test U7 (T-D) ve U10'da (Testcontainers) yazılacak.
 - **Otomatik test yok.** U4'ün kanıtı elle çalıştırılan komut çıktılarıdır; Testcontainers ile şema testi U10'da aynı
   `db/migration/` klasörüyle yazılacak.
 - **Flyway'de daha yeni sürüm var (13.x).** Bilerek 12.4.0'da kalındı (yukarıdaki gerekçe).
