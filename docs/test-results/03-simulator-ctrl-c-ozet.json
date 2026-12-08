@@ -1,0 +1,18 @@
+{
+  "outcome" : "INTERRUPTED",
+  "seed" : 16808827131800,
+  "broker" : "tcp://localhost:1883",
+  "devices" : 3,
+  "requestedUniqueMessages" : 100000,
+  "rate" : 5.0,
+  "duplicateRate" : 0.0,
+  "anomalyRate" : 0.0,
+  "uniqueSent" : 50,
+  "duplicateSent" : 0,
+  "totalSent" : 50,
+  "acknowledged" : 50,
+  "failed" : 0,
+  "unconfirmed" : 0,
+  "durationSeconds" : 10.342799501,
+  "averageRatePerSecond" : 4.83428108561572
+}

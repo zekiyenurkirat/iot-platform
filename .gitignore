@@ -47,3 +47,6 @@ docs/referans/BSM401_Tasarim_*.pdf
 
 # Diyagram aracı (indirilen jar, repoya girmez)
 tools/plantuml.jar
+
+# Öğrencinin kişisel çalışma planı (rapora/depoya girmez)
+docs/ADIMLAR_U2-U13.md

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- simulator: sanal sensör simülatörü. Şimdilik yalnızca iskelet; kod U3 adımında eklenecek. -->
+<!--
+  simulator: sanal sensör simülatörü (komut satırı programı, Spring'siz).
+  Çalıştırılabilir jar: spring-boot-maven-plugin yalnızca paketleme için kullanılır; uygulama Spring içermez.
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -19,5 +22,25 @@
             <groupId>tr.edu.sakarya.iot</groupId>
             <artifactId>common</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.eclipse.paho</groupId>
+            <artifactId>org.eclipse.paho.client.mqttv3</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Tüm bağımlılıkları tek bir "java -jar" ile çalışan jar'a toplar -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

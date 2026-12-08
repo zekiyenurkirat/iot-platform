@@ -25,6 +25,8 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Spring Boot Paho'yu yönetmez, sürümü burada sabitleriz. Seçim ve güvenlik denetimi: ADR-0003 -->
+        <paho.version>1.2.5</paho.version>
     </properties>
 
     <modules>
@@ -42,6 +44,13 @@
                 <groupId>tr.edu.sakarya.iot</groupId>
                 <artifactId>common</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <!-- MQTT 3.1.1 istemcisi (ADR-0003) -->
+            <dependency>
+                <groupId>org.eclipse.paho</groupId>
+                <artifactId>org.eclipse.paho.client.mqttv3</artifactId>
+                <version>${paho.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

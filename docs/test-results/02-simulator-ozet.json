@@ -1,0 +1,18 @@
+{
+  "outcome" : "COMPLETED",
+  "seed" : 1,
+  "broker" : "tcp://localhost:1883",
+  "devices" : 6,
+  "requestedUniqueMessages" : 10,
+  "rate" : 5.0,
+  "duplicateRate" : 0.3,
+  "anomalyRate" : 0.0,
+  "uniqueSent" : 10,
+  "duplicateSent" : 2,
+  "totalSent" : 12,
+  "acknowledged" : 12,
+  "failed" : 0,
+  "unconfirmed" : 0,
+  "durationSeconds" : 2.7392554,
+  "averageRatePerSecond" : 4.380752521287355
+}
