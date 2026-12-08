@@ -32,8 +32,18 @@ Durdurmak için `docker compose down` (Kafka, PostgreSQL ve Mosquitto verisi kor
 `docker compose down -v`. Veritabanı parolası yalnızca veritabanı ilk oluşturulurken okunur; `.env`'de değiştirirseniz
 `down -v` gerekir.
 
+## Veri alım servisi (MQTT → Kafka)
+
+Önce `.\mvnw.cmd -B verify` ile jar'ı üretin, yığın açıkken (`docker compose up -d`) çalıştırın:
+
+```powershell
+.\scripts\run-ingestion.ps1
+```
+
+Gereksinim: `JAVA_HOME` (JDK 21). Ayarlar ortam değişkenleridir (tümü isteğe bağlı; liste için `--help`). Durdurmak için Ctrl+C: servis bekleyen mesajların Kafka onayını bekler ve özeti yazar. Yardımcı betikler: `scripts\kafka-eventid-say.ps1` (Kafka'daki benzersiz `eventId` sayısı), `scripts\gecersiz-mesaj-gonder.ps1` (dört geçersiz mesaj gönderir).
+
 ## Klasörler
 
-`simulator/`, `ingestion-service/`, `processing-service/`, `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
+`simulator/` ve `ingestion-service/` çalışıyor; `processing-service/`, `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
 `docs/adr/` mimari karar kayıtları, `docs/test-results/` rapora girecek test çıktıları.
 `db/migration/` Flyway göçleri (veritabanı şeması), `scripts/` yardımcı betikler ve kanıt komutları.

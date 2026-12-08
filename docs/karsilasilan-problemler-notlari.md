@@ -86,3 +86,51 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   verdi (dosya: `Bilgisayar_Tasarımı_Formu.docx`).
 - **Neden:** Git, ASCII dışı karakter içeren yolları tırnak içinde ve sekizlik (octal) kaçışla yazar; PowerShell bunu gerçek yola çeviremez.
 - **Çözüm:** Dosya listesi `Get-ChildItem -Recurse` ile doğrudan alındı (`.git`, `target` vb. hariç, yalnızca metin uzantıları).
+
+## P7. Windows PowerShell 5.1 `-Dx.y=z` argümanını noktadan bölüyor (U5)
+
+- **Belirti:** `java -Xmx256m -Duser.timezone=UTC -jar ...` betikten çalışınca `Error: Could not find or load main class
+  .timezone=UTC` hatası.
+- **Neden:** Windows PowerShell 5.1, tırnaksız `-Duser.timezone=UTC` argümanını `-Duser` ve `.timezone=UTC` olarak iki parçaya
+  bölüp Java'ya öyle verdi.
+- **Çözüm:** Argümanı tırnak içine almak: `"-Duser.timezone=UTC"` (`scripts/run-ingestion.ps1`).
+
+## P8. Windows'ta Java NIO `Selector.open()` başarısız: Kafka istemcisi başlamıyor (U5)
+
+- **Belirti:** Veri alım servisi `Kafka üreticisi oluşturulamadı` ile kapanıyordu; iç neden zinciri:
+  `Failed to create new NetworkClient` → `Unable to establish loopback connection` → `SocketException: Invalid argument: connect`.
+  Simülatör (Paho, `Selector` kullanmaz) etkilenmedi.
+- **En küçük örnek:** Tek satırlık bir Java programı, `java.nio.channels.Selector.open()`, aynı hatayı verdi; düz loopback TCP
+  bağlantısı ise çalıştı. Yığın: `WEPollSelectorImpl` → `PipeImpl` → `UnixDomainSockets.connect0`. Yani JDK 21, Windows'ta `Selector`
+  uyandırma kanalı için bir **Unix domain socket** (AF_UNIX) bağlantısı kuruyor ve bu başarısız oluyor.
+- **Ölçümler (ayrı küçük programla; sonuç: BAŞARILI / HATA):**
+
+  | Koşul | Sonuç |
+  | --- | --- |
+  | Varsayılan (`TEMP` = `C:\Users\Zekiye Nur Kırat\AppData\Local\Temp`) | HATA |
+  | `-Djava.io.tmpdir=C:\Windows\Temp` (yalnızca `java.io.tmpdir`) | HATA (etkisiz) |
+  | `-Djava.net.preferIPv4Stack=true` | HATA (etkisiz) |
+  | `TEMP`/`TMP` ortam değişkeni `C:\Windows\Temp` ya da `C:\tmp` | BAŞARILI |
+  | `-Djdk.net.unixdomain.tmpdir=` `C:\Windows\Temp`, `C:\tmp`, `C:\Users\Public` | BAŞARILI |
+  | `-Djdk.net.unixdomain.tmpdir=` Masaüstü klasörü (Türkçe `ı` ve boşluk içeren yol) | BAŞARILI |
+  | `-Djdk.net.unixdomain.tmpdir=` `AppData\Local\Temp` (8.3 kısa adıyla) | HATA |
+
+- **Çıkarım ve bilinmeyen:** Hata Türkçe karakterden kaynaklanmıyor (aynı karakterli Masaüstü yolu çalışıyor); `AppData\Local\Temp`
+  klasöründe AF_UNIX bağlantısı kurulamıyor. **Bu klasörün neden uygun olmadığı bilinmiyor** (güvenlik yazılımı, klasör özelliği
+  ya da başka bir neden olabilir; araştırılmadı). Ölçümler Claude'un komut ortamında yapıldı; öğrencinin kendi terminalinde ayrıca
+  doğrulanmadı (aynı kullanıcı klasörü olduğundan aynı sonucun beklenmesi bir tahmindir).
+- **Çözüm:** `scripts/run-ingestion.ps1` Java'ya `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` verir (`.tmp/` `.gitignore`'da).
+  Servis bu ayarla çalıştı (ADR-0006). **Sonraki adımlar için risk:** Kafka tüketicisi (U6), Spring Boot ve Testcontainers (U10)
+  Windows'ta aynı `Selector`'ı kullanır; IDE ve Maven çalıştırmalarına aynı özellik verilmelidir.
+
+## P9. Windows PowerShell 5.1 borulanan metnin başına UTF-8 BOM ekledi (U5)
+
+- **Belirti:** `gecersiz-mesaj-gonder.ps1` ilk sürümünde mesajı `... | docker exec -i ... mosquitto_pub -s` ile gönderiyordu.
+  Servisin logunda dört mesaj da `Geçersiz JSON ... (code 65279 / 0xfeff)` ile reddedildi; "bilinmeyen alan" ve "konu–gövde
+  uyuşmazlığı" denemeleri gerçekte hiç denenmemiş oluyordu. Boyut denemesi 5000 yerine 5005 bayt göründü (3 bayt BOM + 2 bayt satır sonu).
+- **Neden:** Boru ile native komuta giden metnin başına BOM (`U+FEFF`) eklendi. `$OutputEncoding`'i BOM'suz UTF-8 yapmak bunu
+  **engellemedi** (denendi).
+- **Çözüm:** Mesaj boru yerine `-m` argümanıyla verildi, JSON tırnakları `\"` ile kaçırıldı. Sonuç: dört mesaj beklenen dört nedenle
+  reddedildi, boyut tam 5000 bayt göründü.
+- **Ders:** Kanıt betiği ilk çalıştırmada "çalıştı" görünse bile her denemenin gerçekten beklenen nedenle reddedildiği logdan
+  doğrulanmalı.
