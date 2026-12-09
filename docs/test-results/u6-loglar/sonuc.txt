@@ -1,0 +1,220 @@
+﻿
+=== Ön kontrol ===
+  .env okundu (parola gösterilmez). MQTT portu 1884, PostgreSQL portu 5435
+  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı
+  alım servisi açık (PID 26416) ve 1884 portuna bağlı
+
+=== E0: V4 göçü uygulanmış ve tüm testler geçiyor ===
+    1 | tablolar | success=true
+    2 | baslangic esikleri | success=true
+    3 | kullanicilar | success=true
+    4 | reddedilen mesajlar | success=true
+  [GEÇTİ] Flyway sürümü (V4 uygulandı) | beklenen: >= 4 | gerçek: 4
+  [GEÇTİ] rejected_messages tablosu var | beklenen: rejected_messages | gerçek: rejected_messages
+  testler çalışıyor: .\mvnw.cmd -B test (jar'lara dokunmaz; yaklaşık 1 dakika) ...
+    [INFO] Tests run: 99, Failures: 0, Errors: 0, Skipped: 0
+    [INFO] Tests run: 105, Failures: 0, Errors: 0, Skipped: 0
+    [INFO] Tests run: 63, Failures: 0, Errors: 0, Skipped: 0
+    [INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0
+  [GEÇTİ] mvn test: BUILD SUCCESS, başarısız/hatalı 0 | beklenen: 4 modül, 0 hata | gerçek: 4 modül, 331 test, 0 hata
+E0 SONUÇ: GEÇTİ (3 kontrol)
+
+=== E1: uçtan uca akış (simülatör -> MQTT -> alım -> Kafka -> işleme -> PostgreSQL) ===
+  işleme servisi başladı (PID 7948, log: docs\test-results\u6-loglar\ana-servis.log)
+  simülatör: --count=50 --rate=25
+  simülatör özeti: benzersiz=50 mükerrer=0 toplam=50 onaylanan=50 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           2775       2825      +50
+  benzersiz event_id (db)            2775       2825      +50
+  devices                              10         10        0
+  alarms                               19         19        0
+  rejected_messages                     0          0        0
+  Kafka mesaj (sensor.readings)       2809       2859      +50
+  Kafka benzersiz eventId            2775       2825      +50
+  iot-processing LAG                    0          0        0
+  servis sayaç farkı: kaydedilen=50 mükerrer=0 alarm=0 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 50 | gerçek: 50
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 50 | gerçek: 50
+  [GEÇTİ] servis logu: şema doğrulandı | beklenen: var | gerçek: var
+  [GEÇTİ] anomali yok: yeni alarm oluşmadı | beklenen: 0 | gerçek: 0
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 2825 | gerçek: 2825
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E1 SONUÇ: GEÇTİ (8 kontrol)
+
+=== E2: mükerrer mesaj (aynı eventId tekrar gönderilir) ===
+  simülatör: --count=100 --rate=50 --duplicate-rate=0.3
+  simülatör özeti: benzersiz=100 mükerrer=30 toplam=130 onaylanan=130 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           2825       2925     +100
+  benzersiz event_id (db)            2825       2925     +100
+  devices                              10         10        0
+  alarms                               19         19        0
+  rejected_messages                     0          0        0
+  Kafka mesaj (sensor.readings)       2859       2989     +130
+  Kafka benzersiz eventId            2825       2925     +100
+  iot-processing LAG                    0          0        0
+  servis sayaç farkı: kaydedilen=100 mükerrer=30 alarm=0 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 100 | gerçek: 100
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 100 | gerçek: 100
+  [GEÇTİ] simülatör mükerrer gönderdi (test anlamlı) | beklenen: > 0 | gerçek: 30
+  [GEÇTİ] servis mükerrer sayacı = simülatörün gönderdiği mükerrer | beklenen: 30 | gerçek: 30
+  [GEÇTİ] mükerrerler Kafka'ya da gitti (mesaj artışı = toplam gönderilen) | beklenen: 130 | gerçek: 130
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 2925 | gerçek: 2925
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E2 SONUÇ: GEÇTİ (9 kontrol)
+
+=== E3: eşik aşımı ve alarm (anomalili ve mükerrerli) ===
+  simülatör: --count=100 --rate=50 --anomaly-rate=0.3 --duplicate-rate=0.3
+  simülatör özeti: benzersiz=100 mükerrer=23 toplam=123 onaylanan=123 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           2925       3025     +100
+  benzersiz event_id (db)            2925       3025     +100
+  devices                              10         10        0
+  alarms                               19         45      +26
+  rejected_messages                     0          0        0
+  Kafka mesaj (sensor.readings)       2989       3112     +123
+  Kafka benzersiz eventId            2925       3025     +100
+  iot-processing LAG                    0          0        0
+  servis sayaç farkı: kaydedilen=100 mükerrer=23 alarm=26 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 100 | gerçek: 100
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 100 | gerçek: 100
+  [GEÇTİ] eşik dışı yeni okuma var (test anlamlı) | beklenen: > 0 | gerçek: 26
+  [GEÇTİ] yeni alarm sayısı = eşik dışı yeni okuma sayısı | beklenen: 26 | gerçek: 26
+  [GEÇTİ] servis logu: alarm artışı | beklenen: 26 | gerçek: 26
+  [GEÇTİ] bir okumaya birden fazla alarm yok | beklenen: 0 | gerçek: 0
+  son 3 alarm:
+    sensor-009  deger 20.5 ust esik 10.0 uzerinde (VIBRATION)
+    sensor-007  deger 63.78 ust esik 50.0 uzerinde (TEMPERATURE)
+    sensor-002  deger 94.83 ust esik 80.0 uzerinde (HUMIDITY)
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 3025 | gerçek: 3025
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E3 SONUÇ: GEÇTİ (10 kontrol)
+
+=== E4: çökme testi (işlem sürerken işleme servisi sert öldürülür) ===
+  simülatör: --count=2000 --rate=200
+  işleme servisi ÖLDÜRÜLDÜ (PID 7948). Logdaki son kaydedilen=495; veritabanında şu an readings=3488
+  [GEÇTİ] öldürüldüğünde simülatör hâlâ çalışıyordu ve işlem sürüyordu | beklenen: evet | gerçek: evet
+  simülatör özeti: benzersiz=2000 mükerrer=0 toplam=2000 onaylanan=2000 sonuç=COMPLETED
+  servis kapalıyken biriken mesaj (LAG): 1537
+  işleme servisi yeniden başlatılıyor ...
+  işleme servisi başladı (PID 25684, log: docs\test-results\u6-loglar\e4-yeniden-baslatma.log)
+  sayı                               önce      sonra     fark
+  readings                           3025       5025    +2000
+  benzersiz event_id (db)            3025       5025    +2000
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     0          0        0
+  Kafka mesaj (sensor.readings)       3112       5112    +2000
+  Kafka benzersiz eventId            3025       5025    +2000
+  iot-processing LAG                    0          0        0
+  yeniden başlatılan servis: alınan=1537 kaydedilen=1537 mükerrer=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı (kayıp yok) | beklenen: 2000 | gerçek: 2000
+  [GEÇTİ] ölümdeki satır + yeniden başlatmada kaydedilen = son satır | beklenen: 5025 | gerçek: 5025
+  BİLGİ: yeniden başlatmada mükerrer=0. Bu çalıştırmada 'COMMIT yapıldı, offset kaydedilmedi' anı denk gelmedi.
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 5025 | gerçek: 5025
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E4 SONUÇ: GEÇTİ (7 kontrol)
+
+=== E5: veritabanı kesintisi (postgres simülatörden önce durdurulur) ===
+  docker compose stop postgres (-v yok; veri silinmez)
+  [KALDI] postgres durduruldu | beklenen: Running=false | gerçek: Running=true
+  simülatör: --count=200 --rate=50
+  UYARI: 90 sn içinde olmadı: logda 'yeniden denenecek' satırları
+  simülatör özeti: benzersiz=200 mükerrer=0 toplam=200 onaylanan=200 sonuç=COMPLETED
+  veritabanı kapalıyken servis logundaki yeniden deneme satırları:
+  [KALDI] logda yeniden deneme satırları, bekleme süresi artıyor | beklenen: 1000, 2000, 4000 ... ms | gerçek:  ms
+  [KALDI] kapalıyken offset ilerlemedi (LAG > 0) | beklenen: > 0 | gerçek: 0
+  [GEÇTİ] servis kapanmadı | beklenen: çalışıyor | gerçek: çalışıyor
+  docker compose start postgres
+  sayı                               önce      sonra     fark
+  readings                           5025       5225     +200
+  benzersiz event_id (db)            5025       5225     +200
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     0          0        0
+  Kafka mesaj (sensor.readings)       5112       5312     +200
+  Kafka benzersiz eventId            5025       5225     +200
+  iot-processing LAG                    0          0        0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı (kayıp yok) | beklenen: 200 | gerçek: 200
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 5225 | gerçek: 5225
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E5 SONUÇ: KALDI (3 / 9 kontrol)
+
+=== E6: bozuk mesaj (ayrı konu ve grup; rejected_messages'a 1 satır) ===
+  'test.bozuk' konusuna bozuk mesaj gönderildi (offset 0)
+  işleme servisi başladı (PID 7760, log: docs\test-results\u6-loglar\e6-bozuk-mesaj.log)
+    2026-12-09T22:03:27.636Z [ERROR] BatchProcessor - Mesaj reddedildi ve rejected_messages'a yazıldı: kaynak=test.bozuk/0/0 neden=[Geçersiz JSON: Unexpected character ('b' (code 98)): was expecting double-quote to start property name
+  sayı                               önce      sonra
+  rejected_messages                     0          1
+  readings                           5225       5225
+  [GEÇTİ] rejected_messages artışı | beklenen: 1 | gerçek: 1
+  [GEÇTİ] bu mesajın satırı (konu, offset) tabloda | beklenen: var | gerçek: Ge├ğersiz JSON: Unexpected character ('b' (code 98)): was exp | govde={bozuk json
+  [GEÇTİ] servis logu: reddedilen sayacı | beklenen: 1 | gerçek: 1
+  [GEÇTİ] offset ilerledi (test grubunda LAG 0) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings değişmedi | beklenen: 5225 | gerçek: 5225
+  [GEÇTİ] oturumunuzun ortam değişkenleri değişmedi | beklenen: KAFKA_TOPIC=; PROCESSING_GROUP_ID= | gerçek: KAFKA_TOPIC=; PROCESSING_GROUP_ID=
+E6 SONUÇ: GEÇTİ (6 kontrol)
+
+=== E7: offset kalıcılığı (docker compose down, -v OLMADAN, sonra up -d) ===
+  kayıtlı offset'ler (bölüm:offset): 0:1115 1:2089 2:2108
+  docker compose down   (-v YOK: volume'ler korunur)
+  [KALDI] iot-platform kapsayıcıları kaldırıldı | beklenen: 0 | gerçek: 5
+  docker compose up -d
+  [GEÇTİ] yığın yeniden ayakta ve sağlıklı | beklenen: evet | gerçek: evet
+  işleme servisi başladı (PID 26620, log: docs\test-results\u6-loglar\e7-down-up-sonrasi.log)
+  sayı                               önce      sonra     fark
+  readings                           5225       5225        0
+  benzersiz event_id (db)            5225       5225        0
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       5312       5312        0
+  Kafka benzersiz eventId            5225       5225        0
+  iot-processing LAG                    0          0        0
+  kayıtlı offset'ler sonra: 0:1115 1:2089 2:2108
+  [GEÇTİ] volume'ler yerinde | beklenen: iot-platform_kafkadata, iot-platform_mosquittodata, iot-platform_pgdata | gerçek: iot-platform_kafkadata, iot-platform_mosquittodata, iot-platform_pgdata
+  [GEÇTİ] kayıtlı offset'ler aynı | beklenen: 0:1115 1:2089 2:2108 | gerçek: 0:1115 1:2089 2:2108
+  [GEÇTİ] servis logu: yeniden açılışta hiçbir mesaj tekrar işlenmedi (alınan) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings değişmedi | beklenen: 5225 | gerçek: 5225
+  [GEÇTİ] akilli-ev kapsayıcılarına dokunulmadı (kimlik ve başlama zamanı aynı) | beklenen: aynı | gerçek: aynı
+  [KALDI] alım servisi broker'a yeniden bağlandı | beklenen: evet | gerçek: hayır
+  simülatör: --count=10 --rate=5
+  simülatör özeti: benzersiz=10 mükerrer=0 toplam=10 onaylanan=10 sonuç=COMPLETED
+  [GEÇTİ] yeniden açılıştan sonra uçtan uca akış çalışıyor | beklenen: 10 | gerçek: 10
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 5235 | gerçek: 5235
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E7 SONUÇ: KALDI (2 / 13 kontrol)
+
+=== Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu ===
+  [GEÇTİ] parola geçen log/çıktı sayısı | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  test      ne gösterir                        kontrol  sonuç
+  E0        V4 göçü ve birim testler               3/3  GEÇTİ
+  E1        uçtan uca akış                         8/8  GEÇTİ
+  E2        mükerrer mesaj                         9/9  GEÇTİ
+  E3        eşik aşımı ve alarm                  10/10  GEÇTİ
+  E4        çökme (sert öldürme)                   7/7  GEÇTİ
+  E5        veritabanı kesintisi                   6/9  KALDI
+  E6        bozuk mesaj                            6/6  GEÇTİ
+  E7        offset kalıcılığı (down/up)          11/13  KALDI
+  Gizlilik  parola sızıntısı yok                   1/1  GEÇTİ
+  kaldı: E5 - postgres durduruldu
+  kaldı: E5 - logda yeniden deneme satırları, bekleme süresi artıyor
+  kaldı: E5 - kapalıyken offset ilerlemedi (LAG > 0)
+  kaldı: E7 - iot-platform kapsayıcıları kaldırıldı
+  kaldı: E7 - alım servisi broker'a yeniden bağlandı
+
+E8 (elle): .\scripts\run-processing.ps1 çalıştırın, sayaç satırını görün, Ctrl+C ile durdurun; 'SONUÇ: TEMİZ KAPANIŞ' beklenir.

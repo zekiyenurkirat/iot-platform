@@ -1,0 +1,167 @@
+﻿
+=== Ön kontrol ===
+  .env okundu (parola gösterilmez). MQTT portu 1884, PostgreSQL portu 5435
+  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı
+  alım servisi açık (PID 26416) ve 1884 portuna bağlı
+  > docker compose --dry-run stop postgres
+    | Container iot-postgres Stopping
+    | Container iot-postgres Stopped
+    çıkış kodu: 0
+  > docker compose --dry-run down
+    | Container iot-mosquitto Stopping
+    | Container iot-mosquitto Stopped
+    | Container iot-mosquitto Removing
+    | Container iot-mosquitto Removed
+    | Container iot-kafka-init Stopping
+    | Container iot-flyway Stopping
+    | Container iot-flyway Stopped
+    | Container iot-flyway Removing
+    | Container iot-flyway Removed
+    | Container iot-kafka-init Stopped
+    | Container iot-kafka-init Removing
+    | Container iot-kafka-init Removed
+    | Container iot-postgres Stopping
+    | Container iot-postgres Stopped
+    | Container iot-postgres Removing
+    | Container iot-postgres Removed
+    | Container iot-kafka Stopping
+    | Container iot-kafka Stopped
+    | Container iot-kafka Removing
+    | Container iot-kafka Removed
+    | Network iot-platform_default Removing
+    | Network iot-platform_default Resource is still in use
+    çıkış kodu: 0
+
+=== E5: veritabanı kesintisi (postgres simülatörden önce durdurulur) ===
+  işleme servisi başladı (PID 5848, log: docs\test-results\u6-loglar\E5-E7\ana-servis.log)
+  docker compose stop postgres (-v yok; veri silinmez)
+  > docker compose stop postgres
+    | Container iot-postgres Stopping
+    | Container iot-postgres Stopped
+    çıkış kodu: 0
+  [GEÇTİ] docker compose stop çıkış kodu | beklenen: 0 | gerçek: 0
+  [GEÇTİ] postgres durduruldu | beklenen: Running=false | gerçek: Running=false
+  simülatör: --count=200 --rate=50
+  simülatör özeti: benzersiz=200 mükerrer=0 toplam=200 onaylanan=200 sonuç=COMPLETED
+  veritabanı kapalıyken servis logundaki yeniden deneme satırları:
+    2026-12-09T22:24:56.676Z [WARN] ProcessingLoop - Veritabanı geçici hata verdi; offset ilerletilmedi, 1000 ms sonra aynı 1 kayıt yeniden denenecek: Eşikler okunamadı [SQLS
+    2026-12-09T22:24:57.712Z [WARN] ProcessingLoop - Veritabanı geçici hata verdi; offset ilerletilmedi, 2000 ms sonra aynı 1 kayıt yeniden denenecek: Veritabanına bağlanılam
+    2026-12-09T22:24:59.756Z [WARN] ProcessingLoop - Veritabanı geçici hata verdi; offset ilerletilmedi, 4000 ms sonra aynı 1 kayıt yeniden denenecek: Veritabanına bağlanılam
+    2026-12-09T22:25:03.772Z [WARN] ProcessingLoop - Veritabanı geçici hata verdi; offset ilerletilmedi, 8000 ms sonra aynı 1 kayıt yeniden denenecek: Veritabanına bağlanılam
+  [GEÇTİ] logda yeniden deneme satırları, bekleme süresi artıyor | beklenen: 1000, 2000, 4000 ... ms | gerçek: 1000, 2000, 4000, 8000 ms
+  [GEÇTİ] kapalıyken offset ilerlemedi (LAG > 0) | beklenen: > 0 | gerçek: 200
+  [GEÇTİ] servis kapanmadı | beklenen: çalışıyor | gerçek: çalışıyor
+  > docker compose start postgres
+    | Container iot-postgres Starting
+    | Container iot-postgres Started
+    çıkış kodu: 0
+  [GEÇTİ] docker compose start çıkış kodu | beklenen: 0 | gerçek: 0
+  sayı                               önce      sonra     fark
+  readings                           7235       7435     +200
+  benzersiz event_id (db)            7235       7435     +200
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       7322       7522     +200
+  Kafka benzersiz eventId            7235       7435     +200
+  iot-processing LAG                    0          0        0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı (kayıp yok) | beklenen: 200 | gerçek: 200
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 7435 | gerçek: 7435
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+E5 SONUÇ: GEÇTİ (11 kontrol)
+
+=== E7: offset kalıcılığı (docker compose down, -v OLMADAN, sonra up -d) ===
+  kayıtlı offset'ler (bölüm:offset): 0:1557 1:2973 2:2992
+  docker compose down   (-v YOK: volume'ler korunur)
+  > docker compose down
+    | Container iot-flyway Stopping
+    | Container iot-kafka-init Stopping
+    | Container iot-mosquitto Stopping
+    | Container iot-flyway Stopped
+    | Container iot-flyway Removing
+    | Container iot-kafka-init Stopped
+    | Container iot-kafka-init Removing
+    | Container iot-flyway Removed
+    | Container iot-postgres Stopping
+    | Container iot-kafka-init Removed
+    | Container iot-kafka Stopping
+    | Container iot-mosquitto Stopped
+    | Container iot-mosquitto Removing
+    | Container iot-mosquitto Removed
+    | Container iot-postgres Stopped
+    | Container iot-postgres Removing
+    | Container iot-postgres Removed
+    | Container iot-kafka Stopped
+    | Container iot-kafka Removing
+    | Container iot-kafka Removed
+    | Network iot-platform_default Removing
+    | Network iot-platform_default Removed
+    çıkış kodu: 0
+  [GEÇTİ] docker compose down çıkış kodu | beklenen: 0 | gerçek: 0
+  [GEÇTİ] iot-platform kapsayıcıları kaldırıldı | beklenen: 0 | gerçek: 0
+  > docker compose up -d
+    | Network iot-platform_default Creating
+    | Network iot-platform_default Created
+    | Container iot-kafka Creating
+    | Container iot-mosquitto Creating
+    | Container iot-postgres Creating
+    | Container iot-postgres Created
+    | Container iot-flyway Creating
+    | Container iot-kafka Created
+    | Container iot-kafka-init Creating
+    | Container iot-mosquitto Created
+    | Container iot-flyway Created
+    | Container iot-kafka-init Created
+    | Container iot-mosquitto Starting
+    | Container iot-kafka Starting
+    | Container iot-postgres Starting
+    | Container iot-postgres Started
+    | Container iot-postgres Waiting
+    | Container iot-mosquitto Started
+    | Container iot-kafka Started
+    | Container iot-kafka Waiting
+    | Container iot-postgres Healthy
+    | Container iot-flyway Starting
+    | Container iot-flyway Started
+    | Container iot-kafka Healthy
+    | Container iot-kafka-init Starting
+    | Container iot-kafka-init Started
+    çıkış kodu: 0
+  [GEÇTİ] docker compose up -d çıkış kodu | beklenen: 0 | gerçek: 0
+  [GEÇTİ] yığın yeniden ayakta ve sağlıklı | beklenen: evet | gerçek: evet
+  işleme servisi başladı (PID 22040, log: docs\test-results\u6-loglar\E5-E7\e7-down-up-sonrasi.log)
+  sayı                               önce      sonra     fark
+  readings                           7435       7435        0
+  benzersiz event_id (db)            7435       7435        0
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       7522       7522        0
+  Kafka benzersiz eventId            7435       7435        0
+  iot-processing LAG                    0          0        0
+  kayıtlı offset'ler sonra: 0:1557 1:2973 2:2992
+  [GEÇTİ] volume'ler yerinde | beklenen: iot-platform_kafkadata, iot-platform_mosquittodata, iot-platform_pgdata | gerçek: iot-platform_kafkadata, iot-platform_mosquittodata, iot-platform_pgdata
+  [GEÇTİ] kayıtlı offset'ler aynı | beklenen: 0:1557 1:2973 2:2992 | gerçek: 0:1557 1:2973 2:2992
+  [GEÇTİ] servis logu: yeniden açılışta hiçbir mesaj tekrar işlenmedi (alınan) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings değişmedi | beklenen: 7435 | gerçek: 7435
+  [GEÇTİ] akilli-ev kapsayıcılarına dokunulmadı (kimlik ve başlama zamanı aynı) | beklenen: aynı | gerçek: aynı
+  [GEÇTİ] alım servisi broker'a yeniden bağlandı | beklenen: evet | gerçek: evet
+  simülatör: --count=10 --rate=5
+  [KALDI] test beklenmeyen hatayla kesildi | beklenen: hatasız | gerçek: Simülatör çıkış kodu 1: MQTT bağlantısı kurulamadı (tcp://localhost:1884): Unable to connect to server
+
+E7 SONUÇ: KALDI (1 / 11 kontrol)
+
+=== Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu ===
+  [GEÇTİ] parola geçen log/çıktı sayısı | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  yalnızca seçilen testler çalıştırıldı: E5, E7
+  test      ne gösterir                        kontrol  sonuç
+  E5        veritabanı kesintisi                 11/11  GEÇTİ
+  E7        offset kalıcılığı (down/up)          10/11  KALDI
+  Gizlilik  parola sızıntısı yok                   1/1  GEÇTİ
+  kaldı: E7 - test beklenmeyen hatayla kesildi
+
+E8 (elle): .\scripts\run-processing.ps1 çalıştırın, sayaç satırını görün, Ctrl+C ile durdurun; 'SONUÇ: TEMİZ KAPANIŞ' beklenir.
