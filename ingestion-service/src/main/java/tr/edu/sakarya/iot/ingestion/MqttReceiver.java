@@ -16,6 +16,7 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
+import tr.edu.sakarya.iot.common.util.Backoff;
 
 /**
  * Mosquitto'dan okuyan Paho (mqttv3, MQTT 3.1.1) bağlantısı.

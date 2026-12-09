@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tr.edu.sakarya.iot.common.util.LogSanitizer;
 import tr.edu.sakarya.iot.ingestion.InboundValidator.Accepted;
 import tr.edu.sakarya.iot.ingestion.InboundValidator.Decision;
 import tr.edu.sakarya.iot.ingestion.InboundValidator.Rejected;

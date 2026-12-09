@@ -1,16 +1,16 @@
-package tr.edu.sakarya.iot.ingestion;
+package tr.edu.sakarya.iot.common.util;
 
 /**
  * Dışarıdan gelen metni loga güvenle yazmak için: kontrol karakterlerini (satır sonu dahil) boşluğa çevirir ve
  * uzunluğu sınırlar. Böylece gelen mesaj loga sahte satır ekleyemez (log enjeksiyonu) ve log şişmez.
  */
-final class LogSanitizer {
+public final class LogSanitizer {
 
     private LogSanitizer() {
     }
 
     /** Kontrol karakterlerini boşluğa çevirir; {@code maxChars}'tan uzunsa keser ve kaç karakter atıldığını yazar. */
-    static String clean(String text, int maxChars) {
+    public static String clean(String text, int maxChars) {
         if (text == null) {
             return "";
         }

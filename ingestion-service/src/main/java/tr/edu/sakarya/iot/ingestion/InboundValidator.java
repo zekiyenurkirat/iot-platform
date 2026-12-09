@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tr.edu.sakarya.iot.common.json.ReadingJson;
 import tr.edu.sakarya.iot.common.model.SensorReading;
+import tr.edu.sakarya.iot.common.util.LogSanitizer;
 import tr.edu.sakarya.iot.common.validation.ValidationResult;
 
 /**
