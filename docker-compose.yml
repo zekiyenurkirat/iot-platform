@@ -99,7 +99,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Tek seferlik iş: db/migration altındaki göçleri (V1 tablolar, V2 eşikler, V3 kullanıcılar) uygular, sonra kapanır.
+  # Tek seferlik iş: db/migration altındaki göçleri (V1 tablolar, V2 eşikler, V3 kullanıcılar, V4 reddedilen mesajlar) uygular, sonra kapanır.
   # Göçü yalnızca bu iş çalıştırır; servisler çalıştırmaz. Tekrar çalışırsa yapılacak göç olmadığını söyler.
   # Servisler bunu 'depends_on: flyway: condition: service_completed_successfully' ile bekleyecek.
   flyway:

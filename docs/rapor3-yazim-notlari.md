@@ -72,3 +72,42 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 - **Birim testle korunmayan kurallar:** `setManualAcks(true)`, abonelik QoS 1 ve yenileme isteğinin nesil kontrolü (ADR-0006,
   `docs/test-results/06-ingestion-mutasyon-denemeleri.md` M21-M23). Duman testleri ve K-C, K-E kanıtları bunları gösterir; otomatik
   test U10'da (Testcontainers) yazılacak.
+
+## U6 (işleme servisi): 3. raporda anlatılacaklar ve dikkat edilecekler
+
+- **Algoritma (sözde kod):** `docs/adr/0007-isleme-servisi.md` tablosundan çıkarılır: poll → toplu işlem (tek veritabanı işlemi) →
+  her kayıt için *bozuk mu → cihaz → INSERT ... ON CONFLICT DO NOTHING RETURNING id → yeni satırsa eşik/alarm* → COMMIT → `commitSync`.
+  Hata dalları: geçici (bekle, aynı grubu yeniden dene), kayda özgü (kayıt kayıt ayrıştır, `rejected_messages`), kurtarılamaz (dur).
+- **Diyagramlar (PlantUML):** (1) dizi diyagramı: tüketici, veritabanı işlemi, offset kaydı sırası ve çökme noktaları; (2) ER diyagramı **6 tablo**
+  ile güncellenir (2. raporda 5 idi; DY-8 U6-2). [YAPILACAK: ER diyagramı ve dizi diyagramı üretilecek.]
+- **Değişiklik Yönetimi bölümüne:** DY-8 (U6-1 ... U6-12). Özellikle U6-1: 1. raporda "Java 21, Spring Boot 3, Maven — tüm servisler" yazıyordu
+  (DY-1: sürüm de 4.1.3 oldu); gerçekte yalnızca sorgulama API'si Spring Boot **uygulamasıdır**; diğer üç servis sade Java'dır, Spring Boot onlarda
+  yalnızca bağımlılık yönetimi ve jar paketleme için kullanılıyor.
+- **Mühendislik Standartları bölümüne uygun maddeler:** aynı mesajın birden çok kez işlenmesine karşı idempotent işleme (UNIQUE kısıt),
+  Kafka'da "en az bir kez" teslim ve offset yönetimi, zamanın UTC ve ISO-8601 tutulması, parolanın ortam değişkeniyle verilmesi.
+- **Karşılaşılan sorunlar bölümüne:** P8 ek notu (aynı Windows `Selector` sorunu tüketicide de çıktı), P11 (NUL karakteri doğrulamadan geçti,
+  veritabanı reddetti, işleme servisi ayrıştırıp `rejected_messages`'a yazdı), mutasyon denemelerinde ilk sürümdeki bir test kurgusu hatası
+  (iki kayıt ayrı poll'larda eklenince ikincisi beklerken tüketilmedi: test düzeltildi, üretim kodu değil).
+- **Test bölümüne:** birim test sayıları (common 78, simulator 105, ingestion-service 63, processing-service 63); mutasyon tablosu
+  (`docs/test-results/07-isleme-mutasyon-denemeleri.md`); duman denemeleri (`08-isleme-duman-denemeleri.md`) **geliştirme sırasında yapılmıştır**,
+  nihai kanıt öğrencinin gerçek tablolarla alacağı çıktılardır.
+- **Gecikme (N9):** `received_at − measured_at` ölçümü ancak simülatör ve işleme servisi **aynı anda** çalışırken anlamlıdır; birikmiş
+  mesajlar sonradan okunursa fark büyük çıkar (hata değildir). 4. raporda ölçüm yöntemi: simülatörü ve servisi birlikte çalıştırıp `received_at − measured_at`
+  dağılımını (ortanca, yüzdelikler) almak. Zaman INSERT'ten hemen önce alınır; satır grubun COMMIT'inden sonra görünür (birkaç yüz ms'ye kadar).
+- **Raporda iddia edilmeyecekler:** saniyede 1000 mesaj (ölçülmedi); iki işlemin gerçekten eşzamanlı yarışı (U10'da); gerçek Ctrl+C çıktısı
+  (öğrenci alacak); "kayıp yok" cümlesinin kanıtı satır sayısı eşitliğidir (sayaçlar değil).
+- **Eksik kanıtlar (öğrenci alacak):** [YAPILACAK: E1-E7 ekran görüntüleri; `docker compose up -d` ile V4'ün uygulandığı çıktı; ilk açılışta `readings=375`.]
+
+### U6 kanıt listesi (öğrenci alır; gerçek tablolarla)
+
+| Kod | Ne gösterir | Beklenen |
+| --- | --- | --- |
+| E0 | V4 uygulandı, testler geçiyor | `docker compose up -d` sonrası `flyway_schema_history` 4 satır (V4 `success=t`), `\d rejected_messages`; `.\mvnw.cmd -B verify` BUILD SUCCESS |
+| E1 | Uçtan uca: Kafka'daki 375 mesaj veritabanında | İlk açılışta `alınan=375 kaydedilen=375 mükerrer=0 alarm=0 reddedilen=0 hata=0`; `u6-kanit.sql`: `readings=375`, `benzersiz_event_id=375`, `devices=3`, `alarms=0`; `kafka-consumer-groups --describe --group iot-processing`: üç bölümde LAG 0 |
+| E2 | Mükerrer modu (K2) | Simülatör `--duplicate-rate`: `readings` yalnızca benzersiz sayı kadar artar, mükerrer sayacı = simülatörün "mükerrer gönderilen" sayısı, `mukerrer_satir = 0` |
+| E3 | Anomali ve alarm | Simülatör `--anomaly-rate` (+ `--duplicate-rate`): `alarms` = SQL ile hesaplanan eşik dışı okuma sayısı, `esit_mi = t`, çoklu alarm yok |
+| E4 | Çökme (T-C) | Servis işlem sürerken `Stop-Process -Force` ile öldürülür, yeniden başlatılır: `readings` = Kafka'daki benzersiz `eventId` (`kafka-eventid-say.ps1`), `mukerrer_satir = 0`, LAG 0 |
+| E5 | Veritabanı kesintisi | `docker compose stop postgres` (**`-v` YOK**) sırasında log: "offset ilerletilmedi, 4000 ms sonra ... yeniden denenecek"; LAG artar; `docker compose start postgres` sonrası LAG 0, kayıp yok |
+| E6 | Bozuk mesaj | Ayrı konuda (`test.bozuk`, ayrı grup) bozuk mesaj: ERROR logu, `reddedilen=1`, `rejected_messages` satırı, LAG 0. **Bu deneme gerçek `rejected_messages` tablosuna 1 satır ekler** |
+| E7 | Offset kalıcılığı (ADR-0005 iddiası) | `docker compose down` (**`-v` YOK**) + `docker compose up -d` sonra servis yeniden açılınca `alınan=0`, `readings` değişmez |
+| E8 | Temiz kapanış | Ctrl+C: kapanış özeti, `denge ... : 0`, `SONUÇ: TEMİZ KAPANIŞ` |

@@ -162,3 +162,27 @@ değişmedi; yalnızca bilgisayardan erişim portları değişti.
 
 **Rapor ve ekran görüntüsü kuralı.** `docker compose ps -a` çıktısı rapora girecekse, `iot-mosquitto` ve `iot-postgres` satırlarında
 portlar `0.0.0.0:<port>->...` biçiminde görünmeli; yalnızca `1883/tcp` gibi bir gösterim yayımlanamamış bir portu gösterir (P10).
+
+## DY-8: U6 işleme servisi kararları (U6-1 ... U6-12)
+
+Ayrıntı: `docs/adr/0007-isleme-servisi.md`. Aşağıdakiler, 2. raporda ya da 1. raporda yazılandan **farklı** ya da 2. raporda
+ayrıntısı verilmemiş kararlardır. 2. raporun F6 (işleme servisi Kafka'dan okur, veritabanına yazar), F7 (offset yalnızca veritabanı
+işlemi tamamlandıktan sonra) ve F8 (yeni satır eşik dışındaysa alarm; mükerrer alarm üretmez) kararlarıyla **çelişen** bir değişiklik yoktur.
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U6-1 | **Sade Java** (Spring uygulama çatısı yok): işleme servisi, veri alım servisi ve simülatör `kafka-clients` / Paho / düz JDBC kullanır; yalnızca sorgulama API'si (U8) Spring Boot uygulaması olacak | **1. rapor, Tablo 3.2: "Java 21, Spring Boot 3, Maven — Tüm servisler".** 2. raporda "Eclipse Paho ... mesaj onayı üzerinde doğrudan denetim (basit tutma ilkesi)" gerekçesi var; işleme servisi için ayrı bir çatı kararı yok | Bu servisin değeri *"önce veritabanı COMMIT, sonra offset"* sırasıdır; `spring-kafka` bunu gizler, sade kodda okunur ve test edilir. Daha az bağımlılık/bellek (`-Xmx256m`). Not: Spring Boot, **tüm modüllerde bağımlılık sürümü yönetimi (BOM) ve çalıştırılabilir jar paketleme eklentisi olarak** kullanılıyor; "Spring Boot ile derlenen" ifadesi doğrudur, "tüm servisler Spring uygulamasıdır" ifadesi doğru değildir. 3. raporda bu fark açıkça yazılacak | `spring-kafka` + `spring-jdbc` |
+| U6-2 | **6. tablo:** `rejected_messages` (V4 göçü) | **2. rapor, "Veritabanı Tasarımı" alt başlığı, Şekil 4.2 ve Tablo 4.4: veritabanı beş tablodan oluşur** (`thresholds`, `devices`, `readings`, `alarms`, `users`) | İşlenemeyen mesaj sessizce kaybolmasın: neden ve kısaltılmış gövde saklanır; `UNIQUE(konu, bölüm, offset)` ile yeniden okumada çiftlenmez | Yalnızca log (kalıcı iz yok); Kafka'da ölü mektup konusu (veritabanı işlemiyle atomik değil) |
+| U6-3 | İşlem birimi: her `poll()` grubu (en çok 500 kayıt) **tek veritabanı işleminde**; hata olursa kayıt kayıt ayrıştırılır | 2. raporda işlem birimi belirtilmemiş ("veritabanı işleminden sonra elle commit") | Mesaj başına COMMIT hedef hız için riskli; grup hatasında sorunlu kayıt ayrıştırılır | Mesaj başına işlem; `executeBatch` |
+| U6-4 | Eşikler her toplu işlemin başında okunur; **eski alarmlar geriye dönük yeniden hesaplanmaz** | 2. raporda eşiklerin ne zaman okunacağı yok; `PUT /api/thresholds` var | Alarm, işlendiği andaki kurala göre verilmiş bir olaydır | Süreli önbellek; geriye dönük yeniden hesaplama |
+| U6-5 | Bozuk (şemaya uymayan) ya da cihaz tipiyle çelişen mesaj **atlanır, offset ilerler, `rejected_messages`'a yazılır** | F4: geçersiz mesaj veri alım servisinde elenir; işleme servisinde ne yapılacağı yok | Hattı tıkamadan kaybı görünür kılar (derinlemesine savunma) | Servisi durdurmak |
+| U6-6 | Hata sınıfları: geçici (yeniden dene), kayda özgü (ayrıştır, reddet), kurtarılamaz (servis durur); bilinmeyen kod geçici sayılır | yok | Veri kaybetmemek için; yanlış parola gibi yapılandırma hatasında sonsuz denememek için | Hepsini yeniden denemek |
+| U6-7 | Veritabanı geçici kapalıyken aynı grup **bellekte** beklenir, bölümler `pause` edilir, `poll()` sürer; offset ilerlemez | **Plan:** Kafka'da geri sarma (`seek`) | `poll()` sürdüğü için grup üyeliği düşmez; basit | `seek` ile yeniden okuma |
+| U6-8 | **`received_at` her satır için uygulama saatinden, INSERT'ten hemen önce** yazılır (`DEFAULT now()` yedek) | 2. rapor Tablo 4.4: `received_at` sütunu var, nasıl dolacağı belirtilmemiş; N9 (uçtan uca gecikme) ölçülecek | `now()` işlem başlangıcıdır, gruptaki tüm satırlar aynı değeri alır ve N9 ölçümünü bozar (duman denemesinde 300 satırlık grup 0,56 sn'ye yayıldı). Birim testle sabitlendi | `DEFAULT now()`; SQL'de `clock_timestamp()` |
+| U6-9 | Alarm iletisi ASCII Türkçe (`deger 72.5 ust esik 50.0 uzerinde (TEMPERATURE)`) | 2. raporda ileti biçimi yok | Windows konsolunda Türkçe karakter bozulması (P1) | Türkçe karakterli ileti |
+| U6-10 | Sayaçlar yalnızca COMMIT edilmiş işlemlerden sayılır; çökme sonrası yeniden okunan mesajlar **mükerrer sayılır** | CLAUDE.md: "gönderilen benzersiz, gönderilen mükerrer, kaydedilen, reddedilen" sayaçları | Geri alınan grup sayacı şişirmesin; kayıpsızlık/mükerrersizlik kanıtı satır sayısıdır | Okunan kaydı saymak |
+| U6-11 | Veritabanına şimdilik sahip kullanıcı `iot` ile bağlanılır; en az yetkili rol U9'da | 2. raporda veritabanı rolü yok | Bir adımda tek konu; **sınırlama olarak raporlanır** | Şimdi ayrı rol |
+| U6-12 | `Backoff` ve `LogSanitizer` `common/util` paketine taşındı | yok | İki servis aynı yardımcıları kullanıyor; taşıma sonrası tüm testler geçti (common 78, simulator 105, ingestion 63, processing 63) | Kopyalamak |
+
+**Ek kayıt.** V4 uygulanana kadar işleme servisi gerçek veritabanında başlamaz (başlangıçta şema sürümünü denetler):
+`docker compose up -d` Flyway işini yeniden çalıştırır ve V4'ü uygular (yalnızca tablo ekler, veri silmez).

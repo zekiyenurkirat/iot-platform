@@ -49,7 +49,7 @@ LIMIT 5;
 \echo '=== 6. cihaz basina okuma sayisi'
 SELECT device_id, count(*) AS okuma FROM readings GROUP BY device_id ORDER BY device_id;
 
-\echo '=== 7. received_at satir basina ayri mi? (N9)'
+\echo '=== 7. received_at satir basina ayri mi? (N9; ayni mikrosaniyeye dusen birkac satir ayni degeri alabilir)'
 SELECT count(*)                                  AS satir,
        count(DISTINCT received_at)               AS ayri_received_at,
        min(received_at - measured_at)            AS en_kucuk_fark,

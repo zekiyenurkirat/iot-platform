@@ -3,6 +3,43 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U6: işleme servisi
+
+> Bu bölümdeki cevaplar **model cevaplardır** (kodun ve ölçümlerin gerçeğine göre yazıldı). Öğrencinin kendi cümleleriyle verdiği
+> cevaplar alındıktan sonra eksik/yanlışlar bu bölümde düzeltilecek.
+
+### 1. Offset neden veritabanı COMMIT'inden sonra kaydediliyor? İkisinin arasında servis çökerse ne olur?
+
+- Sıra: Kafka'dan oku → tek veritabanı işleminde yaz → **COMMIT** → ancak sonra `commitSync` ile offset. `enable.auto.commit=false`.
+- Ters sırada (önce offset) çökersek: Kafka "bu mesajlar okundu" der ama veritabanına hiç yazılmamıştır → **kayıp**.
+- Doğru sırada, COMMIT ile offset kaydı arasında çökersek: yeniden başlayınca aynı mesajlar tekrar okunur, `UNIQUE(event_id)` +
+  `ON CONFLICT DO NOTHING` bunları eklemez → **kayıp yok, çift satır yok**. Yani Kafka'nın "en az bir kez" teslimini veritabanı kısıtı
+  "etkisi tek kez"e çevirir.
+- Sayaç etkisi: yeniden okunan mesajlar **mükerrer sayılır**; bu yüzden çökmeli çalışmada mükerrer sayacı simülatörün gönderdiğinden
+  büyük olabilir. Ölçüt her zaman **satır sayısı = benzersiz eventId sayısı**.
+- Ölçülen: işlem ortasında sert sonlandırma sonrası satır sayısı beklenene eşit çıktı. Dürüstlük: "COMMIT'ten sonra, offset'ten önce" penceresi
+  o denemede denk gelmedi; bu durum birim testle (aynı eventId sonraki grupta) gösterildi.
+
+### 2. Mükerrer mesaj neden ikinci bir alarm üretmiyor? Eşik değişirse eski alarmlara ne olur?
+
+- `INSERT ... ON CONFLICT (event_id) DO NOTHING RETURNING id` mükerrerde **satır döndürmez**; kod yalnızca satır geldiyse eşiğe bakar.
+  İkinci kilit: `alarms.reading_id` UNIQUE.
+- Neden önce `SELECT`? `SELECT` ile `INSERT` arasında başka bir istemci araya girebilir; tek ifade ve kısıt, kontrolü veritabanına bırakır.
+- Eşik her toplu işlemin başında taze okunur (3 satır); `PUT /api/thresholds` (U8) bir sonraki grupta görülür.
+  **Geriye dönük yeniden hesaplanmaz**: alarm, işlendiği andaki kurala göre verilmiş bir olaydır. Sınırlama olarak yazılır.
+- Sınır değer: `değer = min` ya da `= max` alarm DEĞİL; `< min` ya da `> max` alarm.
+
+### 3. Bozuk mesaj ve veritabanı kesintisi: servis ne yapıyor? Neden bilinmeyen hata "geçici" sayılıyor?
+
+- **Veritabanı geçici kapalı** (bağlantı hatası): işlem geri alınır, offset ilerlemez, aynı grup bellekte tutulur, bölümler durdurulur
+  ve `poll()` sürdürülerek (Kafka bizi ölü saymasın) 1-2-4-8-16-30 sn bekleyip yeniden denenir; veritabanı gelince devam eder, kayıp olmaz.
+- **Bozuk mesaj** (şemaya uymuyor, cihaz tipi çelişiyor, PostgreSQL bu kayıt için hata veriyor): grup geri alınır, kayıtlar **tek tek**
+  işlenir; sorunlu kayıt `rejected_messages`'a (neden + kısaltılmış gövde) yazılır, offset ilerler. Hattı tıkamaz ama kayıp sorgulanabilir kalır.
+- **Yapılandırma hatası** (yanlış parola, tablo yok): yeniden denemek işe yaramaz, servis durur.
+- Bilinmeyen hata kodu **geçici** sayılır: geçerli bir mesajı yanlışlıkla reddedip kaybetmektense gürültülü biçimde yeniden denemek daha güvenli.
+- Ek soru (olası): `received_at` neden uygulama saati? `DEFAULT now()` işlemin başlangıç anıdır; 500 satırlık grubun hepsi aynı değeri alır ve
+  uçtan uca gecikme ölçümü (N9) grup süresi kadar yanılır. Bu yüzden her satır INSERT'ten hemen önce kendi saatini alır (birim testle sabitlendi).
+
 ## U4: Flyway şeması ve kullanıcılar
 
 ### 1. Göçleri neden ayrı bir iş çalıştırıyor? İki kez çalışmaması nasıl sağlanıyor?
@@ -140,3 +177,11 @@ düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnız
 | "Mosquitto aynı clientId'yi atar (ölçüldü)" | "Şartnameye göre (MQTT-3.1.4-2)"; Mosquitto'da denenmedi |
 | "Paho PUBACK sırasını zorlar / zorlamaz" | Belge bulunamadı; biz kendimiz sıralı gönderiyoruz |
 | K-E'deki `NetworkClient ... could not be established` satırlarını hata saymak | Kafka bilerek durduruldu, beklenen uyarılar; asıl kanıt `Bağlantı yenileniyor` ve sayaçlar |
+| "İşleme servisi çökse de hiçbir şey kaybolmaz" | "İşlem ortasında sert sonlandırma denendi (geçici veritabanı, ayrı konu): kayıp ve çift satır yok. 'COMMIT yapıldı, offset yok' penceresi denk gelmedi; birim testle gösterildi" |
+| "Saniyede 1000 mesaj işleniyor" | "Ölçülmedi. Tek gözlem: yaklaşık 800 yeni satır/sn (yük testi değil). Hedef 4. raporda k6 ile ölçülecek" |
+| "İki servis aynı anda aynı eventId'yi yazdı, tek satır kaldı (eşzamanlı test)" | "İki servis aynı mesajları işledi ama kazanan hep aynıydı; gerçek eşzamanlı yarış U10'da iş parçacıklı testle" |
+| "received_at gerçek yazılma (COMMIT) anıdır" | "INSERT'ten hemen önce alınan uygulama saatidir; satır grubun COMMIT'inden sonra görünür" |
+| "Eşik değişince alarmlar güncellenir" | "Geriye dönük yeniden hesaplanmaz; yeni eşik sonraki gruptan itibaren geçerli" |
+| "Bozuk mesajlar silinir" | "Atlanır ama `rejected_messages` tablosunda neden ve kısaltılmış gövdesiyle saklanır" |
+| "İşleme servisi Spring Boot uygulaması" | "Sade Java; Spring Boot yalnızca bağımlılık sürümlerini yönetiyor ve jar paketliyor (DY-8)" |
+| "Servis veritabanına en az yetkiyle bağlanır" | "Şimdilik sahip kullanıcı `iot`; en az yetkili rol U9'da" |

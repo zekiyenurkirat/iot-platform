@@ -122,6 +122,11 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Çözüm:** `scripts/run-ingestion.ps1` Java'ya `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` verir (`.tmp/` `.gitignore`'da).
   Servis bu ayarla çalıştı (ADR-0006). **Sonraki adımlar için risk:** Kafka tüketicisi (U6), Spring Boot ve Testcontainers (U10)
   Windows'ta aynı `Selector`'ı kullanır; IDE ve Maven çalıştırmalarına aynı özellik verilmelidir.
+- **U6 eki (tüketicide ölçüldü):** Gerçek bir `KafkaConsumer` (kafka-clients 4.2.2) bayraksız oluşturulunca aynı hata çıktı
+  (`KafkaException`, kök neden `SocketException: Invalid argument: connect`); `-Djdk.net.unixdomain.tmpdir=C:	mp` ile başarılı oldu.
+  `scripts/run-processing.ps1` aynı bayrağı verir. Birim testler sahte nesnelerle çalıştığı için `Selector` açmaz, `mvn test`
+  bundan etkilenmedi. Gerçek Kafka ya da Testcontainers kullanacak testler (U10) ve Spring Boot uygulaması (U8) için Maven'in test
+  JVM'ine aynı özellik verilmeli; proje yolu boşluk içerdiği için tırnaklama U10'da çözülecek.
 
 ## P9. Windows PowerShell 5.1 borulanan metnin başına UTF-8 BOM ekledi (U5)
 
@@ -175,3 +180,18 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   durumda çalıştığı döneme denk geliyor ve ad çözümlemesi o durumda başarısız oldu; yeniden oluşturma düzeltti.
 - **Ders:** `docker compose ps -a` çıktısında `1883/tcp` gibi `->` içermeyen bir port, yayımlanamamış bir port demektir ve istemciler
   sessizce başka bir servise gidebilir. Kanıt ekran görüntüsü almadan önce portların `0.0.0.0:...->...` biçiminde göründüğüne bakılmalı.
+
+## P11. Doğrulayıcıdan geçen NUL karakteri PostgreSQL'e yazılamıyor (U6)
+
+- **Belirti:** Birimi (`unit`) NUL (` `) karakteri içeren geçerli bir JSON mesajı veri alım servisinin doğrulamasından geçip Kafka'ya
+  yazılabiliyor; işleme servisi bunu veritabanına yazmaya çalışınca PostgreSQL `SQLState=22021` (`invalid byte sequence for encoding
+  "UTF8": 0x00`) verdi. Tüm toplu işlem geri alındı.
+- **Neden:** `common` modülündeki `ReadingValidator`, `unit` alanı için yalnızca boş olmama ve en çok 16 karakter kuralını denetliyor;
+  kontrol karakterlerine bakmıyor. PostgreSQL metin sütunlarında NUL karakteri tutulamaz.
+- **Bu adımdaki çözüm (savunma):** `22` sınıfı hatalar "kayda özgü" (DATA) sayılır; toplu işlem geri alınıp kayıtlar tek tek işlenir,
+  sorunlu mesaj `rejected_messages`'a yazılır (gövdedeki kontrol karakterleri temizlenerek), diğer 150 mesaj kaydedilir
+  (`docs/test-results/08-isleme-duman-denemeleri.md`, D3). Yani sistem düşmedi ve veri kaybolmadı.
+- **Açık karar (öğrenciye):** Asıl düzeltme `ReadingValidator`'a `unit` için kontrol karakteri reddi eklemektir; bu U5'te teslim edilmiş
+  paylaşılan koda dokunur. [YAPILACAK: karar ve gerekirse küçük bir düzeltme + test.]
+- **Ders:** Doğrulama ve veritabanı kısıtları farklı şeyleri yakalar; iki katmanı da bilerek tutmak (derinlemesine savunma) böyle bir
+  boşlukta veri kaybını önledi.
