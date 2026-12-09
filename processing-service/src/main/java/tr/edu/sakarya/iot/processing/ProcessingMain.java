@@ -134,14 +134,17 @@ public final class ProcessingMain {
         line(sb, "kaydedilen (yeni satır)", s.savedCount());
         line(sb, "mükerrer (zaten kayıtlı)", s.duplicateCount());
         line(sb, "alarm", s.alarmCount());
-        line(sb, "reddedilen", s.rejectedCount());
+        line(sb, "reddedilen (tabloya yazılan)", s.rejectedCount());
+        line(sb, "reddedilen, zaten kayıtlıydı", s.rejectedAlreadyRecordedCount());
         line(sb, "veritabanı hatası", s.errorCount());
         line(sb, "toplu işlem", s.batchCount());
         line(sb, "kayıt kayıt geri dönüş", s.fallbackCount());
         line(sb, "kaydedilen offset", s.offsetCommitCount());
         line(sb, "başarısız offset kaydı", s.commitFailureCount());
-        long balance = s.receivedCount() - s.savedCount() - s.duplicateCount() - s.rejectedCount();
-        sb.append("denge (alınan - kaydedilen - mükerrer - reddedilen, 0 olmalı): ").append(balance).append('\n');
+        long balance = s.receivedCount() - s.savedCount() - s.duplicateCount() - s.rejectedCount()
+                - s.rejectedAlreadyRecordedCount();
+        sb.append("denge (alınan - kaydedilen - mükerrer - reddedilen - zaten kayıtlı ret, 0 olmalı): ")
+                .append(balance).append('\n');
         sb.append(clean ? "SONUÇ: TEMİZ KAPANIŞ\n" : "SONUÇ: HATAYLA DURDU (offset ilerletilmeyen mesajlar yeniden okunacak)\n");
         return sb.toString();
     }

@@ -9,6 +9,9 @@ import static tr.edu.sakarya.iot.processing.TestData.record;
 import static tr.edu.sakarya.iot.processing.TestData.reading;
 import static tr.edu.sakarya.iot.processing.TestData.temperature;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -37,8 +40,9 @@ class BatchProcessorTest {
     }
 
     private void assertBalanced() {
-        assertEquals(stats.receivedCount(), stats.savedCount() + stats.duplicateCount() + stats.rejectedCount(),
-                "alınan = kaydedilen + mükerrer + reddedilen");
+        assertEquals(stats.receivedCount(), stats.savedCount() + stats.duplicateCount() + stats.rejectedCount()
+                        + stats.rejectedAlreadyRecordedCount(),
+                "alınan = kaydedilen + mükerrer + reddedilen + zaten kayıtlı ret");
     }
 
     // ---------- temel akış ----------
@@ -176,7 +180,57 @@ class BatchProcessorTest {
         processor.process(batch);
 
         assertEquals(1, store.rejected().size());
-        assertEquals(2, stats.rejectedCount(), "sayaç her okumayı sayar");
+        assertEquals(1, stats.rejectedCount(), "yalnızca tabloya eklenen sayılır");
+        assertEquals(1, stats.rejectedAlreadyRecordedCount(), "ikinci okuma ayrı sayaçta");
+        assertBalanced();
+    }
+
+    /** Testin yazdığı log satırlarını döndürür (slf4j-simple her satırda o anki System.out'a yazar). */
+    private static String loglariYakala(LogUreten islem) throws Exception {
+        PrintStream eski = System.out;
+        ByteArrayOutputStream tampon = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(tampon, true, StandardCharsets.UTF_8));
+        try {
+            islem.calistir();
+        } finally {
+            System.setOut(eski);
+        }
+        return tampon.toString(StandardCharsets.UTF_8);
+    }
+
+    private interface LogUreten {
+        void calistir() throws Exception;
+    }
+
+    @Test
+    void tabloya_eklenmeyen_ret_icin_log_yazildi_demez() throws Exception {
+        List<InboundRecord> batch = List.of(TestData.rawRecord(7, "{bozuk"));
+
+        String ilk = loglariYakala(() -> processor.process(batch));
+        String ikinci = loglariYakala(() -> processor.process(batch));
+
+        assertTrue(ilk.contains("rejected_messages'a yazıldı"), ilk);
+        assertFalse(ilk.contains("EKLENMEDİ"), ilk);
+        assertTrue(ikinci.contains("zaten kayıtlıydı, EKLENMEDİ"), ikinci);
+        assertFalse(ikinci.contains("a yazıldı"), ikinci);
+        assertTrue(ikinci.contains("sensor.readings/0/7"), "konum logda görünmeli: " + ikinci);
+        assertTrue(ikinci.contains("{bozuk"), "gövde logda görünmeli (tek kayıt bu olabilir): " + ikinci);
+    }
+
+    @Test
+    void veri_hatasi_yolunda_da_eklenmeyen_ret_ayri_sayilir() throws Exception {
+        UUID poison = id();
+        store.poisonEvents.add(poison);
+        List<InboundRecord> batch = List.of(record(3, temperature(poison, "sensor-001", 20)));
+
+        processor.process(batch);
+        String ikinci = loglariYakala(() -> processor.process(batch));
+
+        assertEquals(1, store.rejected().size());
+        assertEquals(1, stats.rejectedCount());
+        assertEquals(1, stats.rejectedAlreadyRecordedCount());
+        assertTrue(ikinci.contains("EKLENMEDİ"), ikinci);
+        assertBalanced();
     }
 
     @Test
