@@ -54,6 +54,18 @@ class RecordDecoderTest {
     }
 
     @Test
+    void birimi_NUL_karakterli_mesaj_veritabanina_gitmeden_reddedilir() {
+        String json = "{\"eventId\":\"123e4567-e89b-12d3-a456-426614174000\",\"deviceId\":\"sensor-007\","
+                + "\"sensorType\":\"TEMPERATURE\",\"value\":20,\"unit\":\"C\\u0000\","
+                + "\"timestamp\":\"2000-01-01T00:00:00Z\"}";
+
+        RecordDecoder.Decoded d = decoder.decode(json.getBytes(StandardCharsets.UTF_8));
+
+        assertFalse(d.isValid());
+        assertTrue(d.reason().contains("unit"), d.reason());
+    }
+
+    @Test
     void ret_nedeni_satir_sonu_icermez() {
         RecordDecoder.Decoded d = decoder.decode("{\"a\":1}\n\r{\"b\":2}".getBytes(StandardCharsets.UTF_8));
 

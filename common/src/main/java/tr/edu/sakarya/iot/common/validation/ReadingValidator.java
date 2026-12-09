@@ -127,7 +127,19 @@ public final class ReadingValidator {
             errors.add("unit boş olmamalı ve en fazla " + MAX_UNIT_LENGTH + " karakter olmalı");
             return null;
         }
+        // NUL karakteri gibi kontrol karakterleri PostgreSQL metin sütununa yazılamaz (SQLState 22021) ve loga sahte satır
+        // ekletebilir; deviceId için aynı koruma DEVICE_ID deseninden gelir (problem notları P11). Değer yansıtılmaz.
+        if (containsUnsafeChar(text)) {
+            errors.add("unit kontrol karakteri (satır sonu, NUL vb.) ya da eşlenmemiş vekil karakter içermemeli");
+            return null;
+        }
         return text;
+    }
+
+    /** ISO kontrol karakterleri (NUL, satır sonu, ESC, 0x85 ...), U+2028/U+2029 ve eşlenmemiş UTF-16 vekil karakterleri. */
+    static boolean containsUnsafeChar(String text) {
+        return text.codePoints().anyMatch(cp -> Character.isISOControl(cp) || cp == 0x2028 || cp == 0x2029
+                || (cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE));
     }
 
     private static Instant readTimestamp(JsonNode root, List<String> errors) {

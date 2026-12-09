@@ -156,6 +156,44 @@ class ReadingJsonTest {
         assertTrue(birHataIcerir(hatalar(m), "unit"));
     }
 
+    // P11: kontrol karakterleri (JSON kaçışlarıyla yazılır; PostgreSQL NUL kabul etmez)
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"C\\u0000\"", "\"\\u0000\"", "\"C\\n\"", "\"C\\r\\nX\"", "\"\\u001b[0m\"", "\"\\u0085\"",
+            "\"\\u2028\"", "\"\\u2029\"", "\"\\ud800\"", "\"a\\udc00b\""})
+    void kontrolKarakteriIcerenBirimReddedilir(String birim) {
+        String m = mesaj("\"123e4567-e89b-12d3-a456-426614174000\"", "\"sensor-001\"", "\"TEMPERATURE\"", "23.4", birim,
+                "\"2000-01-01T00:00:00Z\"");
+
+        assertTrue(birHataIcerir(hatalar(m), "unit"), hatalar(m).toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"C\"", "\"%\"", "\"mm/s\"", "\"\\u00b0C\"", "\"\\ud83c\\udf21\""})
+    void normalBirimlerKabulEdilir(String birim) {
+        String m = mesaj("\"123e4567-e89b-12d3-a456-426614174000\"", "\"sensor-001\"", "\"TEMPERATURE\"", "23.4", birim,
+                "\"2000-01-01T00:00:00Z\"");
+
+        assertTrue(json.parse(m).isValid(), json.parse(m).errors().toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"a\\u0000b\"", "\"sensor-001\\n\"", "\"\\nsensor-001\"", "\"a\\tb\"", "\"a\\u2028b\""})
+    void kontrolKarakteriIcerenDeviceIdReddedilir(String deviceId) {
+        String m = mesaj("\"123e4567-e89b-12d3-a456-426614174000\"", deviceId, "\"TEMPERATURE\"", "23.4", "\"C\"",
+                "\"2000-01-01T00:00:00Z\"");
+
+        assertTrue(birHataIcerir(hatalar(m), "deviceId"), hatalar(m).toString());
+    }
+
+    @Test
+    void birimHatasiMesajiBirimDegerini_yansitmaz() {
+        String m = mesaj("\"123e4567-e89b-12d3-a456-426614174000\"", "\"sensor-001\"", "\"TEMPERATURE\"", "23.4",
+                "\"SAHTE\\nSATIR\"", "\"2000-01-01T00:00:00Z\"");
+
+        assertFalse(String.join("|", hatalar(m)).contains("SAHTE"));
+    }
+
     // --- timestamp ---
 
     @ParameterizedTest
