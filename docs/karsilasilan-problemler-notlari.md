@@ -122,6 +122,11 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Çözüm:** `scripts/run-ingestion.ps1` Java'ya `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` verir (`.tmp/` `.gitignore`'da).
   Servis bu ayarla çalıştı (ADR-0006). **Sonraki adımlar için risk:** Kafka tüketicisi (U6), Spring Boot ve Testcontainers (U10)
   Windows'ta aynı `Selector`'ı kullanır; IDE ve Maven çalıştırmalarına aynı özellik verilmelidir.
+- **U6 eki (tüketicide ölçüldü):** Gerçek bir `KafkaConsumer` (kafka-clients 4.2.2) bayraksız oluşturulunca aynı hata çıktı
+  (`KafkaException`, kök neden `SocketException: Invalid argument: connect`); `-Djdk.net.unixdomain.tmpdir=C:	mp` ile başarılı oldu.
+  `scripts/run-processing.ps1` aynı bayrağı verir. Birim testler sahte nesnelerle çalıştığı için `Selector` açmaz, `mvn test`
+  bundan etkilenmedi. Gerçek Kafka ya da Testcontainers kullanacak testler (U10) ve Spring Boot uygulaması (U8) için Maven'in test
+  JVM'ine aynı özellik verilmeli; proje yolu boşluk içerdiği için tırnaklama U10'da çözülecek.
 
 ## P9. Windows PowerShell 5.1 borulanan metnin başına UTF-8 BOM ekledi (U5)
 
@@ -175,3 +180,73 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   durumda çalıştığı döneme denk geliyor ve ad çözümlemesi o durumda başarısız oldu; yeniden oluşturma düzeltti.
 - **Ders:** `docker compose ps -a` çıktısında `1883/tcp` gibi `->` içermeyen bir port, yayımlanamamış bir port demektir ve istemciler
   sessizce başka bir servise gidebilir. Kanıt ekran görüntüsü almadan önce portların `0.0.0.0:...->...` biçiminde göründüğüne bakılmalı.
+
+## P11. Doğrulayıcıdan geçen NUL karakteri PostgreSQL'e yazılamıyor (U6)
+
+- **Belirti:** Birimi (`unit`) NUL (`\u0000`) karakteri içeren geçerli bir JSON mesajı veri alım servisinin doğrulamasından geçip Kafka'ya
+  yazılabiliyor; işleme servisi bunu veritabanına yazmaya çalışınca PostgreSQL `SQLState=22021` (`invalid byte sequence for encoding
+  "UTF8": 0x00`) verdi. Tüm toplu işlem geri alındı.
+- **Neden:** `common` modülündeki `ReadingValidator`, `unit` alanı için yalnızca boş olmama ve en çok 16 karakter kuralını denetliyor;
+  kontrol karakterlerine bakmıyor. PostgreSQL metin sütunlarında NUL karakteri tutulamaz.
+- **Bu adımdaki çözüm (savunma):** `22` sınıfı hatalar "kayda özgü" (DATA) sayılır; toplu işlem geri alınıp kayıtlar tek tek işlenir,
+  sorunlu mesaj `rejected_messages`'a yazılır (gövdedeki kontrol karakterleri temizlenerek), diğer 150 mesaj kaydedilir
+  (`docs/test-results/08-isleme-duman-denemeleri.md`, D3). Yani sistem düşmedi ve veri kaybolmadı.
+- **Kalıcı çözüm (öğrencinin kararıyla yapıldı):** `ReadingValidator`'a metin alanlarında kontrol karakteri reddi eklendi: `unit` için
+  ISO kontrol karakterleri (NUL, satır sonu, ESC, U+0085), U+2028/U+2029 ve eşlenmemiş UTF-16 vekil karakterleri reddedilir; hata mesajı
+  değeri yansıtmaz. `deviceId` zaten `[A-Za-z0-9_-]{1,64}` desenine (tam eşleşme) bağlıydı; kontrol karakteri alamaz, bu **testle kilitlendi**
+  (daha önce kilitleyen test yoktu). `common` testleri 78 → 99. Aşırı kısıtlama olmaması için `°C`, `%`, `mm/s` ve emoji gibi normal birimlerin
+  kabul edildiği de testle sabitlendi.
+- **Mutasyonla denendi:** yedi bozma, hepsi testi kırdı (`docs/test-results/09-dogrulayici-mutasyon-denemeleri.md`). Bunlardan biri (V2, U+2028/2029)
+  ilk turda **kırılmadı**: test değerleri tek başına satır ayırıcıydı ve `isBlank()` kuralına da takılıyordu; test değerleri düzeltilince kırıldı.
+  Yani mutasyon denemesi, yazdığımız testin zayıf olduğunu ortaya çıkardı.
+- **Ders:** Doğrulama ve veritabanı kısıtları farklı şeyleri yakalar; iki katmanı da bilerek tutmak (derinlemesine savunma) böyle bir
+  boşlukta veri kaybını önledi.
+
+## P12. Kanıt betiğinde compose komutları hiç çalışmadı; testler "KALDI" verdi (U6)
+
+- **Belirti:** `u6-kanit-testleri.ps1` ile E5 ve E7'de postgres durmadı, `docker compose down` kapsayıcıları kaldırmadı; testler KALDI yazdı. E7'de ayrıca
+  "alım servisi yeniden bağlanmadı" çıktı.
+- **Neden (iki betik hatası):** (1) Toplu bir metin değişikliğinde `compose` sözcüğünden sonraki boşluk silinmiş, komutlar `docker composestop`,
+  `docker composedown` biçimine dönmüştü (`docker: unknown command`, çıkış kodu 1). Hata çıktısı `2>$null | Out-Null` ile yutulduğu ve çıkış kodu
+  denetlenmediği için ekranda görünmedi. (2) Windows PowerShell 5.1'de tek süreçlik `Get-CimInstance` sonucunda `.Count` boş döner; bu yüzden yeniden bağlanma
+  denetimi yanlış "hayır" dedi ve ön kontrolün "başka işleme servisi çalışıyor mu" denetimi de sessizce geçiyordu.
+- **Neden fark edilmemişti:** Betik tam çalıştırılmadan yalnızca ön kontrolü ve E0'ı denenmişti; bu satırlar hiç çalışmamıştı.
+- **Çözüm:** Tüm compose çağrıları tek bir yardımcıdan geçer: komutu, çıktısını ve **çıkış kodunu** yazar, `-v` seçeneğini reddeder; çıkış kodu ayrı bir
+  kontroldür; komut etkisiz kalırsa test o noktada kesilir. E5/E7 seçiliyse ön kontrol `docker compose --dry-run` ile komut yolunu dener. `.Count` kullanılan
+  yerler `@(...)` ile sarıldı.
+- **Etki doğrulaması:** İlk çalıştırmadaki sürümde `.Count` hatası yalnızca dört yerdeydi (ön kontrolün üç denetimi ve E7'nin yeniden bağlanma kontrolü);
+  E0-E4 ve E6 kontrollerinin hiçbiri bu kalıbı kullanmıyordu. Sessiz kalan ön kontrol denetimi de sonucu etkilemedi: loglarda her işleme servisi üç
+  bölümün tamamını aldı (başka tüketici yoktu) ve Kafka mesaj artışları simülatör özetleriyle birebir aynıydı (başka simülatör yoktu).
+- **Ders:** Kontroller sonucu komutun kendisinden değil **sistemin durumundan** (kapsayıcı çalışıyor mu, LAG) okuduğu için hata sessizce "geçti" sayılmadı.
+
+### P12 devamı: düzeltilen betikle E7'de simülatör broker'a bağlanamadı (kök neden BELİRLENEMEDİ)
+
+- **Belirti:** E5 GEÇTİ (11/11). E7'de `down` / `up -d`, offset, volume ve yeniden bağlanma kontrolleri GEÇTİ; son adımdaki simülatör
+  `MQTT bağlantısı kurulamadı (tcp://localhost:1884): Unable to connect to server` ile çıktı (E7: 10/11, KALDI).
+- **Salt okunur bulgular** (süreler `up -d` sonrası kapsayıcının başlamasına göredir):
+  - Docker Desktop 1884 yönlendirmesini +0,6 sn'de kurdu; sonrasında o yönlendirmede değişiklik ya da hata kaydı yok.
+  - Alım servisi +4 sn'de broker'a bağlandı; broker kapsayıcısı sağlıklıydı.
+  - Simülatör yaklaşık +80 sn'de denedi; broker logunda ondan **hiçbir bağlantı yok**: deneme kapsayıcıya ulaşmadan host tarafında başarısız olmuş.
+  - Sonradan ölçüm: `127.0.0.1:1884` ve `[::1]:1884` 30 denemenin 30'unda bağlantı kabul etti; Java `localhost` için `127.0.0.1` seçiyor.
+- **Neden bilinmiyor:** simülatör yalnızca Paho'nun genel mesajını yazdığı için altındaki Java istisnası (bağlantı reddi mi, zaman aşımı mı) kayboldu.
+  "Broker henüz hazır değildi" açıklaması kanıtlarla **uyuşmuyor** (80 sn sonra, alım servisi bağlıyken). Hata yeniden üretilmedi.
+- **Betikte yapılan (testi kurtarmaz, görünür kılar):** E7'de simülatörden önce `127.0.0.1:<port>` için süre sınırlı, her denemesi yazılan açık bekleme
+  (ayrı bir kontrol); E7 simülatöründe Paho'nun günlüğü açılır (kod değişmeden kök istisna görünür, ör. `java.net.ConnectException: Connection refused`);
+  simülatör başarısız olursa kök istisna, portun o anki durumu ve broker logu yazılır, tam hata dosyaya kaydedilir. Simülatör yeniden denenmez.
+- **Sonradan gelen kanıt (alım servisi logu, öğrencinin terminali):** up sonrasında bir kez yeniden bağlanmış (`yeniden_bağlanma=1`), simülatör denemesinden
+  saniyeler öncesine kadar (son görünen satır) hata, reddedilen ya da bekleyen mesaj yok. Deneme anının satırları terminalde kalmamış.
+- **Tekrar:** E7 yeniden çalıştırıldı, **16/16 GEÇTİ**; port beklemesi ilk denemede kabul edildi. Hata yeniden görülmedi.
+- **Sonuç:** **kök neden bilinmiyor, tekrarında geçti.** Eklenen bekleme ve tanı bir düzeltme değil, aynı hata yinelenirse nedeni yakalamak içindir.
+
+## P13. Kafka konusu silinip yeniden yaratılırsa yeni bozuk mesaj `rejected_messages`'a girmez (U6)
+
+- **Nasıl bulundu:** deneme konusu `test.bozuk` silinmeden önce E6'nın yeniden çalışıp çalışmayacağı denetlendi. Tabloda `(test.bozuk, 0, 0)` satırı kalıyordu.
+- **Neden:** `rejected_messages` tekliği `(konu, bölüm, offset)` üzerindedir. Aynı adlı konu yeniden yaratılınca offset 0'dan başlar; yeni mesaj eski satırla
+  çakışır ve `ON CONFLICT DO NOTHING` onu eklemez. Mesaj yine ERROR olarak loglanır ve `reddedilen` sayılır, ama tabloya girmez; ayrıca log satırı bu durumda da
+  "rejected_messages'a yazıldı" der (yanlış). Aynı şey `sensor.readings` yeniden yaratılırsa ya da Kafka diski kaybolup veritabanı kalırsa da olur.
+- **Etkisi:** `readings` etkilenmez (tekillik `eventId` üzerindedir). Yalnızca reddedilen mesajların kalıcı kaydı eksik kalabilir.
+- **Bu adımda yapılan:** yalnızca kanıt betiği düzeltildi: E6 her çalıştırmada yeni bir `test.bozuk-<sayı>` konusu açar ve "bu konu için önceden satır yok"
+  kontrolü vardır (aksi halde "satır tabloda var" kontrolü eski satırla yanlışlıkla geçerdi). E6 yeni konuyla çalıştırıldı: 7/7 GEÇTİ.
+- **Açık karar:** serviste kalıcı çözüm (ör. tekilliğe kaydın Kafka zaman damgasını katmak; yeni göç gerekir) ve log metninin düzeltilmesi.
+  [YAPILACAK: karar.]
+

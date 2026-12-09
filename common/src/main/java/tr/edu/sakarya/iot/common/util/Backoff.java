@@ -1,13 +1,13 @@
-package tr.edu.sakarya.iot.ingestion;
+package tr.edu.sakarya.iot.common.util;
 
 /** Yeniden bağlanma bekleme süresi: her başarısızlıkta iki katına çıkar, üst sınırı aşmaz; başarıdan sonra sıfırlanır. */
-final class Backoff {
+public final class Backoff {
 
     private final long initialMs;
     private final long maxMs;
     private long nextMs;
 
-    Backoff(long initialMs, long maxMs) {
+    public Backoff(long initialMs, long maxMs) {
         if (initialMs <= 0 || maxMs < initialMs) {
             throw new IllegalArgumentException("0 < başlangıç <= üst sınır olmalı");
         }
@@ -17,13 +17,13 @@ final class Backoff {
     }
 
     /** Şimdi beklenecek süre; sonraki çağrı için süreyi büyütür. */
-    long nextDelayMs() {
+    public long nextDelayMs() {
         long current = nextMs;
         nextMs = Math.min(maxMs, nextMs * 2);
         return current;
     }
 
-    void reset() {
+    public void reset() {
         nextMs = initialMs;
     }
 }

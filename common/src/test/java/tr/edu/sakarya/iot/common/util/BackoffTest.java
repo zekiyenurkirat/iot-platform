@@ -1,4 +1,4 @@
-package tr.edu.sakarya.iot.ingestion;
+package tr.edu.sakarya.iot.common.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

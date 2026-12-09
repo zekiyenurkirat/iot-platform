@@ -44,8 +44,34 @@ Durdurmak için `docker compose down` (Kafka, PostgreSQL ve Mosquitto verisi kor
 
 Gereksinim: `JAVA_HOME` (JDK 21). Ayarlar ortam değişkenleridir (tümü isteğe bağlı; liste için `--help`). Durdurmak için Ctrl+C: servis bekleyen mesajların Kafka onayını bekler ve özeti yazar. Yardımcı betikler: `scripts\kafka-eventid-say.ps1` (Kafka'daki benzersiz `eventId` sayısı), `scripts\gecersiz-mesaj-gonder.ps1` (dört geçersiz mesaj gönderir).
 
+## İşleme servisi (Kafka → PostgreSQL)
+
+İşleme servisi, veritabanında V4 göçü (`rejected_messages` tablosu) uygulanmadan **başlamaz** (başlangıçta şema sürümünü denetler).
+Yığın açıkken `docker compose up -d` Flyway işini yeniden çalıştırır ve V4'ü uygular (yalnızca tablo ekler; veri silmez, `-v` yok).
+Sonra:
+
+```powershell
+.\mvnw.cmd -B verify
+.\scripts\run-processing.ps1
+```
+
+Betik veritabanı portunu, adını, kullanıcısını ve parolasını `.env`'den (`POSTGRES_HOST_PORT`, `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD`) okur ve yalnızca java sürecine verir; parolayı ekrana yazmaz. Açıkça verilen `DB_PORT`, `DB_NAME`, `DB_USER`,
+`DB_PASSWORD` ortam değişkenleri önceliklidir. Ayarların tamamı için `.\scripts\run-processing.ps1 --help`. İlk çalıştırmada (grubun
+kayıtlı offset'i yokken) Kafka'daki birikmiş mesajların hepsi işlenir; sonraki açılışlarda kayıtlı offset'ten devam edilir. Durdurmak için
+Ctrl+C. Kanıt sorguları: `Get-Content scripts\u6-kanit.sql | docker exec -i iot-postgres psql -U iot -d iotdb` (yalnızca okur).
+
+İşleme servisinin kanıt testleri (E0-E7; veri silmez, E7'de `docker compose down` çalışır, `-v` yok) tek betiktedir. Alım servisi açık,
+işleme servisi ve simülatör kapalı olmalı:
+
+```powershell
+.\scripts\u6-kanit-testleri.ps1 -SadeceOnKontrol
+.\scripts\u6-kanit-testleri.ps1
+.\scripts\u6-kanit-testleri.ps1 -Testler E5,E7
+```
+
 ## Klasörler
 
-`simulator/` ve `ingestion-service/` çalışıyor; `processing-service/`, `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
+`simulator/`, `ingestion-service/` ve `processing-service/` çalışıyor; `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
 `docs/adr/` mimari karar kayıtları, `docs/test-results/` rapora girecek test çıktıları.
 `db/migration/` Flyway göçleri (veritabanı şeması), `scripts/` yardımcı betikler ve kanıt komutları.

@@ -72,3 +72,74 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 - **Birim testle korunmayan kurallar:** `setManualAcks(true)`, abonelik QoS 1 ve yenileme isteğinin nesil kontrolü (ADR-0006,
   `docs/test-results/06-ingestion-mutasyon-denemeleri.md` M21-M23). Duman testleri ve K-C, K-E kanıtları bunları gösterir; otomatik
   test U10'da (Testcontainers) yazılacak.
+
+## U6 (işleme servisi): 3. raporda anlatılacaklar ve dikkat edilecekler
+
+- **Algoritma (sözde kod):** `docs/adr/0007-isleme-servisi.md` tablosundan çıkarılır: poll → toplu işlem (tek veritabanı işlemi) →
+  her kayıt için *bozuk mu → cihaz → INSERT ... ON CONFLICT DO NOTHING RETURNING id → yeni satırsa eşik/alarm* → COMMIT → `commitSync`.
+  Hata dalları: geçici (bekle, aynı grubu yeniden dene), kayda özgü (kayıt kayıt ayrıştır, `rejected_messages`), kurtarılamaz (dur).
+- **Diyagramlar (PlantUML):** (1) dizi diyagramı: tüketici, veritabanı işlemi, offset kaydı sırası ve çökme noktaları; (2) ER diyagramı **6 tablo**
+  ile güncellenir (2. raporda 5 idi; DY-8 U6-2). [YAPILACAK: ER diyagramı ve dizi diyagramı üretilecek.]
+- **Değişiklik Yönetimi bölümüne:** DY-8 (U6-1 ... U6-12). Özellikle U6-1: 1. raporda "Java 21, Spring Boot 3, Maven — tüm servisler" yazıyordu
+  (DY-1: sürüm de 4.1.3 oldu); gerçekte yalnızca sorgulama API'si Spring Boot **uygulamasıdır**; diğer üç servis sade Java'dır, Spring Boot onlarda
+  yalnızca bağımlılık yönetimi ve jar paketleme için kullanılıyor.
+- **Mühendislik Standartları bölümüne uygun maddeler:** aynı mesajın birden çok kez işlenmesine karşı idempotent işleme (UNIQUE kısıt),
+  Kafka'da "en az bir kez" teslim ve offset yönetimi, zamanın UTC ve ISO-8601 tutulması, parolanın ortam değişkeniyle verilmesi.
+- **Karşılaşılan sorunlar bölümüne:** P8 ek notu (aynı Windows `Selector` sorunu tüketicide de çıktı), P11 (NUL karakteri doğrulamadan geçti,
+  veritabanı reddetti, işleme servisi ayrıştırıp `rejected_messages`'a yazdı; sonra doğrulayıcı düzeltildi ve 7 mutasyonla denendi, biri ilk turda
+  testin zayıflığını ortaya çıkardı), mutasyon denemelerinde ilk sürümdeki bir test kurgusu hatası
+  (iki kayıt ayrı poll'larda eklenince ikincisi beklerken tüketilmedi: test düzeltildi, üretim kodu değil).
+- **Test bölümüne:** birim test sayıları (common 99, simulator 105, ingestion-service 63, processing-service 64; toplam 331); mutasyon tablosu
+  (`docs/test-results/07-isleme-mutasyon-denemeleri.md`); duman denemeleri (`08-isleme-duman-denemeleri.md`) **geliştirme sırasında yapılmıştır**,
+  nihai kanıt öğrencinin gerçek tablolarla alacağı çıktılardır.
+- **Gecikme (N9):** `received_at − measured_at` ölçümü ancak simülatör ve işleme servisi **aynı anda** çalışırken anlamlıdır; birikmiş
+  mesajlar sonradan okunursa fark büyük çıkar (hata değildir). 4. raporda ölçüm yöntemi: simülatörü ve servisi birlikte çalıştırıp `received_at − measured_at`
+  dağılımını (ortanca, yüzdelikler) almak. Zaman INSERT'ten hemen önce alınır; satır grubun COMMIT'inden sonra görünür (birkaç yüz ms'ye kadar).
+- **Raporda iddia edilmeyecekler:** saniyede 1000 mesaj (ölçülmedi); iki işlemin gerçekten eşzamanlı yarışı (U10'da); "kayıp yok" cümlesinin
+  kanıtı satır sayısı eşitliğidir (sayaçlar değil).
+- **Kanıtlar tamam (E0-E8):** aşağıdaki görüntü tablosu ve `docs/test-results/u6-loglar/` altındaki üç `sonuc.txt` (ham loglar depoda değil).
+  Başlangıçtaki planda E1 "ilk açılışta 375 mesaj" idi; grubun kayıtlı offset'i oluştuğu için tekrarlanamadı, E1 yeni 50 mesajla uçtan uca akışı gösterir.
+
+### U6 görüntü dosyaları (docs/screenshots)
+
+E0-E7 testleri **otomatik betikle** (`scripts/u6-kanit-testleri.ps1`) yapıldı; E8 elle yapıldı. Raporda böyle yazılacak.
+
+| Kanıt | Görüntü | Gösterdiği (görüntüdeki sayılar) |
+| --- | --- | --- |
+| Ön kontrol, E0, E1 | `38-u6-on-kontrol-e0-e1.png` | V4 uygulanmış, 331 test 0 hata; simülatör 50 → `readings` 2775 → 2825; LAG 0 |
+| E2 | `39-u6-e2-mukerrer.png` | 100 benzersiz + 30 mükerrer: `readings` +100, Kafka mesajı +130, servis mükerrer 30 |
+| E3 | `40-u6-e3-alarm.png` | eşik dışı 26 = yeni alarm 26; bir okumaya birden fazla alarm yok |
+| E4 | `41-u6-e4-cokme.png` | işlem sürerken sert öldürme; biriken 1537; `readings` 3025 → 5025 (+2000), mükerrer satır 0 |
+| E6 | `42-u6-e6-bozuk-mesaj.png` | bozuk mesaj `rejected_messages`'a (0 → 1), `readings` değişmedi |
+| E8 | `43-u6-e8-ctrl-c-temiz-kapanis.png` | 2000 mesaj sonrası Ctrl+C: özet, `denge ... : 0`, `SONUÇ: TEMİZ KAPANIŞ` |
+| E5 | `44-u6-e5-veritabani-kesintisi.png` | postgres durdu; yeniden deneme 1000, 2000, 4000, 8000 ms; kapalıyken LAG 200; `readings` 7235 → 7435; 11/11 GEÇTİ |
+| E7 (down) | `45a-u6-e7-down.png` | `docker compose down` (`-v` yok), çıkış kodu 0, kapsayıcılar kaldırıldı |
+| E7 (up) | `45b-u6-e7-up.png` | `docker compose up -d`, çıkış kodu 0, yığın sağlıklı |
+| E7 (kontroller) | `45c-u6-e7-kontroller.png` | offset'ler aynı (0:1557 1:2973 2:2992), `alınan=0`, volume'ler yerinde, port ilk denemede kabul etti |
+| E7 (sonuç) | `45d-u6-e7-sonuc.png` | yeniden açılış sonrası 10 mesaj uçtan uca, 16/16 GEÇTİ |
+
+**Dikkat edilecekler:**
+
+- E4'teki "Logdaki son kaydedilen=495", servisin E1'den beri **toplam** sayacıdır; yalnız E4'ün satırı değildir.
+- E4'te yeniden başlatmada `mükerrer=0` çıktı: "COMMIT yapıldı, offset kaydedilmedi" anı bu çalıştırmada denk gelmedi; denendi diye yazılmaz.
+- E8 görüntüsünde servis 2000 mesaj işledi (`alınan=2000`, `denge 0`); Ctrl+C hepsi işlendikten **sonra** yapıldı, yani "akış sürerken durdurma" diye yazılmaz.
+- E6 görüntüsünde bir satırda Türkçe harf bozuk görünüyor ("Ge├ğersiz"): `psql` çıktısının PowerShell 5.1'de çözülmesi (P1); veri doğrudur.
+
+### E7'nin ilk denemesi (raporda böyle yazılacak)
+
+> E7'nin ilk denemesinde, yığın yeniden açıldıktan sonra sensör simülatörü broker'a bağlanamadı; **kök neden bilinmiyor, testin tekrarında geçti**
+> (16/16). Ayrıntı: problem notları P12.
+
+Eklenen port beklemesi tekrarda ilk denemede geçti; yani bir şeyi "düzelttiği" gösterilmedi, "zamanlama sorunuydu, çözdük" diye **yazılmaz**.
+
+### Hangi kanıt betiğin hangi sürümüyle alındı
+
+E0-E4 ve E6 betiğin ilk sürümüyle alındı. O sürümde iki hata vardı (compose komutları ve `.Count`, P12); bu testlerin kontrollerini
+etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose düzeltmesinden sonraki, E7 son sürümle alındı. E8 elle yapıldı.
+
+### E6'yı hocaya göstermek (demo)
+
+`.\scripts\u6-kanit-testleri.ps1 -Testler E6` (alım servisi açık, işleme servisi kapalı). Her çalıştırma yeni bir `test.bozuk-<sayı>` konusu açar,
+`rejected_messages`'a 1 satır ekler. Görüntü `42-u6-e6-bozuk-mesaj.png` betiğin önceki sürümüyle (`test.bozuk` konusu, 6 kontrol) alınmıştır; güncel sürümde
+7 kontrol vardır.
+
