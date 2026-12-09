@@ -53,3 +53,9 @@ docs/ADIMLAR_U2-U13.md
 
 # Java Unix-socket geçici klasörü (scripts/run-ingestion.ps1)
 .tmp/
+
+# Kanıt betiğinin ham logları (yalnızca sonuc.txt özetleri depoya girer)
+docs/test-results/u6-loglar/**/*.log
+docs/test-results/u6-loglar/**/*.json
+docs/test-results/u6-loglar/**/*.hata.txt
+
