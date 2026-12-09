@@ -143,3 +143,15 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 `rejected_messages`'a 1 satır ekler. Görüntü `42-u6-e6-bozuk-mesaj.png` betiğin önceki sürümüyle (`test.bozuk` konusu, 6 kontrol) alınmıştır; güncel sürümde
 7 kontrol vardır.
 
+## U7 (ön testler)
+
+- **Testler:** `scripts\u7-on-testler.ps1`: T-A (1000 benzersiz), T-B (300, mükerrer oranı 0,3), T-C (konunun yeni grupla baştan okunması),
+  T-D1 (elle sıralı MQTT mesajları; araya karışmış ve en az 60 sn sonra gelen mükerrer, arada servis yeniden başlatılır), T-D2 (ayrı `iotdb_test` veritabanında
+  iki bağlantının aynı anda yazması).
+- **T-D2 nasıl çalıştırılır:** `.\scripts\u7-on-testler.ps1 -Testler TD2`; betik şu Maven komutunu, `U7_TEST_DB_*` değişkenlerini yalnızca o sürece vererek çalıştırır:
+  `.\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"`.
+  [YAPILACAK: T-D2 henüz geçerli bir `iotdb_test` ile çalıştırılmadı; sonuç `docs/test-results/u7-loglar/` altından yazılacak.]
+- **Atlanmış test kuralı:** ortam değişkeni yoksa bu 4 test Maven'de `Skipped: 4` görünür. Raporda test sayısı verilirken atlananlar **geçmiş sayılmaz** ve
+  ayrı yazılır (ör. "333 test çalıştı, 4 atlandı").
+- **Test veritabanı:** aynı PostgreSQL sunucusunda ayrı veritabanı `iotdb_test`; şema aynı Flyway göçleriyle kurulur. Gerçek `iotdb`'ye yazılmaz
+  (test, adı `_test` ile bitmeyen veritabanını reddeder).

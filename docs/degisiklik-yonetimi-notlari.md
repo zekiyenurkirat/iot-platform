@@ -192,4 +192,5 @@ işlemi tamamlandıktan sonra) ve F8 (yeni satır eşik dışındaysa alarm; mü
 
 | No | Karar | Raporda | Gerekçe | Alternatif |
 | --- | --- | --- | --- | --- |
+| U7-2 | T-D2 (eşzamanlı mükerrer) Testcontainers yerine ayrı bir `iotdb_test` veritabanıyla çalışan bir JUnit testidir; `U7_TEST_DB_NAME` yoksa **Skipped** görünür | Adım planı: "U10'da Testcontainers" | Testcontainers U10'da gelecek; gerçek veritabanına yazmadan gerçek PostgreSQL davranışı şimdi sınanır | İki `psql` oturumu (yalnız veritabanını gösterir) |
 | U7-1 | Tabloya eklenmeyen reddedilen mesaj ayrı sayılır (`reddedilen_zaten_kayıtlı`) ve log "yazıldı" demez | yok (2. raporda ret sayacının ayrıntısı yok) | Log ve sayaç veritabanının gerçeğini söylemeli; `kaydedilen`/`mükerrer` ayrımıyla aynı mantık | Yeni göçle tekilliğe zaman damgası katmak (şema değişikliği; şimdilik yapılmadı) |
