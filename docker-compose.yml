@@ -10,7 +10,10 @@ services:
     image: eclipse-mosquitto:2
     container_name: iot-mosquitto
     ports:
-      - "1883:1883"
+      # Host portu .env'deki MQTT_HOST_PORT'tan gelir (varsayılan 1883). Başka bir proje 1883'ü tutuyorsa değiştirin:
+      # bu makinede akilli-ev projesi 1883'ü tutuyor (docs/karsilasilan-problemler-notlari.md P10). Konteynerler birbirine
+      # her zaman iç portla (mosquitto:1883) bağlanır; bu ayar yalnızca bilgisayardan erişimi etkiler.
+      - "${MQTT_HOST_PORT:-1883}:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       # Kalıcılık (oturumlar, kuyruklar): broker yeniden başlayınca kaybolmasın (mosquitto.conf, ADR-0006)
@@ -75,12 +78,13 @@ services:
           --partitions 3 --replication-factor 1
     restart: "no"
 
-  # Veritabanı. Bilgisayarda zaten PostgreSQL 15 5432'yi kullandığı için dışarıya 5433 açılır.
+  # Veritabanı. Dışarıya açılan host portu .env'deki POSTGRES_HOST_PORT'tan gelir (varsayılan 5433: bilgisayarda yerel
+  # PostgreSQL 15 5432'yi kullanıyor). Bu makinede 5433'ü de akilli-ev projesi tutuyor; bkz. P10.
   postgres:
     image: postgres:16-alpine
     container_name: iot-postgres
     ports:
-      - "5433:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-iotdb}
       POSTGRES_USER: ${POSTGRES_USER:-iot}

@@ -21,9 +21,11 @@ docker compose ps -a
 
 | Servis | Bağlantı (bilgisayardan) |
 | --- | --- |
-| Mosquitto (MQTT) | `localhost:1883` |
+| Mosquitto (MQTT) | `localhost:1883` (`.env`'deki `MQTT_HOST_PORT` ile değişir) |
 | Kafka | `localhost:9092` (Docker ağı içinden `kafka:19092`) |
-| PostgreSQL | `localhost:5433`, veritabanı `iotdb`, kullanıcı `iot` |
+| PostgreSQL | `localhost:5433` (`.env`'deki `POSTGRES_HOST_PORT` ile değişir), veritabanı `iotdb`, kullanıcı `iot` |
+
+**Port çakışması:** Başka bir proje (ya da yerel bir program) aynı host portunu tutuyorsa konteyner portu sessizce yayımlayamayabilir; `docker compose ps -a` çıktısında `1883/tcp` gibi `->` olmayan bir port görürsünüz ve istemciler yanlış servise bağlanır. `.env`'de `MQTT_HOST_PORT` ve `POSTGRES_HOST_PORT` ile farklı bir port seçin; `scripts\run-ingestion.ps1` ve `scripts\run-simulator.ps1` MQTT portunu `.env`'den kendileri okur.
 
 `kafka-init` servisi `sensor.readings` topic'ini oluşturup kapanır; `flyway` işi veritabanı göçlerini (tablolar, eşikler,
 kullanıcılar) uygulayıp kapanır. İkisinde de `Exited (0)` görmek normaldir.
