@@ -42,6 +42,55 @@ düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnız
   kabul edildi; üretimde Docker secrets gibi bir çözüm gerekir.
 - **Henüz doğrulanmadı:** `pgcrypto` hash'inin Spring Security ile doğrulanması (U8'de gerçek girişle).
 
+## U5: veri alım servisi
+
+### 1. MQTT onayı neden Kafka onayından sonra? Kafka yazamazsa mesaj nasıl kaybolmuyor? PUBACK'ler neden geliş sırasıyla?
+
+- PUBACK, alıcının "mesajın sahipliğini aldım" demesidir (MQTT-4.3.2-2). Gönderen (broker) PUBACK gelene kadar mesajı
+  "onaylanmamış" sayar (MQTT-4.3.2-1); PUBACK gelince sorumluluğu bırakır ve siler. Kafka'ya yazmadan onay verirsek ve servis
+  çökerse mesaj hem broker'dan silinmiş hem Kafka'da olmaz.
+- Kafka yazamazsa onay **verilmez**. İki kademe: (1) Kafka istemcisi yeniden dener (`delivery.timeout.ms`, varsayılan 120 sn;
+  Kafka'ya hiç ulaşılamıyorsa `max.block.ms`, 10 sn); (2) kesin başarısızlıkta servis bağlantıyı **ayrı bir iş parçacığında**
+  keser ve yeniden bağlanır; oturum kalıcı olduğundan broker onaylanmamışları yeniden gönderir (MQTT-4.4.0-1: CleanSession=0
+  ile yeniden bağlanınca zorunlu). Aynı bağlantıda yeniden gönderim beklemiyoruz: şartname zorunlu kılmıyor ve ~85 sn'lik denemede olmadı.
+- Kanıt K-E: Kafka kapalıyken gönderilen 10 mesajın hiçbiri kaybolmadı (360). Kanıt, `KAFKA_DELIVERY_TIMEOUT_MS=15000` ile
+  alındı (varsayılan 120000).
+- Sıralı onay: MQTT-4.6.0-2, istemcinin PUBACK'leri PUBLISH'leri aldığı sırayla göndermesini zorunlu kılar. Kafka 3 bölümlü
+  olduğundan onaylar sırasız gelebilir; `OrderedAcker` baştaki tamamlanmadan arkadakileri onaylamaz. Paho bu sırayı bizim yerimize
+  zorluyor mu, belge bulamadık; biz kendimiz sıralı gönderiyoruz. **Bedeli:** baştaki yavaşsa arkadakiler bekler; Mosquitto
+  penceresi (`max_inflight_messages 500`) bunu sınırlar.
+- Yeniden bağlanınca **nesil sayacı**: eski bağlantıdan geç gelen bir Kafka onayı yeni bağlantıdaki aynı numaralı başka mesajı
+  onaylayamaz.
+- **Denenmeyenler:** servisin sert çökmesi (`kill -9`) denenmedi (kuramsal olarak onaylanmamışlar yeniden gelir). K-E'de Kafka'ya
+  **mükerrer yazılmadı** (toplam 360 = benzersiz 360), çünkü yazımlar zaten başarısızdı; mükerrerin oluşabileceği durum, yazımın
+  Kafka'da başarılı olup onayın gitmediği durumdur.
+
+### 2. Servis kapalıyken gelen mesajlar için hangi ayarlar gerekli, sınırları neler?
+
+- **İstemci:** `cleanSession=false`, sabit `clientId` (`iot-ingestion-1`), QoS 1 abonelik. Ayrıca servis kapanırken aboneliği
+  **kaldırmayız** (kaldırsaydık broker servis yokken mesajları kuyruğa almazdı). Yayıncı da QoS 1 kullanmalı: etkin QoS ikisinin
+  en düşüğüdür, QoS 0 yayın çevrimdışı kuyruğa girmez (simülatör QoS 1).
+- **Broker:** `persistence true` + `mosquittodata` diski (K-F: broker yeniden başlayınca kuyruktaki 15 mesaj kaybolmadı, 375),
+  `autosave_interval 10`, `max_queued_messages 100000` (varsayılan 1000), `max_queued_bytes` 64 MB; `max_inflight_messages 500`
+  onay gecikmesi penceresi için (W ≥ R × L).
+- **Sınırlar:** tek `clientId` = tek servis örneği; aynı kimlikle ikinci bağlantıda sunucu mevcut istemciyi atar (MQTT-3.1.4-2;
+  Mosquitto'da denemedik). MQTT 3.1.1'de paylaşımlı abonelik yok, yatay ölçekleme Kafka tarafında. Kuyruk aşılırsa fazlası sessizce
+  düşer (Mosquitto belgesi; denemedik). Broker sert çökerse en çok son ~10 sn kaybolabilir (denenmedi; düzgün yeniden başlatma
+  denendi). QoS 0 yayıncı için garanti yok.
+
+### 3. Geçersiz mesajı neden onaylıyoruz? İdempotent producer varken `UNIQUE(event_id)` neden gerekli?
+
+- Geçersiz mesaj onaylanmazsa: (a) **başı tıkar**: sıralı onay yüzünden arkasındaki sağlam mesajların onayı da bekler, pencere (500)
+  dolunca broker yeni mesaj yollamaz ve boru hattı durur; (b) her yeniden bağlanışta aynı mesaj tekrar gelir (zehirli mesaj,
+  hiç düzelmeyecek). Bu yüzden loglanır (neden + ilk 120 karakter), sayılır ve onaylanır.
+- **Bedeli:** geçersiz mesajın tam içeriği saklanmıyor, yalnızca kısaltılmış log ve sayaç var. Denetim gerekirse ileride ayrı bir hatalı
+  mesaj kuyruğu (DLQ) eklenebilir; şu an **yoktur**.
+- İdempotent producer yalnızca AYNI producer oturumundaki ağ yeniden denemelerini tekilleştirir. Tekilleştirmedikleri: servis
+  yeniden başlayınca (yeni producer kimliği), MQTT'nin yeniden iletimi (Kademe 2 sonrası), sensörün aynı olayı iki kez göndermesi
+  (simülatör mükerrer modu): Kafka bunları farklı mesaj sayar. Yalnızca `eventId`'ye bakan `UNIQUE(event_id)` + `ON CONFLICT` hepsini
+  yakalar. Ek olarak Kafka → işleme servisi hattı da "en az bir kez"dir (offset veritabanından sonra ilerler), orada da mükerrer oluşabilir.
+- **Düzeltme:** "K-E'deki gibi mükerrer oluştu" denemez; K-E'de mükerrer **oluşmadı** (toplam 360 = benzersiz 360).
+
 ## U3: sensör simülatörü
 
 ### 1. Simülatör neden hatayı yeniden denemiyor, bu kayıpsızlık testini nasıl etkiler?
@@ -85,3 +134,9 @@ düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnız
 | Kafka tüketici çıktısındaki `ERROR ... TimeoutException`'ı hata saymak | `--timeout-ms` süresi dolunca tüketici normal biçimde kapanır; hata değildir |
 | "Kafka mesajları sonsuza dek tutar" | "Saklama süresi boyunca (varsayılan 168 saat) diskte tutar; tek broker, replikasyon yok" |
 | Servisler Flyway'i `depends_on` ile bekliyor | "U5, U6, U8'de eklenecek" (şu an servis yok) |
+| "K-E'de Kafka'ya mükerrer yazıldı" | K-E'de mükerrer oluşmadı (360 = 360); mükerrerin oluşabileceği durumlar: servis yeniden başlaması, MQTT yeniden iletimi, sensörün aynı olayı iki kez göndermesi |
+| "Hatalı mesajlar ayrı kuyruğa (DLQ) gider" | Şu an yalnızca loglanır (ilk 120 karakter) ve sayılır; DLQ ileride olabilir |
+| "Servis çökse de mesaj kaybolmaz" | Düzgün kapanış, Kafka kesintisi ve broker yeniden başlatma denendi; servisin sert çökmesi (`kill -9`) denenmedi |
+| "Mosquitto aynı clientId'yi atar (ölçüldü)" | "Şartnameye göre (MQTT-3.1.4-2)"; Mosquitto'da denenmedi |
+| "Paho PUBACK sırasını zorlar / zorlamaz" | Belge bulunamadı; biz kendimiz sıralı gönderiyoruz |
+| K-E'deki `NetworkClient ... could not be established` satırlarını hata saymak | Kafka bilerek durduruldu, beklenen uyarılar; asıl kanıt `Bağlantı yenileniyor` ve sayaçlar |
