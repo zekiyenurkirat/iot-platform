@@ -134,3 +134,44 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   reddedildi, boyut tam 5000 bayt göründü.
 - **Ders:** Kanıt betiği ilk çalıştırmada "çalıştı" görünse bile her denemenin gerçekten beklenen nedenle reddedildiği logdan
   doğrulanmalı.
+
+## P10. Başka bir projenin brokeri 1883 ve 5433 portlarını tuttu: istemciler "Not authorized" aldı (U5)
+
+- **Belirti:** Bilgisayar yeniden açıldıktan sonra `run-ingestion.ps1` sürekli `MQTT bağlantısı kurulamadı ya da koptu: Not
+  authorized to connect (5)` yazdı, `run-simulator.ps1` `MQTT bağlantısı kurulamadı (tcp://localhost:1883): Not authorized to
+  connect` ile durdu. Daha önceki çalıştırmada aynı komutlar anonim bağlantıyla çalışmıştı. `mosquitto.conf` ve kod değişmemişti.
+- **Neden (günlük ve Docker kayıtlarıyla doğrulandı):** `localhost:1883` bizim Mosquitto'ya gitmiyordu. Aynı makinedeki başka bir
+  Docker Compose projesi (`akilli-ev`, klasör `Desktop\akilli_ev_aglari`) kendi Mosquitto'sunu (`akilli-ev-mosquitto`) 1883'te
+  yayımlıyordu; bu broker `allow_anonymous false`, `password_file` ve `acl_file` kullanıyor. "Not authorized (5)", MQTT
+  CONNACK dönüş kodu 5'tir ("Connection Refused, not authorized", MQTT 3.1.1 Tablo 3.1).
+
+  | Kanıt | Sonuç |
+  | --- | --- |
+  | `akilli-ev-mosquitto` günlüğü | `Client iot-ingestion-1 [...] disconnected: not authorised.` kaydının zamanı, ekran görüntüsündeki ilk hatanın saniyesiyle aynı (`17:28:40Z`); bizim simülatörün istemcisi (`simulator-...`) de aynı brokerda reddedilmiş. Toplam 9 kayıt |
+  | Bizim `iot-mosquitto` günlüğü | `not authorised` satırı yok; `iot-ingestion-1` bağlantısı yok; yalnızca anonim sağlık kontrolü bağlantıları var |
+  | `docker ps` | `akilli-ev-mosquitto` `0.0.0.0:1883->1883`; bizim `iot-mosquitto` yalnızca `1883/tcp` (yayımlanmamış) |
+  | `docker inspect iot-mosquitto` | İstenen: `PortBindings 1883->1883`. Gerçekleşen: `NetworkSettings.Ports = {"1883/tcp":[]}` (boş) |
+  | `mosquitto.conf` | Konteynerin içindeki dosya çalışma kopyasıyla aynı (`allow_anonymous true`); `git diff HEAD -- mosquitto docker-compose.yml` boş |
+  | `akilli-ev` konteynerleri | Bizim U5 duman testlerimizden sonra oluşturulmuş; `restart: unless-stopped` olduğu için bilgisayar açılınca kendiliğinden başlıyor |
+
+- **Aynı çakışma PostgreSQL'de de vardı:** `akilli-ev-postgres-gateway` host'ta `5433`'ü tutuyor, bizim `iot-postgres` `5432/tcp`
+  gösteriyordu. Fark edilmeseydi U6'da bilgisayardan çalışan işleme servisi `localhost:5433`'e bağlanınca **başka projenin
+  veritabanına** gidecekti. Bizim Kafka (`9092`) etkilenmedi.
+- **Önceki çalıştırma ile bu çalıştırma arasındaki fark:** kodumuz ve ayarlarımız aynı; tek fark `akilli-ev` konteynerlerinin 1883 ve 5433'ü
+  bizden önce tutması. Docker, çakışan iki port bağlamasını gerçekleştirmedi ve bizim iki konteyner yine de "çalışıyor" görünüyordu.
+- **Çözüm:** (1) `docker-compose.yml`'de host portları `.env`'den okunur: `${MQTT_HOST_PORT:-1883}` ve
+  `${POSTGRES_HOST_PORT:-5433}`; bu makinede `.env`'de `1884` ve `5435` kullanılıyor. Konteynerler birbirine iç portlarla
+  bağlandığı için yalnızca bilgisayardan erişim etkilenir. (2) `scripts\run-ingestion.ps1` ve `scripts\run-simulator.ps1` MQTT
+  portunu `.env`'deki `MQTT_HOST_PORT`'tan kendileri okur; port açıkça verilirse (`MQTT_PORT` ortam değişkeni ya da `--port=`) o
+  kullanılır. Böylece komutlar değişmeden kalır ve yanlışlıkla başka brokera gidilmez. (3) Anonim bağlantı "kolay yol" diye
+  başka projenin brokerında açılmadı; o projeye (konteynerleri, diskleri, klasörü) dokunulmadı.
+- **Doğrulama:** Düzeltme öncesi ve sonrası `docker ps` karşılaştırıldı: `akilli-ev` konteynerlerinin kimliği, başlama zamanı ve
+  `RestartCount` değeri aynı kaldı. Bizim konteynerler `1884` ve `5435`'te yayımlıyor. Servis ve simülatör port verilmeden
+  `tcp://localhost:1884`'e bağlandı, 6 mesaj Kafka'ya geçti; `akilli-ev-mosquitto` günlüğüne yeni kayıt düşmedi.
+- **İkincil gözlem (Flyway):** `iot-flyway` bu sırada `Exited (1)` görünüyordu: `UnknownHostException: postgres`. Zaman damgalı
+  günlükte iki başarısız başlatma var (`17:17Z` ve `17:26Z`, bilgisayar yeniden açıldıktan hemen sonra); konteynerler yeniden
+  oluşturulduktan sonraki çalıştırmada (`17:40Z`) `Schema "public" is up to date` ile `Exited (0)`. Veritabanı sağlam kaldı (3 göç,
+  2 kullanıcı, 3 eşik). **Kesin nedeni kanıtlamadım.** Varsayım: iki başarısızlık, `iot-postgres`'in port bağlaması gerçekleşmemiş
+  durumda çalıştığı döneme denk geliyor ve ad çözümlemesi o durumda başarısız oldu; yeniden oluşturma düzeltti.
+- **Ders:** `docker compose ps -a` çıktısında `1883/tcp` gibi `->` içermeyen bir port, yayımlanamamış bir port demektir ve istemciler
+  sessizce başka bir servise gidebilir. Kanıt ekran görüntüsü almadan önce portların `0.0.0.0:...->...` biçiminde göründüğüne bakılmalı.

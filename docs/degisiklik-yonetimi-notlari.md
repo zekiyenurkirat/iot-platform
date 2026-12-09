@@ -138,3 +138,27 @@ satır sayısıyla gösterilir.
 **Doğrulama kanıtı.** Birim testle denenebilen 20 mutasyonun hepsi en az bir testi kırdı; manuel onay, abonelik QoS 1 ve nesil
 filtresi gibi Paho bağlantısı gerektiren üç kural birim testle korunmuyor (`docs/test-results/06-ingestion-mutasyon-denemeleri.md`).
 Gerçek broker ve Kafka ile yedi duman deneyi yapıldı (ADR-0006).
+
+## DY-7: Host portlarının `.env` ile ayarlanabilir olması (PostgreSQL 5433 → 5435, Mosquitto 1883 → 1884 bu makinede)
+
+Bir tasarım kararından sapma değil, çevre kaynaklı bir değişiklik: aynı makinede başka bir proje (`akilli-ev`) 1883 ve 5433'ü
+tuttu (`docs/karsilasilan-problemler-notlari.md` P10). Konteynerlerin iç portları (1883, 5432) ve aralarındaki bağlantılar
+değişmedi; yalnızca bilgisayardan erişim portları değişti.
+
+| Konu | Eski | Yeni | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| PostgreSQL host portu | sabit `5433` | `.env`'deki `POSTGRES_HOST_PORT` (varsayılan `5433`; bu makinede `5435`) | `akilli-ev-postgres-gateway` 5433'ü tutuyor; bilgisayardan bağlanan servis yanlış veritabanına gidebilirdi | Diğer projeyi durdurmak (her açılışta geri gelir) |
+| Mosquitto host portu | sabit `1883` | `.env`'deki `MQTT_HOST_PORT` (varsayılan `1883`; bu makinede `1884`) | `akilli-ev-mosquitto` 1883'ü tutuyor ve kimlik doğrulaması istiyor | Anonim bağlantıyı diğer projenin brokerında açmak (başka projeye dokunmak, reddedildi) |
+| MQTT portunu verme | her komutta elle | `run-ingestion.ps1` ve `run-simulator.ps1` `.env`'den okur; açık port (`MQTT_PORT`, `--port=`) önceliklidir | Port numarasını elle yazmak hata riskli (yanlışlıkla diğer projenin brokerına gidebilir) | Elle yazmak |
+
+**Raporlarda geçen yerler (rapor metinleri değiştirilmedi, tarihçe olarak kalır):**
+
+| Yer | Metin | Yapılacak |
+| --- | --- | --- |
+| 1. rapor, `docs/raporlar/rapor1.py` 275. satır (altyapı doğrulama paragrafı, aksaklık-çözüm örneği) | "bilgisayarda yerel olarak kurulu PostgreSQL 15, 5432 portunu kullandığı için ... konteyner dışarıya 5433 portundan açılmıştır" | O an için doğru kalır. 3. raporun "Karşılaşılan sorunlar" bölümünde ikinci bir örnek olarak P10 anlatılır: 5433 de başka bir proje tarafından tutulunca host portu `.env` ile ayarlanabilir yapıldı, bu makinede `5435` |
+| `docs/adr/0001-altyapi-secimi.md` 38. satır | "PostgreSQL dışarıya **5433** portundan açıldı" | Altına "U5 notu" eklendi (aşağıdaki bağlantı) |
+| `docs/screenshots/01-docker-compose-ps.png` (1. rapor Şekil 3.1) | O günkü `docker compose ps -a` çıktısı | Değişmez; o günün gerçek durumudur |
+| `README.md` port tablosu | `localhost:1883`, `localhost:5433` | Güncellendi: portların `.env` ile değiştiği ve çakışma uyarısı yazıldı |
+
+**Rapor ve ekran görüntüsü kuralı.** `docker compose ps -a` çıktısı rapora girecekse, `iot-mosquitto` ve `iot-postgres` satırlarında
+portlar `0.0.0.0:<port>->...` biçiminde görünmeli; yalnızca `1883/tcp` gibi bir gösterim yayımlanamamış bir portu gösterir (P10).
