@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
 
 /**
  * Simülatörün komut satırı ayarları ve okuyucusu.

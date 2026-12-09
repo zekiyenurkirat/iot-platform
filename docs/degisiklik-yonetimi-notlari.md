@@ -108,3 +108,57 @@ Aşağıdakiler 2. raporda olmayan, uygulama sırasında verilen kararlar ya da 
 veritabanındaki parola değişmez (yeni göç ya da yönetim işlemi gerekir). "Kafka mesajları kalıcı olarak tutar" cümlesi
 saklama süresi (varsayılan 168 saat) boyunca geçerlidir ve tek brokerlı, replikasyonsuz yapıda disk kaybı veri kaybıdır.
 Hash'in Spring ile uyumu U8'de gerçek girişle sınanacak.
+
+## DY-6: U5 veri alım servisi kararları (U5-1 ... U5-12)
+
+2. raporun F4 ve F5 kararlarıyla (geçerli mesaj Kafka'ya `deviceId` anahtarıyla, `acks=all` ve idempotent producer ile yazılır;
+geçersiz mesaj yazılmaz, loglanır) ve "MQTT onayı Kafka onayından sonra" kararıyla **çelişen** bir değişiklik yoktur. Aşağıdakiler
+2. raporda olmayan ya da ayrıntısı verilmemiş kararlardır (ayrıntı: `docs/adr/0006-veri-alim-servisi.md`).
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U5-1 | Veri alım servisi (ve simülatör) **sade Java**, Spring Boot değil | 1. rapor Tablo 3.2, `rapor1.py` 230. satır: "Java 21, Spring Boot 3, Maven", kapsam "Tüm servisler". 2. raporda veri alım servisi için Spring Boot yazmıyor (yalnızca sorgulama API'sinde Spring Security var) | İş tek yönlü ve dar; onay mantığı açık yazılsın; daha az bağımlılık ve bellek. Spring Integration MQTT 2. raporda "mesaj onayı üzerinde doğrudan denetim" gerekçesiyle zaten elenmişti. İşleme ve sorgulama servislerinin Spring Boot olup olmayacağı U6 ve U8'de kararlaştırılır | Spring Boot |
+| U5-2 | PUBACK'ler mesajların **geliş sırasıyla** gönderilir (`OrderedAcker`) | "manuel onay" vardı, sıralama yoktu | MQTT 3.1.1 §4.6 [MQTT-4.6.0-2] zorunlu kılar; Kafka onayları sırasız gelebilir | Kafka onayı gelen mesajı hemen onaylamak |
+| U5-3 | Kafka yazımı kesin başarısız olursa bağlantı ayrı iş parçacığında kesilip yeniden kurulur (Kademe 2 B) | belirtilmemişti | Kalıcı oturum + MQTT-4.4.0-1: onaylanmamış mesajlar yeniden iletilir | Serviste yeniden gönder; süreci kapat |
+| U5-4 | Bağlantı **nesil sayacı**: eski bağlantıya ait varış, tamamlama ve hata yok sayılır | yok | Eski bağlantıdan geç gelen Kafka onayı, yeni bağlantıda aynı numaralı başka mesajı yanlış onaylayamasın | Yok |
+| U5-5 | `cleanSession=false`, sabit `clientId`, tek servis örneği | "kalıcı oturum" vardı | Servis kapalıyken gelen mesajlar broker'da beklesin; ikinci örnek ilkini atar (yatay ölçekleme Kafka tarafında) | Geçici oturum |
+| U5-6 | **Yeni karar:** boyut üst sınırı **4096 bayt**; boyut aşılırsa mesaj ayrıştırılmadan reddedilir | yok | Büyük mesaj bellek ve işlemci harcatmasın (Mosquitto'nun `message_size_limit` varsayılanı sınırsız) | Sınırsız |
+| U5-7 | **Yeni karar:** konudaki `deviceId` ve `sensorType` gövdedekiyle aynı olmalı, değilse reddedilir | yok | Bir cihaz başka cihaz adına veri yazamasın (U9'daki erişim listesiyle ikinci savunma) | Yalnızca şema |
+| U5-8 | Reddedilen mesaj loglanır (nedenler + en çok 120 karakter, kontrol karakterleri temizlenmiş), sayılır ve **onaylanır** | F4: "geçersiz mesajı Kafka'ya yazmaz, loglar"; sayaç ve onay yoktu | Onaylanmazsa her bağlanışta tekrar gelir (zehirli mesaj döngüsü); log enjeksiyonu önlenir | Onaylamamak |
+| U5-9 | Mosquitto: kalıcılık (`mosquittodata` diski), `autosave_interval 10`, `max_inflight_messages 500`, `max_queued_messages 100000`, `max_queued_bytes` 64 MB | yok | Varsayılanlar (kalıcılık kapalı, 20, 1000, 1800 sn) servis kapalıyken ve onay gecikirken yetersiz (ADR-0006'da hesap) | Varsayılanlar |
+| U5-10 | `MqttConnectionSettings` `common` modülüne taşındı | yok | Simülatör ve veri alım servisi aynı ayarı kullanır; TLS (U9) tek yerden eklenir | Kopyalamak |
+| U5-11 | Loglama: `slf4j-simple`, UTC ve ISO-8601 zaman damgası; sayaçlar bellekte (log + kapanış özeti) | yok | Kafka istemcisi slf4j kullanır; basit tutma | Spring Actuator |
+| U5-12 | Windows'ta Kafka istemcisi için `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` (betikte) | yok | JDK 21 `Selector` açamıyordu (`karsilasilan-problemler-notlari.md` P8) | Varsayılan TEMP |
+
+**Sayaç notu.** CLAUDE.md'deki dört sayaçtan veri alım servisi **alınan**, **Kafka'ya yazılan** ve **reddedilen** sayaçlarını tutar
+(ayrıca Kafka hatası, bekleyen, gönderilen onay ve yeniden bağlanma). Veritabanına **kaydedilen** ve mükerrer olarak atılan
+sayaçları işleme servisindedir (U6). Sayaçlar bellekte olduğu için servis yeniden başlayınca sıfırlanır; kayıpsızlık veritabanındaki
+satır sayısıyla gösterilir.
+
+**Doğrulama kanıtı.** Birim testle denenebilen 20 mutasyonun hepsi en az bir testi kırdı; manuel onay, abonelik QoS 1 ve nesil
+filtresi gibi Paho bağlantısı gerektiren üç kural birim testle korunmuyor (`docs/test-results/06-ingestion-mutasyon-denemeleri.md`).
+Gerçek broker ve Kafka ile yedi duman deneyi yapıldı (ADR-0006).
+
+## DY-7: Host portlarının `.env` ile ayarlanabilir olması (PostgreSQL 5433 → 5435, Mosquitto 1883 → 1884 bu makinede)
+
+Bir tasarım kararından sapma değil, çevre kaynaklı bir değişiklik: aynı makinede başka bir proje (`akilli-ev`) 1883 ve 5433'ü
+tuttu (`docs/karsilasilan-problemler-notlari.md` P10). Konteynerlerin iç portları (1883, 5432) ve aralarındaki bağlantılar
+değişmedi; yalnızca bilgisayardan erişim portları değişti.
+
+| Konu | Eski | Yeni | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| PostgreSQL host portu | sabit `5433` | `.env`'deki `POSTGRES_HOST_PORT` (varsayılan `5433`; bu makinede `5435`) | `akilli-ev-postgres-gateway` 5433'ü tutuyor; bilgisayardan bağlanan servis yanlış veritabanına gidebilirdi | Diğer projeyi durdurmak (her açılışta geri gelir) |
+| Mosquitto host portu | sabit `1883` | `.env`'deki `MQTT_HOST_PORT` (varsayılan `1883`; bu makinede `1884`) | `akilli-ev-mosquitto` 1883'ü tutuyor ve kimlik doğrulaması istiyor | Anonim bağlantıyı diğer projenin brokerında açmak (başka projeye dokunmak, reddedildi) |
+| MQTT portunu verme | her komutta elle | `run-ingestion.ps1` ve `run-simulator.ps1` `.env`'den okur; açık port (`MQTT_PORT`, `--port=`) önceliklidir | Port numarasını elle yazmak hata riskli (yanlışlıkla diğer projenin brokerına gidebilir) | Elle yazmak |
+
+**Raporlarda geçen yerler (rapor metinleri değiştirilmedi, tarihçe olarak kalır):**
+
+| Yer | Metin | Yapılacak |
+| --- | --- | --- |
+| 1. rapor, `docs/raporlar/rapor1.py` 275. satır (altyapı doğrulama paragrafı, aksaklık-çözüm örneği) | "bilgisayarda yerel olarak kurulu PostgreSQL 15, 5432 portunu kullandığı için ... konteyner dışarıya 5433 portundan açılmıştır" | O an için doğru kalır. 3. raporun "Karşılaşılan sorunlar" bölümünde ikinci bir örnek olarak P10 anlatılır: 5433 de başka bir proje tarafından tutulunca host portu `.env` ile ayarlanabilir yapıldı, bu makinede `5435` |
+| `docs/adr/0001-altyapi-secimi.md` 38. satır | "PostgreSQL dışarıya **5433** portundan açıldı" | Altına "U5 notu" eklendi (aşağıdaki bağlantı) |
+| `docs/screenshots/01-docker-compose-ps.png` (1. rapor Şekil 3.1) | O günkü `docker compose ps -a` çıktısı | Değişmez; o günün gerçek durumudur |
+| `README.md` port tablosu | `localhost:1883`, `localhost:5433` | Güncellendi: portların `.env` ile değiştiği ve çakışma uyarısı yazıldı |
+
+**Rapor ve ekran görüntüsü kuralı.** `docker compose ps -a` çıktısı rapora girecekse, `iot-mosquitto` ve `iot-postgres` satırlarında
+portlar `0.0.0.0:<port>->...` biçiminde görünmeli; yalnızca `1883/tcp` gibi bir gösterim yayımlanamamış bir portu gösterir (P10).

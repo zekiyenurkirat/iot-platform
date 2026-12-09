@@ -22,6 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tr.edu.sakarya.iot.common.json.ReadingJson;
 import tr.edu.sakarya.iot.common.model.SensorReading;
+import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
 
 /** Uçtan uca çekirdek: parametre okuma, çalıştırma, ekran çıktısı, özet dosyası ve çıkış kodları (broker yok). */
 class SimulatorMainTest {

@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import tr.edu.sakarya.iot.common.json.ReadingJson;
 import tr.edu.sakarya.iot.common.model.SensorReading;
+import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
 
 /** Ana döngü: sahte yayıncı ve sahte saatle, broker olmadan sayaçları, mükerrer davranışını ve hata politikasını sınar. */
 class SimulatorTest {

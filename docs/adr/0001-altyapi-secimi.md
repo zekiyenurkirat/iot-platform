@@ -41,3 +41,7 @@ bilgisayarda (Docker'a ayrılan bellek ~8 GB) yapılacağı için servisler hafi
 - **Neden:** `docker compose up -d` ile tüm altyapı tek komutla, aynı sürümlerle ayağa kalkar; rapor ve savunma
   sırasında tekrarlanabilirlik sağlar.
 - **Bellek:** Kafka JVM'i `-Xmx512m` ile sınırlandı.
+
+> **U5 notu:** Host portu artık sabit değil, `.env`'deki `POSTGRES_HOST_PORT` (varsayılan 5433) ve Mosquitto için `MQTT_HOST_PORT`
+> (varsayılan 1883) ile belirlenir. Bu makinede `akilli-ev` projesi 5433 ve 1883'ü tuttuğu için `.env`'de 5435 ve 1884 kullanılıyor
+> (`docs/karsilasilan-problemler-notlari.md` P10, `docs/degisiklik-yonetimi-notlari.md` DY-7). Konteyner içindeki portlar değişmedi.
