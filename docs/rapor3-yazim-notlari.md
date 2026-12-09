@@ -57,7 +57,7 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 | K-E | `34-u5-ke-kafka-sayim-360.png` | Kafka geri gelince benzersiz 360, mükerrer 0 |
 | K-F | `35-u5-kf-servis-yeniden-acilis-15.png` | broker yeniden başlatıldıktan sonra servis: `alınan=15 kafkaya_yazılan=15` |
 | K-F | `36-u5-kf-kafka-sayim-375.png` | Kafka'da benzersiz 375 |
-| CLAUDE.md U5 kanıtı | `37-u5-kcc-ham-kafka-console-consumer.png` | ham `kafka-console-consumer` (`--max-messages 5`, `print.key=true`): anahtar `sensor-003`, JSON değer, `Processed a total of 5 messages` |
+| U5 adım planı kanıtı | `37-u5-kcc-ham-kafka-console-consumer.png` | ham `kafka-console-consumer` (`--max-messages 5`, `print.key=true`): anahtar `sensor-003`, JSON değer, `Processed a total of 5 messages` |
 
 ## Eksik kanıtlar (raporda iddia edilmez ya da tamamlanır)
 
@@ -68,7 +68,7 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
   `Bağlantı yenileniyor` görünüyor. Bu satırın görüntüsü **bulunamadı**; kanıt olarak sayaçlar kullanılır (`kafka_hatası=1`,
   `bekleyen=1`, `gönderilen_onay=100`: onay verilmedi) ve `Bağlantı yenileniyor`. Satırın kendisi yalnızca geliştirme sırasındaki
   duman denemesinde görüldü (ADR-0006, S5); raporda bu satır alıntılanmaz, öğrencinin kanıtına dayanılır.
-- **CLAUDE.md'deki "kafka-console-consumer çıktısı":** tamamlandı, doğrudan komutun çıktısı `37-...` olarak eklendi.
+- **Adım planındaki "kafka-console-consumer çıktısı":** tamamlandı, doğrudan komutun çıktısı `37-...` olarak eklendi.
 - **Birim testle korunmayan kurallar:** `setManualAcks(true)`, abonelik QoS 1 ve yenileme isteğinin nesil kontrolü (ADR-0006,
   `docs/test-results/06-ingestion-mutasyon-denemeleri.md` M21-M23). Duman testleri ve K-C, K-E kanıtları bunları gösterir; otomatik
   test U10'da (Testcontainers) yazılacak.

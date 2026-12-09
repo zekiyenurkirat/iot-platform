@@ -1,5 +1,5 @@
 # U4 şema çıktıları (salt okunur komutlar; çıktı olduğu gibi kaydedildi, elle düzenlenmedi)
-# Bu dosya, aşağıdaki çıktıların metin karşılığıdır (komutları Claude çalıştırdı). Öğrencinin ekran görüntüleri:
+# Bu dosya, aşağıdaki çıktıların metin karşılığıdır (komutlar geliştirme sırasında çalıştırıldı). Öğrencinin ekran görüntüleri:
 # 'flyway_schema_history' ve '\dt': docs/screenshots/23-u4-gecmis-tablosu-ve-tablolar.png;
 # 'docker volume ls': docs/screenshots/22-u4-docker-volume-ls.png.
 

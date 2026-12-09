@@ -2,6 +2,11 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## Yayımlanmamış
+
+### Düzeltildi
+- Tabloya eklenmeyen reddedilen mesaj "yazıldı" diye loglanmıyor; ayrı sayaçta görünüyor (P13).
+
 ## v0.2
 
 ### Eklendi
