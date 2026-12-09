@@ -40,9 +40,10 @@ aynı sürede 1.215 mükerrer mesaj ve 616 alarm da işlendi. Bu, tek bir gözle
 Docker Desktop port yönlendirmesi üzerinden tek bir PostgreSQL'e. Hedef (~1.000 mesaj/sn) için yük testi (k6 ve simülatör) 4. raporda yapılacak;
 bu gözlem rapora başarı olarak yazılmaz.
 
-## Denemeler sırasında bulunan konu
+## Denemeler sırasında bulunan konu (sonradan düzeltildi)
 
-D3'te `unit` alanında NUL (`\u0000`) karakteri olan bir mesaj **veri alım servisinin doğrulamasından geçebilir** (`ReadingValidator`
-`unit` için yalnızca uzunluğa bakıyor), ama PostgreSQL metin sütununa NUL yazılamaz (`22021`). İşleme servisi bu mesajı kayıt kayıt
-ayrıştırıp `rejected_messages`'a yazdı; yani savunma çalıştı. Asıl düzeltme `common` doğrulayıcısında (`unit` için kontrol
-karakteri reddi) olurdu; bu U5'e ait paylaşılan koda dokunduğu için öğrencinin kararına bırakıldı (`docs/karsilasilan-problemler-notlari.md` P11).
+D3'te `unit` alanında NUL karakteri olan bir mesaj, o sırada **veri alım servisinin doğrulamasından geçebiliyordu** (`ReadingValidator` `unit` için yalnızca
+uzunluğa bakıyordu), ama PostgreSQL metin sütununa NUL yazılamaz (`22021`). İşleme servisi bu mesajı kayıt kayıt ayrıştırıp `rejected_messages`'a yazdı;
+yani savunma çalıştı. Bu denemelerden **sonra** `ReadingValidator` düzeltildi: artık böyle bir mesaj veri alım servisinde reddedilir
+(`docs/karsilasilan-problemler-notlari.md` P11, `09-dogrulayici-mutasyon-denemeleri.md`). D3 yukarıda, o günkü (düzeltmeden önceki) davranışı kaydeder;
+işleme servisinin kendi savunması (veritabanı hatasında ayrıştırma) birim testle (`FakeStore` zehirli kayıt) ve D3 ile hâlâ korunur.

@@ -163,7 +163,7 @@ değişmedi; yalnızca bilgisayardan erişim portları değişti.
 **Rapor ve ekran görüntüsü kuralı.** `docker compose ps -a` çıktısı rapora girecekse, `iot-mosquitto` ve `iot-postgres` satırlarında
 portlar `0.0.0.0:<port>->...` biçiminde görünmeli; yalnızca `1883/tcp` gibi bir gösterim yayımlanamamış bir portu gösterir (P10).
 
-## DY-8: U6 işleme servisi kararları (U6-1 ... U6-12)
+## DY-8: U6 işleme servisi kararları (U6-1 ... U6-13)
 
 Ayrıntı: `docs/adr/0007-isleme-servisi.md`. Aşağıdakiler, 2. raporda ya da 1. raporda yazılandan **farklı** ya da 2. raporda
 ayrıntısı verilmemiş kararlardır. 2. raporun F6 (işleme servisi Kafka'dan okur, veritabanına yazar), F7 (offset yalnızca veritabanı
@@ -182,7 +182,8 @@ işlemi tamamlandıktan sonra) ve F8 (yeni satır eşik dışındaysa alarm; mü
 | U6-9 | Alarm iletisi ASCII Türkçe (`deger 72.5 ust esik 50.0 uzerinde (TEMPERATURE)`) | 2. raporda ileti biçimi yok | Windows konsolunda Türkçe karakter bozulması (P1) | Türkçe karakterli ileti |
 | U6-10 | Sayaçlar yalnızca COMMIT edilmiş işlemlerden sayılır; çökme sonrası yeniden okunan mesajlar **mükerrer sayılır** | CLAUDE.md: "gönderilen benzersiz, gönderilen mükerrer, kaydedilen, reddedilen" sayaçları | Geri alınan grup sayacı şişirmesin; kayıpsızlık/mükerrersizlik kanıtı satır sayısıdır | Okunan kaydı saymak |
 | U6-11 | Veritabanına şimdilik sahip kullanıcı `iot` ile bağlanılır; en az yetkili rol U9'da | 2. raporda veritabanı rolü yok | Bir adımda tek konu; **sınırlama olarak raporlanır** | Şimdi ayrı rol |
-| U6-12 | `Backoff` ve `LogSanitizer` `common/util` paketine taşındı | yok | İki servis aynı yardımcıları kullanıyor; taşıma sonrası tüm testler geçti (common 78, simulator 105, ingestion 63, processing 63) | Kopyalamak |
+| U6-12 | `Backoff` ve `LogSanitizer` `common/util` paketine taşındı | yok | İki servis aynı yardımcıları kullanıyor; taşıma sonrası tüm testler geçti (common 78, simulator 105, ingestion 63, processing 63; P11 düzeltmesinden sonra common 99, processing 64) | Kopyalamak |
+| U6-13 | **U5'te teslim edilen paylaşılan doğrulayıcı değişti:** `ReadingValidator` metin alanlarında kontrol karakterini reddeder (`unit`: ISO kontrol, U+2028/9, eşlenmemiş vekil; `deviceId` zaten desenle korunuyordu, testle kilitlendi) | 2. rapor Tablo 4.1: `unit` "ölçü birimi", yalnızca tür/uzunluk (en çok 16 karakter) | NUL içeren birim doğrulamadan geçip PostgreSQL'de `22021` hatası veriyordu (P11); loga sahte satır da ekletebilirdi. Mesajın biçimi (alanlar, sırası, türleri) değişmedi; yalnızca kabul edilen karakter kümesi daraldı. `common` 78 → 99 test, 7 mutasyon denemesi | Yalnızca işleme servisinde savunmak (kalıcı iz var, ama veri alım servisi geçersiz mesajı Kafka'ya yazmaya devam ederdi) |
 
 **Ek kayıt.** V4 uygulanana kadar işleme servisi gerçek veritabanında başlamaz (başlangıçta şema sürümünü denetler):
 `docker compose up -d` Flyway işini yeniden çalıştırır ve V4'ü uygular (yalnızca tablo ekler, veri silmez).

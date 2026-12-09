@@ -160,7 +160,7 @@ class ReadingJsonTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"\"C\\u0000\"", "\"\\u0000\"", "\"C\\n\"", "\"C\\r\\nX\"", "\"\\u001b[0m\"", "\"\\u0085\"",
-            "\"\\u2028\"", "\"\\u2029\"", "\"\\ud800\"", "\"a\\udc00b\""})
+            "\"C\\u2028X\"", "\"C\\u2029X\"", "\"\\ud800\"", "\"a\\udc00b\""})
     void kontrolKarakteriIcerenBirimReddedilir(String birim) {
         String m = mesaj("\"123e4567-e89b-12d3-a456-426614174000\"", "\"sensor-001\"", "\"TEMPERATURE\"", "23.4", birim,
                 "\"2000-01-01T00:00:00Z\"");

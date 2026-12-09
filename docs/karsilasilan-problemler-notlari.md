@@ -183,7 +183,7 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 
 ## P11. Doğrulayıcıdan geçen NUL karakteri PostgreSQL'e yazılamıyor (U6)
 
-- **Belirti:** Birimi (`unit`) NUL (` `) karakteri içeren geçerli bir JSON mesajı veri alım servisinin doğrulamasından geçip Kafka'ya
+- **Belirti:** Birimi (`unit`) NUL (`\u0000`) karakteri içeren geçerli bir JSON mesajı veri alım servisinin doğrulamasından geçip Kafka'ya
   yazılabiliyor; işleme servisi bunu veritabanına yazmaya çalışınca PostgreSQL `SQLState=22021` (`invalid byte sequence for encoding
   "UTF8": 0x00`) verdi. Tüm toplu işlem geri alındı.
 - **Neden:** `common` modülündeki `ReadingValidator`, `unit` alanı için yalnızca boş olmama ve en çok 16 karakter kuralını denetliyor;
@@ -191,7 +191,13 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Bu adımdaki çözüm (savunma):** `22` sınıfı hatalar "kayda özgü" (DATA) sayılır; toplu işlem geri alınıp kayıtlar tek tek işlenir,
   sorunlu mesaj `rejected_messages`'a yazılır (gövdedeki kontrol karakterleri temizlenerek), diğer 150 mesaj kaydedilir
   (`docs/test-results/08-isleme-duman-denemeleri.md`, D3). Yani sistem düşmedi ve veri kaybolmadı.
-- **Açık karar (öğrenciye):** Asıl düzeltme `ReadingValidator`'a `unit` için kontrol karakteri reddi eklemektir; bu U5'te teslim edilmiş
-  paylaşılan koda dokunur. [YAPILACAK: karar ve gerekirse küçük bir düzeltme + test.]
+- **Kalıcı çözüm (öğrencinin kararıyla yapıldı):** `ReadingValidator`'a metin alanlarında kontrol karakteri reddi eklendi: `unit` için
+  ISO kontrol karakterleri (NUL, satır sonu, ESC, U+0085), U+2028/U+2029 ve eşlenmemiş UTF-16 vekil karakterleri reddedilir; hata mesajı
+  değeri yansıtmaz. `deviceId` zaten `[A-Za-z0-9_-]{1,64}` desenine (tam eşleşme) bağlıydı; kontrol karakteri alamaz, bu **testle kilitlendi**
+  (daha önce kilitleyen test yoktu). `common` testleri 78 → 99. Aşırı kısıtlama olmaması için `°C`, `%`, `mm/s` ve emoji gibi normal birimlerin
+  kabul edildiği de testle sabitlendi.
+- **Mutasyonla denendi:** yedi bozma, hepsi testi kırdı (`docs/test-results/09-dogrulayici-mutasyon-denemeleri.md`). Bunlardan biri (V2, U+2028/2029)
+  ilk turda **kırılmadı**: test değerleri tek başına satır ayırıcıydı ve `isBlank()` kuralına da takılıyordu; test değerleri düzeltilince kırıldı.
+  Yani mutasyon denemesi, yazdığımız testin zayıf olduğunu ortaya çıkardı.
 - **Ders:** Doğrulama ve veritabanı kısıtları farklı şeyleri yakalar; iki katmanı da bilerek tutmak (derinlemesine savunma) böyle bir
   boşlukta veri kaybını önledi.

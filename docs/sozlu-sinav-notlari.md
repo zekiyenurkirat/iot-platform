@@ -5,40 +5,42 @@ düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnız
 
 ## U6: işleme servisi
 
-> Bu bölümdeki cevaplar **model cevaplardır** (kodun ve ölçümlerin gerçeğine göre yazıldı). Öğrencinin kendi cümleleriyle verdiği
-> cevaplar alındıktan sonra eksik/yanlışlar bu bölümde düzeltilecek.
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; eksik ve yanlışlar düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var (öğrencinin doğru
+söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak işaretli).
 
 ### 1. Offset neden veritabanı COMMIT'inden sonra kaydediliyor? İkisinin arasında servis çökerse ne olur?
 
 - Sıra: Kafka'dan oku → tek veritabanı işleminde yaz → **COMMIT** → ancak sonra `commitSync` ile offset. `enable.auto.commit=false`.
-- Ters sırada (önce offset) çökersek: Kafka "bu mesajlar okundu" der ama veritabanına hiç yazılmamıştır → **kayıp**.
-- Doğru sırada, COMMIT ile offset kaydı arasında çökersek: yeniden başlayınca aynı mesajlar tekrar okunur, `UNIQUE(event_id)` +
-  `ON CONFLICT DO NOTHING` bunları eklemez → **kayıp yok, çift satır yok**. Yani Kafka'nın "en az bir kez" teslimini veritabanı kısıtı
-  "etkisi tek kez"e çevirir.
-- Sayaç etkisi: yeniden okunan mesajlar **mükerrer sayılır**; bu yüzden çökmeli çalışmada mükerrer sayacı simülatörün gönderdiğinden
-  büyük olabilir. Ölçüt her zaman **satır sayısı = benzersiz eventId sayısı**.
-- Ölçülen: işlem ortasında sert sonlandırma sonrası satır sayısı beklenene eşit çıktı. Dürüstlük: "COMMIT'ten sonra, offset'ten önce" penceresi
-  o denemede denk gelmedi; bu durum birim testle (aynı eventId sonraki grupta) gösterildi.
+- Önce offset kaydedilip veritabanına yazmadan çökülürse Kafka mesajları "işlendi" sayıp bir daha vermez → **kayıp**. *(Öğrenci: doğru.)*
+- COMMIT ile offset kaydı arasında çökülürse aynı grup yeniden verilir; `UNIQUE(event_id)` + `ON CONFLICT DO NOTHING` bunları eklemez: satır sayısı doğru kalır,
+  yalnızca mükerrer sayacı simülatörün gönderdiğinden büyük görünebilir. Doğru ölçüt **satır sayısı = benzersiz eventId**. *(Öğrenci: doğru.)*
+- **Düzeltme / ekleme:** (a) Bu, Kafka'nın "en az bir kez" teslimini veritabanı kısıtıyla "etkisi tek kez"e çevirmektir; "tam bir kez" teslim değildir.
+  (b) Kaydedilen offset her bölüm için **son işlenen offset + 1**'dir (bir sonraki okunacak kayıt). (c) Dürüstlük: çökme denememizde bu "COMMIT yapıldı,
+  offset yok" penceresi denk gelmedi (yeniden okunan sayı, öldürme anındaki LAG'a eşitti); bu davranış yalnızca birim testle gösterildi, denendi diye söylenmez.
 
-### 2. Mükerrer mesaj neden ikinci bir alarm üretmiyor? Eşik değişirse eski alarmlara ne olur?
+### 2. Mükerrer mesaj neden ikinci alarm üretmiyor? Eşik değişirse eski alarmlara ne olur?
 
-- `INSERT ... ON CONFLICT (event_id) DO NOTHING RETURNING id` mükerrerde **satır döndürmez**; kod yalnızca satır geldiyse eşiğe bakar.
-  İkinci kilit: `alarms.reading_id` UNIQUE.
-- Neden önce `SELECT`? `SELECT` ile `INSERT` arasında başka bir istemci araya girebilir; tek ifade ve kısıt, kontrolü veritabanına bırakır.
-- Eşik her toplu işlemin başında taze okunur (3 satır); `PUT /api/thresholds` (U8) bir sonraki grupta görülür.
-  **Geriye dönük yeniden hesaplanmaz**: alarm, işlendiği andaki kurala göre verilmiş bir olaydır. Sınırlama olarak yazılır.
-- Sınır değer: `değer = min` ya da `= max` alarm DEĞİL; `< min` ya da `> max` alarm.
+- `INSERT ... ON CONFLICT (event_id) DO NOTHING RETURNING id` mükerrerde satır döndürmez; kod yalnızca satır (id) geldiyse eşiğe bakar. *(Öğrenci: doğru.)*
+- `alarms.reading_id` UNIQUE ikinci kilittir. *(Öğrenci: doğru.)* **Düzeltme:** "kod hata yapsa bile bir okuma için en fazla bir alarm olur" kısmı kısmen doğru:
+  alarm ekleme de `ON CONFLICT (reading_id) DO NOTHING` kullandığı için ikinci deneme **hata vermez, sessizce eklenmez**; bu bir güvenlik ağıdır.
+  Asıl koruma birincisidir: mükerrerde `reading_id` hiç gelmediği için ikinci alarm eklemeyi **denemek** bile mümkün değildir.
+- Eşik her toplu işlemin başında okunur; değişiklik **bir sonraki gruptan** geçerlidir; eski alarmlar yeniden hesaplanmaz, alarm işlendiği andaki eşiğe göredir. *(Öğrenci: doğru.)*
+  **Ekleme:** grup içinde değişiklik görülmez (milisaniyeler); sınır değerin kendisi (`değer = min` ya da `= max`) alarm DEĞİLDİR (`<` / `>`, `<=` / `>=` değil).
 
 ### 3. Bozuk mesaj ve veritabanı kesintisi: servis ne yapıyor? Neden bilinmeyen hata "geçici" sayılıyor?
 
-- **Veritabanı geçici kapalı** (bağlantı hatası): işlem geri alınır, offset ilerlemez, aynı grup bellekte tutulur, bölümler durdurulur
-  ve `poll()` sürdürülerek (Kafka bizi ölü saymasın) 1-2-4-8-16-30 sn bekleyip yeniden denenir; veritabanı gelince devam eder, kayıp olmaz.
-- **Bozuk mesaj** (şemaya uymuyor, cihaz tipi çelişiyor, PostgreSQL bu kayıt için hata veriyor): grup geri alınır, kayıtlar **tek tek**
-  işlenir; sorunlu kayıt `rejected_messages`'a (neden + kısaltılmış gövde) yazılır, offset ilerler. Hattı tıkamaz ama kayıp sorgulanabilir kalır.
-- **Yapılandırma hatası** (yanlış parola, tablo yok): yeniden denemek işe yaramaz, servis durur.
-- Bilinmeyen hata kodu **geçici** sayılır: geçerli bir mesajı yanlışlıkla reddedip kaybetmektense gürültülü biçimde yeniden denemek daha güvenli.
-- Ek soru (olası): `received_at` neden uygulama saati? `DEFAULT now()` işlemin başlangıç anıdır; 500 satırlık grubun hepsi aynı değeri alır ve
-  uçtan uca gecikme ölçümü (N9) grup süresi kadar yanılır. Bu yüzden her satır INSERT'ten hemen önce kendi saatini alır (birim testle sabitlendi).
+- Veritabanı kapanırsa işlem geri alınır, offset ilerlemez, aynı grup 1-2-4-...-30 sn aralıklarla yeniden denenir, LAG artar, veritabanı gelince sıfıra iner, kayıp olmaz. *(Öğrenci: doğru.)*
+  **Ekleme:** bekleme sırasında bölümler `pause` edilir ve `poll()` sürdürülür; yoksa Kafka bizi 5 dakika (`max.poll.interval.ms`) sonra ölü sayıp gruptan atardı.
+- Bozuk mesaj atlanır, `rejected_messages`'a yazılır, sayılır, offset ilerler; durdurmak bütün akışı tıkardı. *(Öğrenci: doğru.)*
+  **Düzeltme (ayrıntı):** "aynı işlemde" yalnızca **şemaya uymayan** mesajlar için doğrudur (toplu işlemle birlikte yazılır). Veritabanının **kendisinin** reddettiği bir kayıtta
+  (ör. NUL, `22021`) toplu işlem geri alınır, kayıtlar tek tek işlenir ve sorunlu kayıt **ayrı bir kısa işlemde** `rejected_messages`'a yazılır.
+- Bilinmeyen hata geçici sayılır: sağlam bir mesajı yanlışlıkla atıp kaybetmemek için. *(Öğrenci: doğru.)* **Düzeltme:** "kalıcı hatayı geçici sanıp beklemek yalnızca gecikme yaratır"
+  eksiktir: gerçekten kalıcı bir hata geçici sanılırsa **o grup sonsuza dek takılır ve arkasındaki bütün mesajlar da bekler** (hat tıkanır). Bunu sınırlayan şey, bilinen kalıcı
+  sınıfların ayrılmasıdır: `22`/`23` (kayda özgü: ayrıştır, reddet) ve `28`/`3D`/`42` (yapılandırma: servis durur). Yalnızca **bilinmeyen** kodlar sonsuza dek denenir ve bu ses getirir
+  (ERROR logu ve LAG artışı). Bu bilinçli bir ödünleşmedir: sessiz kayıp yerine gürültülü bekleme.
+- Ek soru (olası): `received_at` neden uygulama saati? `DEFAULT now()` işlemin başlangıç anıdır; 500 satırlık grubun hepsi aynı değeri alır ve uçtan uca gecikme ölçümü (N9)
+  grup süresi kadar yanılır. Bu yüzden her satır INSERT'ten hemen önce kendi saatini alır (birim testle sabitlendi).
+- Ek soru (olası): neden önce `SELECT` ile bakmıyoruz? `SELECT` ile `INSERT` arasında başka bir istemci araya girebilir (yarış); tek ifade ve kısıt, kontrolü veritabanına bırakır.
 
 ## U4: Flyway şeması ve kullanıcılar
 

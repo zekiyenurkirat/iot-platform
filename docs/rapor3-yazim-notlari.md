@@ -86,9 +86,10 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 - **Mühendislik Standartları bölümüne uygun maddeler:** aynı mesajın birden çok kez işlenmesine karşı idempotent işleme (UNIQUE kısıt),
   Kafka'da "en az bir kez" teslim ve offset yönetimi, zamanın UTC ve ISO-8601 tutulması, parolanın ortam değişkeniyle verilmesi.
 - **Karşılaşılan sorunlar bölümüne:** P8 ek notu (aynı Windows `Selector` sorunu tüketicide de çıktı), P11 (NUL karakteri doğrulamadan geçti,
-  veritabanı reddetti, işleme servisi ayrıştırıp `rejected_messages`'a yazdı), mutasyon denemelerinde ilk sürümdeki bir test kurgusu hatası
+  veritabanı reddetti, işleme servisi ayrıştırıp `rejected_messages`'a yazdı; sonra doğrulayıcı düzeltildi ve 7 mutasyonla denendi, biri ilk turda
+  testin zayıflığını ortaya çıkardı), mutasyon denemelerinde ilk sürümdeki bir test kurgusu hatası
   (iki kayıt ayrı poll'larda eklenince ikincisi beklerken tüketilmedi: test düzeltildi, üretim kodu değil).
-- **Test bölümüne:** birim test sayıları (common 78, simulator 105, ingestion-service 63, processing-service 63); mutasyon tablosu
+- **Test bölümüne:** birim test sayıları (common 99, simulator 105, ingestion-service 63, processing-service 64; toplam 331); mutasyon tablosu
   (`docs/test-results/07-isleme-mutasyon-denemeleri.md`); duman denemeleri (`08-isleme-duman-denemeleri.md`) **geliştirme sırasında yapılmıştır**,
   nihai kanıt öğrencinin gerçek tablolarla alacağı çıktılardır.
 - **Gecikme (N9):** `received_at − measured_at` ölçümü ancak simülatör ve işleme servisi **aynı anda** çalışırken anlamlıdır; birikmiş

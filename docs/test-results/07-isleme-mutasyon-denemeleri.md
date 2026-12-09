@@ -8,11 +8,11 @@ Amaç: testlerin gerçekten kural koruduğunu göstermek. Her denemede **tek bir
 - **[birim test dışı] işaretli denemeler bilerek eklendi:** gerçek JDBC bağlantısı gerektiren, birim testle korunmayan kurallardır. Bunların testi bozmaması beklenir; doğrulukları gerçek PostgreSQL ile yapılan duman denemeleriyle gösterilir (`08-isleme-duman-denemeleri.md`), Testcontainers ile otomatik testi U10'da yazılacaktır.
 
 **Özet.** Birim testle denenebilen 29 bozmadan **28'i** en az bir testi kırdı (M13 ve M22'de testler "başarısız" değil "hata/istisna" ile
-kırıldı). **M10 testi kırmadı** ve bu bir test eksikliği değil, kodun çift savunmasıdır: önbelleğe geri alınmış bir cihazı yanlışlıkla koyan
-bozma, hemen ardından gelen hata yolundaki `knownDevices.clear()` tarafından temizleniyor (M9 o temizlemeyi tek başına bozunca test
-kırılıyor). Yani M10 davranışsal olarak **eşdeğer bir mutanttır**; iki katman birlikte korur, her biri tek başına bozulunca yalnızca
-temizleme katmanı test tarafından yakalanır. M30-M32 bilerek birim test dışıdır (aşağıya bakın). M31'in ilk denemesi satırı silmişti ve
-derleme hatası verdi; derlenebilir biçimde (`commit()` yerine zararsız bir çağrı) yenilendi.
+kırıldı). **M10 testi kırmadı ve bu bir test eksikliği değil, kanıtlanmış bir _eşdeğer mutanttır_** (ayrıntı aşağıda, M10 bölümü): önbelleğe geri
+alınmış bir cihazı erken yazan satır (`BatchProcessor.java`:138), hata yolundaki `knownDevices.clear()` (:77 ve :96) tarafından her zaman
+silinir; dışarıdan gözlenebilir bir fark yoktur. İki katman **birlikte** bozulunca (M9 + M10) `geri_alinan_islemdeki_cihaz_onbellege_girmez`
+testi kırılır. M30-M32 bilerek birim test dışıdır (aşağıya bakın). M31'in ilk denemesi satırı silmişti ve derleme hatası verdi; derlenebilir
+biçimde (`commit()` yerine zararsız bir çağrı) yenilendi.
 
 | No | Korunan kural | Bozulan yer | Çalışan test | Başarısız | İstisna | Kırılan test sayısı | Geri alma sonrası git diff |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ derleme hatası verdi; derlenebilir biçimde (`commit()` yerine zararsız bir ç
 | M7 | Kayıtlı tiple çelişen cihaz mesajı REDDEDİLMELİ (veritabanı kontrolü) | `BatchProcessor.java`:133 | 63 | 1 | 0 | 1 | boş (temiz) |
 | M8 | Önbellekteki cihazla tip çelişkisi REDDEDİLMELİ | `BatchProcessor.java`:139 | 63 | 2 | 0 | 2 | boş (temiz) |
 | M9 | Hatadan sonra cihaz önbelleği TEMİZLENMELİ | `BatchProcessor.java`:76 | 63 | 1 | 0 | 1 | boş (temiz) |
-| M10 | Geri alınan işlemdeki cihaz önbelleğe GİRMEMELİ (yalnızca COMMIT'ten sonra) | `BatchProcessor.java`:138 | 63 | 0 | 0 | 0 | boş (temiz) |
+| M10 | **[eşdeğer mutant]** Geri alınan işlemdeki cihaz önbelleğe GİRMEMELİ (yalnızca COMMIT'ten sonra) | `BatchProcessor.java`:138 | 63 | 0 | 0 | 0 | boş (temiz) |
 | M11 | Bozuk mesaj rejected_messages'a YAZILMALI (sessizce kaybolmamalı) | `BatchProcessor.java`:124 | 63 | 3 | 0 | 3 | boş (temiz) |
 | M12 | Reddedilen mesaj SAYILMALI | `BatchProcessor.java`:168 | 63 | 6 | 0 | 6 | boş (temiz) |
 | M13 | Veri hatasında grup geri alınıp KAYIT KAYIT ayrıştırılmalı | `BatchProcessor.java`:78 | 63 | 0 | 2 | 2 | boş (temiz) |
@@ -166,15 +166,28 @@ Kırılan testler:
 
 - `BatchProcessorTest.hatadan_sonra_cihaz_onbellegi_temizlenir_ve_cihaz_yeniden_kaydedilir`
 
-### M10. Geri alınan işlemdeki cihaz önbelleğe GİRMEMELİ (yalnızca COMMIT'ten sonra)
+### M10. [eşdeğer mutant] Geri alınan işlemdeki cihaz önbelleğe GİRMEMELİ (yalnızca COMMIT'ten sonra)
 
-`BatchProcessor.java` satır 138:
+`BatchProcessor.java` satır 138 (`handle` içinde, COMMIT'ten ÖNCE):
 
 - Önce: `newDevices.put(reading.deviceId(), reading.sensorType());`
-- Sonra (bozuk): `newDevices.put(reading.deviceId(), reading.sensorType()); ⏎                 knownDevices.put(reading.deviceId(), reading.sensorType());`
+- Sonra (bozuk): aynı satırın ardına `knownDevices.put(reading.deviceId(), reading.sensorType());` (önbelleğe COMMIT'ten önce yazılır)
 
-Hiçbir test kırılmadı.
+Hiçbir test kırılmadı. **Neden?** Önbelleğe tek meşru yazım `apply()` içindedir (satır 182, yalnızca COMMIT'ten sonra). Bozma, önbelleği COMMIT'ten
+önce de kirletir; ama COMMIT'in başarısız olduğu her yol `StoreException` ile `process()`'e (satır 77) ya da `processSingly()`'e (satır 96)
+döner ve oradaki `knownDevices.clear()` önbelleği boşaltır. Yani kirlenmiş durum, kod başka hiçbir şey okumadan önce silinir. `StoreException`
+dışındaki bir istisna ise (`RuntimeException`) servisi düşürür; önbellek zaten kaybolur. **Gözlenebilir bir davranış farkı yoktur:** eşdeğer mutanttır.
 
+Kanıt: iki katman ayrı ayrı ve birlikte bozuldu (`mvnw -pl processing-service -am test`, 64 test):
+
+| Bozma | Başarısız | Kırılan test |
+| --- | --- | --- |
+| yalnız M10 (erken yazma) | 0 | (yok: temizlik maskeler) |
+| yalnız M9 (temizlik kaldırıldı) | 1 | `BatchProcessorTest.hatadan_sonra_cihaz_onbellegi_temizlenir_ve_cihaz_yeniden_kaydedilir` |
+| M9 + M10 birlikte | 2 | `BatchProcessorTest.geri_alinan_islemdeki_cihaz_onbellege_girmez` ve yukarıdaki |
+
+Yani `geri_alinan_islemdeki_cihaz_onbellege_girmez` testi **dişlidir**: koruyan tek katman kaldığında kırılır. Tek başına M10'u yakalayan ayrı bir
+test yazmak mümkün değildir, çünkü ikinci katmanı dışarıdan devre dışı bırakamayız. Bu iki katman bilerek korunur (derinlemesine savunma).
 
 ### M11. Bozuk mesaj rejected_messages'a YAZILMALI (sessizce kaybolmamalı)
 
