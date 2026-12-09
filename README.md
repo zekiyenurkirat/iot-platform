@@ -61,6 +61,15 @@ Betik veritabanı portunu, adını, kullanıcısını ve parolasını `.env`'den
 kayıtlı offset'i yokken) Kafka'daki birikmiş mesajların hepsi işlenir; sonraki açılışlarda kayıtlı offset'ten devam edilir. Durdurmak için
 Ctrl+C. Kanıt sorguları: `Get-Content scripts\u6-kanit.sql | docker exec -i iot-postgres psql -U iot -d iotdb` (yalnızca okur).
 
+İşleme servisinin kanıt testleri (E0-E7; veri silmez, E7'de `docker compose down` çalışır, `-v` yok) tek betiktedir. Alım servisi açık,
+işleme servisi ve simülatör kapalı olmalı:
+
+```powershell
+.\scripts\u6-kanit-testleri.ps1 -SadeceOnKontrol
+.\scripts\u6-kanit-testleri.ps1
+.\scripts\u6-kanit-testleri.ps1 -Testler E5,E7
+```
+
 ## Klasörler
 
 `simulator/`, `ingestion-service/` ve `processing-service/` çalışıyor; `query-api/`, `load-tests/` henüz boş (sonraki adımlar).

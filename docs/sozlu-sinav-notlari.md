@@ -187,3 +187,5 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | "Bozuk mesajlar silinir" | "Atlanır ama `rejected_messages` tablosunda neden ve kısaltılmış gövdesiyle saklanır" |
 | "İşleme servisi Spring Boot uygulaması" | "Sade Java; Spring Boot yalnızca bağımlılık sürümlerini yönetiyor ve jar paketliyor (DY-8)" |
 | "Servis veritabanına en az yetkiyle bağlanır" | "Şimdilik sahip kullanıcı `iot`; en az yetkili rol U9'da" |
+| "E7'deki bağlantı hatası zamanlama sorunuydu, bekleme ekleyip çözdük" | "Kök neden bilinmiyor, testin tekrarında geçti" |
+| "U6 testleri elle yapıldı" | "E0-E7 otomatik betikle (`u6-kanit-testleri.ps1`), E8 elle" |

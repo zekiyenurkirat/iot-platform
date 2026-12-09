@@ -95,20 +95,45 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 - **Gecikme (N9):** `received_at − measured_at` ölçümü ancak simülatör ve işleme servisi **aynı anda** çalışırken anlamlıdır; birikmiş
   mesajlar sonradan okunursa fark büyük çıkar (hata değildir). 4. raporda ölçüm yöntemi: simülatörü ve servisi birlikte çalıştırıp `received_at − measured_at`
   dağılımını (ortanca, yüzdelikler) almak. Zaman INSERT'ten hemen önce alınır; satır grubun COMMIT'inden sonra görünür (birkaç yüz ms'ye kadar).
-- **Raporda iddia edilmeyecekler:** saniyede 1000 mesaj (ölçülmedi); iki işlemin gerçekten eşzamanlı yarışı (U10'da); gerçek Ctrl+C çıktısı
-  (öğrenci alacak); "kayıp yok" cümlesinin kanıtı satır sayısı eşitliğidir (sayaçlar değil).
-- **Eksik kanıtlar (öğrenci alacak):** [YAPILACAK: E1-E7 ekran görüntüleri; `docker compose up -d` ile V4'ün uygulandığı çıktı; ilk açılışta `readings=375`.]
+- **Raporda iddia edilmeyecekler:** saniyede 1000 mesaj (ölçülmedi); iki işlemin gerçekten eşzamanlı yarışı (U10'da); "kayıp yok" cümlesinin
+  kanıtı satır sayısı eşitliğidir (sayaçlar değil).
+- **Kanıtlar tamam (E0-E8):** aşağıdaki görüntü tablosu ve `docs/test-results/u6-loglar/` altındaki üç `sonuc.txt` (ham loglar depoda değil).
+  Başlangıçtaki planda E1 "ilk açılışta 375 mesaj" idi; grubun kayıtlı offset'i oluştuğu için tekrarlanamadı, E1 yeni 50 mesajla uçtan uca akışı gösterir.
 
-### U6 kanıt listesi (öğrenci alır; gerçek tablolarla)
+### U6 görüntü dosyaları (docs/screenshots)
 
-| Kod | Ne gösterir | Beklenen |
+E0-E7 testleri **otomatik betikle** (`scripts/u6-kanit-testleri.ps1`) yapıldı; E8 elle yapıldı. Raporda böyle yazılacak.
+
+| Kanıt | Görüntü | Gösterdiği (görüntüdeki sayılar) |
 | --- | --- | --- |
-| E0 | V4 uygulandı, testler geçiyor | `docker compose up -d` sonrası `flyway_schema_history` 4 satır (V4 `success=t`), `\d rejected_messages`; `.\mvnw.cmd -B verify` BUILD SUCCESS |
-| E1 | Uçtan uca: Kafka'daki 375 mesaj veritabanında | İlk açılışta `alınan=375 kaydedilen=375 mükerrer=0 alarm=0 reddedilen=0 hata=0`; `u6-kanit.sql`: `readings=375`, `benzersiz_event_id=375`, `devices=3`, `alarms=0`; `kafka-consumer-groups --describe --group iot-processing`: üç bölümde LAG 0 |
-| E2 | Mükerrer modu (K2) | Simülatör `--duplicate-rate`: `readings` yalnızca benzersiz sayı kadar artar, mükerrer sayacı = simülatörün "mükerrer gönderilen" sayısı, `mukerrer_satir = 0` |
-| E3 | Anomali ve alarm | Simülatör `--anomaly-rate` (+ `--duplicate-rate`): `alarms` = SQL ile hesaplanan eşik dışı okuma sayısı, `esit_mi = t`, çoklu alarm yok |
-| E4 | Çökme (T-C) | Servis işlem sürerken `Stop-Process -Force` ile öldürülür, yeniden başlatılır: `readings` = Kafka'daki benzersiz `eventId` (`kafka-eventid-say.ps1`), `mukerrer_satir = 0`, LAG 0 |
-| E5 | Veritabanı kesintisi | `docker compose stop postgres` (**`-v` YOK**) sırasında log: "offset ilerletilmedi, 4000 ms sonra ... yeniden denenecek"; LAG artar; `docker compose start postgres` sonrası LAG 0, kayıp yok |
-| E6 | Bozuk mesaj | Ayrı konuda (`test.bozuk`, ayrı grup) bozuk mesaj: ERROR logu, `reddedilen=1`, `rejected_messages` satırı, LAG 0. **Bu deneme gerçek `rejected_messages` tablosuna 1 satır ekler** |
-| E7 | Offset kalıcılığı (ADR-0005 iddiası) | `docker compose down` (**`-v` YOK**) + `docker compose up -d` sonra servis yeniden açılınca `alınan=0`, `readings` değişmez |
-| E8 | Temiz kapanış | Ctrl+C: kapanış özeti, `denge ... : 0`, `SONUÇ: TEMİZ KAPANIŞ` |
+| Ön kontrol, E0, E1 | `38-u6-on-kontrol-e0-e1.png` | V4 uygulanmış, 331 test 0 hata; simülatör 50 → `readings` 2775 → 2825; LAG 0 |
+| E2 | `39-u6-e2-mukerrer.png` | 100 benzersiz + 30 mükerrer: `readings` +100, Kafka mesajı +130, servis mükerrer 30 |
+| E3 | `40-u6-e3-alarm.png` | eşik dışı 26 = yeni alarm 26; bir okumaya birden fazla alarm yok |
+| E4 | `41-u6-e4-cokme.png` | işlem sürerken sert öldürme; biriken 1537; `readings` 3025 → 5025 (+2000), mükerrer satır 0 |
+| E6 | `42-u6-e6-bozuk-mesaj.png` | bozuk mesaj `rejected_messages`'a (0 → 1), `readings` değişmedi |
+| E8 | `43-u6-e8-ctrl-c-temiz-kapanis.png` | 2000 mesaj sonrası Ctrl+C: özet, `denge ... : 0`, `SONUÇ: TEMİZ KAPANIŞ` |
+| E5 | `44-u6-e5-veritabani-kesintisi.png` | postgres durdu; yeniden deneme 1000, 2000, 4000, 8000 ms; kapalıyken LAG 200; `readings` 7235 → 7435; 11/11 GEÇTİ |
+| E7 (down) | `45a-u6-e7-down.png` | `docker compose down` (`-v` yok), çıkış kodu 0, kapsayıcılar kaldırıldı |
+| E7 (up) | `45b-u6-e7-up.png` | `docker compose up -d`, çıkış kodu 0, yığın sağlıklı |
+| E7 (kontroller) | `45c-u6-e7-kontroller.png` | offset'ler aynı (0:1557 1:2973 2:2992), `alınan=0`, volume'ler yerinde, port ilk denemede kabul etti |
+| E7 (sonuç) | `45d-u6-e7-sonuc.png` | yeniden açılış sonrası 10 mesaj uçtan uca, 16/16 GEÇTİ |
+
+**Dikkat edilecekler:**
+
+- E4'teki "Logdaki son kaydedilen=495", servisin E1'den beri **toplam** sayacıdır; yalnız E4'ün satırı değildir.
+- E4'te yeniden başlatmada `mükerrer=0` çıktı: "COMMIT yapıldı, offset kaydedilmedi" anı bu çalıştırmada denk gelmedi; denendi diye yazılmaz.
+- E8 görüntüsünde servis 2000 mesaj işledi (`alınan=2000`, `denge 0`); Ctrl+C hepsi işlendikten **sonra** yapıldı, yani "akış sürerken durdurma" diye yazılmaz.
+- E6 görüntüsünde bir satırda Türkçe harf bozuk görünüyor ("Ge├ğersiz"): `psql` çıktısının PowerShell 5.1'de çözülmesi (P1); veri doğrudur.
+
+### E7'nin ilk denemesi (raporda böyle yazılacak)
+
+> E7'nin ilk denemesinde, yığın yeniden açıldıktan sonra sensör simülatörü broker'a bağlanamadı; **kök neden bilinmiyor, testin tekrarında geçti**
+> (16/16). Ayrıntı: problem notları P12.
+
+Eklenen port beklemesi tekrarda ilk denemede geçti; yani bir şeyi "düzelttiği" gösterilmedi, "zamanlama sorunuydu, çözdük" diye **yazılmaz**.
+
+### Hangi kanıt betiğin hangi sürümüyle alındı
+
+E0-E4 ve E6 betiğin ilk sürümüyle alındı. O sürümde iki hata vardı (compose komutları ve `.Count`, P12); bu testlerin kontrollerini
+etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose düzeltmesinden sonraki, E7 son sürümle alındı. E8 elle yapıldı.
+

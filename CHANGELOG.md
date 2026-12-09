@@ -1,0 +1,26 @@
+# Değişiklik Günlüğü
+
+Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
+
+## v0.2
+
+### Eklendi
+- Sensör simülatörü: ayarlanabilir sensör sayısı, hız, mükerrer ve anomali oranı; MQTT 3.1.1, QoS 1 (U3).
+- Veritabanı şeması Flyway ile: eşikler, cihazlar, okumalar (`event_id` UNIQUE), alarmlar, kullanıcılar (U4).
+- Veri alım servisi: MQTT → doğrulama → Kafka; MQTT onayı Kafka onayından sonra, idempotent producer (U5).
+- İşleme servisi: Kafka → PostgreSQL; `ON CONFLICT DO NOTHING` ile mükerrer önleme, eşik alarmı, offset veritabanı COMMIT'inden sonra (U6).
+- `rejected_messages` tablosu (V4): işlenemeyen mesajlar nedeniyle birlikte saklanır (U6).
+- U6 kanıt testlerini otomatik yapan `scripts/u6-kanit-testleri.ps1`.
+
+### Değişti
+- `MqttConnectionSettings`, `Backoff` ve `LogSanitizer` ortak modüle taşındı.
+- PostgreSQL ve Mosquitto host portları `.env` ile ayarlanabilir (başka bir projeyle port çakışması).
+
+### Düzeltildi
+- `unit` alanında kontrol karakteri (ör. NUL) doğrulamadan geçiyor, veritabanı reddediyordu; artık doğrulamada reddedilir.
+
+## v0.1
+
+### Eklendi
+- Docker Compose altyapısı (Mosquitto, Kafka, PostgreSQL).
+- Maven çok modüllü iskelet, ortak mesaj modeli ve şema doğrulaması (U2).

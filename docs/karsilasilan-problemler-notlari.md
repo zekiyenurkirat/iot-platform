@@ -201,3 +201,40 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
   Yani mutasyon denemesi, yazdığımız testin zayıf olduğunu ortaya çıkardı.
 - **Ders:** Doğrulama ve veritabanı kısıtları farklı şeyleri yakalar; iki katmanı da bilerek tutmak (derinlemesine savunma) böyle bir
   boşlukta veri kaybını önledi.
+
+## P12. Kanıt betiğinde compose komutları hiç çalışmadı; testler "KALDI" verdi (U6)
+
+- **Belirti:** `u6-kanit-testleri.ps1` ile E5 ve E7'de postgres durmadı, `docker compose down` kapsayıcıları kaldırmadı; testler KALDI yazdı. E7'de ayrıca
+  "alım servisi yeniden bağlanmadı" çıktı.
+- **Neden (iki betik hatası):** (1) Toplu bir metin değişikliğinde `compose` sözcüğünden sonraki boşluk silinmiş, komutlar `docker composestop`,
+  `docker composedown` biçimine dönmüştü (`docker: unknown command`, çıkış kodu 1). Hata çıktısı `2>$null | Out-Null` ile yutulduğu ve çıkış kodu
+  denetlenmediği için ekranda görünmedi. (2) Windows PowerShell 5.1'de tek süreçlik `Get-CimInstance` sonucunda `.Count` boş döner; bu yüzden yeniden bağlanma
+  denetimi yanlış "hayır" dedi ve ön kontrolün "başka işleme servisi çalışıyor mu" denetimi de sessizce geçiyordu.
+- **Neden fark edilmemişti:** Betik tam çalıştırılmadan yalnızca ön kontrolü ve E0'ı denenmişti; bu satırlar hiç çalışmamıştı.
+- **Çözüm:** Tüm compose çağrıları tek bir yardımcıdan geçer: komutu, çıktısını ve **çıkış kodunu** yazar, `-v` seçeneğini reddeder; çıkış kodu ayrı bir
+  kontroldür; komut etkisiz kalırsa test o noktada kesilir. E5/E7 seçiliyse ön kontrol `docker compose --dry-run` ile komut yolunu dener. `.Count` kullanılan
+  yerler `@(...)` ile sarıldı.
+- **Etki doğrulaması:** İlk çalıştırmadaki sürümde `.Count` hatası yalnızca dört yerdeydi (ön kontrolün üç denetimi ve E7'nin yeniden bağlanma kontrolü);
+  E0-E4 ve E6 kontrollerinin hiçbiri bu kalıbı kullanmıyordu. Sessiz kalan ön kontrol denetimi de sonucu etkilemedi: loglarda her işleme servisi üç
+  bölümün tamamını aldı (başka tüketici yoktu) ve Kafka mesaj artışları simülatör özetleriyle birebir aynıydı (başka simülatör yoktu).
+- **Ders:** Kontroller sonucu komutun kendisinden değil **sistemin durumundan** (kapsayıcı çalışıyor mu, LAG) okuduğu için hata sessizce "geçti" sayılmadı.
+
+### P12 devamı: düzeltilen betikle E7'de simülatör broker'a bağlanamadı (kök neden BELİRLENEMEDİ)
+
+- **Belirti:** E5 GEÇTİ (11/11). E7'de `down` / `up -d`, offset, volume ve yeniden bağlanma kontrolleri GEÇTİ; son adımdaki simülatör
+  `MQTT bağlantısı kurulamadı (tcp://localhost:1884): Unable to connect to server` ile çıktı (E7: 10/11, KALDI).
+- **Salt okunur bulgular** (süreler `up -d` sonrası kapsayıcının başlamasına göredir):
+  - Docker Desktop 1884 yönlendirmesini +0,6 sn'de kurdu; sonrasında o yönlendirmede değişiklik ya da hata kaydı yok.
+  - Alım servisi +4 sn'de broker'a bağlandı; broker kapsayıcısı sağlıklıydı.
+  - Simülatör yaklaşık +80 sn'de denedi; broker logunda ondan **hiçbir bağlantı yok**: deneme kapsayıcıya ulaşmadan host tarafında başarısız olmuş.
+  - Sonradan ölçüm: `127.0.0.1:1884` ve `[::1]:1884` 30 denemenin 30'unda bağlantı kabul etti; Java `localhost` için `127.0.0.1` seçiyor.
+- **Neden bilinmiyor:** simülatör yalnızca Paho'nun genel mesajını yazdığı için altındaki Java istisnası (bağlantı reddi mi, zaman aşımı mı) kayboldu.
+  "Broker henüz hazır değildi" açıklaması kanıtlarla **uyuşmuyor** (80 sn sonra, alım servisi bağlıyken). Hata yeniden üretilmedi.
+- **Betikte yapılan (testi kurtarmaz, görünür kılar):** E7'de simülatörden önce `127.0.0.1:<port>` için süre sınırlı, her denemesi yazılan açık bekleme
+  (ayrı bir kontrol); E7 simülatöründe Paho'nun günlüğü açılır (kod değişmeden kök istisna görünür, ör. `java.net.ConnectException: Connection refused`);
+  simülatör başarısız olursa kök istisna, portun o anki durumu ve broker logu yazılır, tam hata dosyaya kaydedilir. Simülatör yeniden denenmez.
+- **Sonradan gelen kanıt (alım servisi logu, öğrencinin terminali):** up sonrasında bir kez yeniden bağlanmış (`yeniden_bağlanma=1`), simülatör denemesinden
+  saniyeler öncesine kadar (son görünen satır) hata, reddedilen ya da bekleyen mesaj yok. Deneme anının satırları terminalde kalmamış.
+- **Tekrar:** E7 yeniden çalıştırıldı, **16/16 GEÇTİ**; port beklemesi ilk denemede kabul edildi. Hata yeniden görülmedi.
+- **Sonuç:** **kök neden bilinmiyor, tekrarında geçti.** Eklenen bekleme ve tanı bir düzeltme değil, aynı hata yinelenirse nedeni yakalamak içindir.
+

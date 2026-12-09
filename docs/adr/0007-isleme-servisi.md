@@ -48,6 +48,8 @@ arındırılmış gövde), `created_at`; `UNIQUE(topic, kafka_partition, kafka_o
   çekirdek kurallar. Mutasyon denemeleri: `docs/test-results/07-isleme-mutasyon-denemeleri.md`.
 - Gerçek Kafka ve gerçek PostgreSQL ile, gerçek tablolardan yalıtılmış geçici veritabanında duman denemeleri:
   `docs/test-results/08-isleme-duman-denemeleri.md`.
+- Gerçek tablolarla kanıt testleri E0-E7 `scripts/u6-kanit-testleri.ps1` ile otomatik, E8 elle yapıldı
+  (`docs/test-results/u6-loglar/**/sonuc.txt`, `docs/screenshots/38`-`45d`).
 
 ## Bilinen sınırlamalar
 
@@ -57,7 +59,7 @@ arındırılmış gövde), `created_at`; `UNIQUE(topic, kafka_partition, kafka_o
    düşünülür (toplu `executeBatch`, `RETURNING` yüzünden seçilmedi).
 3. İki işleme örneğinin **gerçekten aynı anda** aynı `eventId`'yi yazma yarışı (T-D, eşzamanlı) bu adımda otomatik testle gösterilmedi
    (duman denemesinde iki servis aynı mesajları işledi ama kazanan hep aynı oldu); U10'da Testcontainers ve iş parçacıklarıyla yapılacak.
-4. Kapanış (Ctrl+C) yolu birim testle korunan kısımlarla doğrulandı (`ProcessingLoop.stop()`), ancak gerçek Ctrl+C çıktısı henüz
-   öğrenci tarafından alınmadı.
+4. Kapanış (Ctrl+C) yolu birim testle (`ProcessingLoop.stop()`) ve öğrencinin gerçek Ctrl+C çıktısıyla (2000 mesaj işlendikten sonra,
+   denge 0) doğrulandı; **akış sürerken** Ctrl+C ayrıca denenmedi.
 5. Veritabanı kullanıcısı sahibi `iot`'tur (U9'da en az yetkili role geçilecek).
 6. Tek tüketici iş parçacığı ve tek örnek varsayılır (bölüm başına paralel işleme kapsam dışı).
