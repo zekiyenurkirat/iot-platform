@@ -51,6 +51,24 @@ $socketDir = Join-Path $PSScriptRoot "..\.tmp"
 New-Item -ItemType Directory -Force -Path $socketDir | Out-Null
 $socketDir = (Resolve-Path -LiteralPath $socketDir).Path
 
+# MQTT portu: MQTT_PORT ortam değişkeni AÇIKÇA verilmişse o kullanılır; verilmemişse .env'deki MQTT_HOST_PORT
+# (docker-compose'un yayımladığı host portu). Böylece başka bir proje 1883'ü tutarken yanlışlıkla onun brokerına
+# gidilmez (problem notları P10). Yalnızca bu anahtar okunur; .env'deki diğer değerlere (parolalar) bakılmaz.
+if ([string]::IsNullOrWhiteSpace($env:MQTT_PORT)) {
+    $envDosyasi = Join-Path $PSScriptRoot "..\.env"
+    if (Test-Path -LiteralPath $envDosyasi) {
+        # -cmatch: Türkçe yerel ayarda -match, [A-Z] içinde 'I' harfini kaçırır (problem notları P5)
+        $satir = Get-Content -LiteralPath $envDosyasi | Where-Object { $_ -cmatch '^MQTT_HOST_PORT=' } | Select-Object -First 1
+        if ($satir) {
+            $deger = ($satir -split '=', 2)[1].Trim()
+            if ($deger -match '^[0-9]+$') {
+                $env:MQTT_PORT = $deger
+                Write-Host "MQTT portu .env'den okundu: $deger (MQTT_HOST_PORT)"
+            }
+        }
+    }
+}
+
 # Ctrl+C servisi durdurur ama özet yazılıp java bitene kadar beklenir; çıkış kodu finally içinde iletilir
 try {
     # "-Duser.timezone=UTC" TIRNAK İÇİNDE olmalı: Windows PowerShell 5.1 tırnaksız -Dx.y=z argümanını noktadan bölüp

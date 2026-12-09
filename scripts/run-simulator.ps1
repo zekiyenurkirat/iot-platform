@@ -41,10 +41,29 @@ if (-not $jar) {
     Stop-WithError "Simülatör jar'ı bulunamadı ($target). Önce proje kökünde: .\mvnw.cmd -B verify"
 }
 
+# MQTT portu: --port= AÇIKÇA verilmişse o kullanılır; verilmemişse .env'deki MQTT_HOST_PORT (docker-compose'un
+# yayımladığı host portu). Böylece başka bir proje 1883'ü tutarken yanlışlıkla onun brokerına gidilmez (problem
+# notları P10). Yalnızca bu anahtar okunur; .env'deki diğer değerlere (parolalar) bakılmaz.
+$simulatorArgs = @($args)
+if (-not ($simulatorArgs | Where-Object { $_ -like '--port=*' })) {
+    $envDosyasi = Join-Path $PSScriptRoot "..\.env"
+    if (Test-Path -LiteralPath $envDosyasi) {
+        # -cmatch: Türkçe yerel ayarda -match, [A-Z] içinde 'I' harfini kaçırır (problem notları P5)
+        $satir = Get-Content -LiteralPath $envDosyasi | Where-Object { $_ -cmatch '^MQTT_HOST_PORT=' } | Select-Object -First 1
+        if ($satir) {
+            $deger = ($satir -split '=', 2)[1].Trim()
+            if ($deger -match '^[0-9]+$') {
+                $simulatorArgs += "--port=$deger"
+                Write-Host "MQTT portu .env'den okundu: $deger (MQTT_HOST_PORT)"
+            }
+        }
+    }
+}
+
 # Ctrl+C betiği durdurur ama java özeti yazıp bitene kadar beklenir; çıkış kodu finally içinde iletilir,
 # yoksa Ctrl+C'de "exit" satırına hiç varılmaz ve kod kaybolur.
 try {
-    & $java -jar $jar.FullName @args
+    & $java -jar $jar.FullName @simulatorArgs
 }
 finally {
     exit $LASTEXITCODE
