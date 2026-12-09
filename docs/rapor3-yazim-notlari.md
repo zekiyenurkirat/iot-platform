@@ -137,3 +137,9 @@ Eklenen port beklemesi tekrarda ilk denemede geçti; yani bir şeyi "düzelttiğ
 E0-E4 ve E6 betiğin ilk sürümüyle alındı. O sürümde iki hata vardı (compose komutları ve `.Count`, P12); bu testlerin kontrollerini
 etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose düzeltmesinden sonraki, E7 son sürümle alındı. E8 elle yapıldı.
 
+### E6'yı hocaya göstermek (demo)
+
+`.\scripts\u6-kanit-testleri.ps1 -Testler E6` (alım servisi açık, işleme servisi kapalı). Her çalıştırma yeni bir `test.bozuk-<sayı>` konusu açar,
+`rejected_messages`'a 1 satır ekler. Görüntü `42-u6-e6-bozuk-mesaj.png` betiğin önceki sürümüyle (`test.bozuk` konusu, 6 kontrol) alınmıştır; güncel sürümde
+7 kontrol vardır.
+

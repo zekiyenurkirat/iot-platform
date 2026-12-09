@@ -238,3 +238,15 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Tekrar:** E7 yeniden çalıştırıldı, **16/16 GEÇTİ**; port beklemesi ilk denemede kabul edildi. Hata yeniden görülmedi.
 - **Sonuç:** **kök neden bilinmiyor, tekrarında geçti.** Eklenen bekleme ve tanı bir düzeltme değil, aynı hata yinelenirse nedeni yakalamak içindir.
 
+## P13. Kafka konusu silinip yeniden yaratılırsa yeni bozuk mesaj `rejected_messages`'a girmez (U6)
+
+- **Nasıl bulundu:** deneme konusu `test.bozuk` silinmeden önce E6'nın yeniden çalışıp çalışmayacağı denetlendi. Tabloda `(test.bozuk, 0, 0)` satırı kalıyordu.
+- **Neden:** `rejected_messages` tekliği `(konu, bölüm, offset)` üzerindedir. Aynı adlı konu yeniden yaratılınca offset 0'dan başlar; yeni mesaj eski satırla
+  çakışır ve `ON CONFLICT DO NOTHING` onu eklemez. Mesaj yine ERROR olarak loglanır ve `reddedilen` sayılır, ama tabloya girmez; ayrıca log satırı bu durumda da
+  "rejected_messages'a yazıldı" der (yanlış). Aynı şey `sensor.readings` yeniden yaratılırsa ya da Kafka diski kaybolup veritabanı kalırsa da olur.
+- **Etkisi:** `readings` etkilenmez (tekillik `eventId` üzerindedir). Yalnızca reddedilen mesajların kalıcı kaydı eksik kalabilir.
+- **Bu adımda yapılan:** yalnızca kanıt betiği düzeltildi: E6 her çalıştırmada yeni bir `test.bozuk-<sayı>` konusu açar ve "bu konu için önceden satır yok"
+  kontrolü vardır (aksi halde "satır tabloda var" kontrolü eski satırla yanlışlıkla geçerdi). E6 yeni konuyla çalıştırıldı: 7/7 GEÇTİ.
+- **Açık karar:** serviste kalıcı çözüm (ör. tekilliğe kaydın Kafka zaman damgasını katmak; yeni göç gerekir) ve log metninin düzeltilmesi.
+  [YAPILACAK: karar.]
+

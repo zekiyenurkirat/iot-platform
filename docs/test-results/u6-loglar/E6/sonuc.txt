@@ -1,0 +1,32 @@
+﻿
+=== Ön kontrol ===
+  .env okundu (parola gösterilmez). MQTT portu 1884, PostgreSQL portu 5435
+  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı
+  alım servisi açık (PID 26416) ve 1884 portuna bağlı
+
+=== E6: bozuk mesaj (ayrı konu ve grup; rejected_messages'a 1 satır) ===
+  [GEÇTİ] bu konu için tabloda önceden satır yok (test.bozuk-1796856617) | beklenen: 0 | gerçek: 0
+  'test.bozuk-1796856617' konusuna bozuk mesaj gönderildi (offset 0)
+  işleme servisi başladı (PID 22956, log: docs\test-results\u6-loglar\E6\e6-bozuk-mesaj.log)
+    2026-12-09T22:50:29.914Z [ERROR] BatchProcessor - Mesaj reddedildi ve rejected_messages'a yazıldı: kaynak=test.bozuk-1796856617/0/0 neden=[Geçersiz JSON: Unexpected character ('b' (code 98)): was expecting double-quote to start pr
+  sayı                               önce      sonra
+  rejected_messages                     1          2
+  readings                           7445       7445
+  [GEÇTİ] rejected_messages artışı | beklenen: 1 | gerçek: 1
+  [GEÇTİ] bu mesajın satırı (konu, offset) tabloda | beklenen: var | gerçek: Geçersiz JSON: Unexpected character ('b' (code 98)): was exp | govde={bozuk json
+  [GEÇTİ] servis logu: reddedilen sayacı | beklenen: 1 | gerçek: 1
+  [GEÇTİ] offset ilerledi (test grubunda LAG 0) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings değişmedi | beklenen: 7445 | gerçek: 7445
+  [GEÇTİ] oturumunuzun ortam değişkenleri değişmedi | beklenen: KAFKA_TOPIC=; PROCESSING_GROUP_ID= | gerçek: KAFKA_TOPIC=; PROCESSING_GROUP_ID=
+E6 SONUÇ: GEÇTİ (7 kontrol)
+
+=== Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu ===
+  [GEÇTİ] parola geçen log/çıktı sayısı | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  yalnızca seçilen testler çalıştırıldı: E6
+  test      ne gösterir                        kontrol  sonuç
+  E6        bozuk mesaj                            7/7  GEÇTİ
+  Gizlilik  parola sızıntısı yok                   1/1  GEÇTİ
+
+E8 (elle): .\scripts\run-processing.ps1 çalıştırın, sayaç satırını görün, Ctrl+C ile durdurun; 'SONUÇ: TEMİZ KAPANIŞ' beklenir.

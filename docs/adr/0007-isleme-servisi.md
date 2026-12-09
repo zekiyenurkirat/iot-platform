@@ -63,3 +63,6 @@ arındırılmış gövde), `created_at`; `UNIQUE(topic, kafka_partition, kafka_o
    denge 0) doğrulandı; **akış sürerken** Ctrl+C ayrıca denenmedi.
 5. Veritabanı kullanıcısı sahibi `iot`'tur (U9'da en az yetkili role geçilecek).
 6. Tek tüketici iş parçacığı ve tek örnek varsayılır (bölüm başına paralel işleme kapsam dışı).
+7. `rejected_messages` tekliği `(konu, bölüm, offset)` üzerindedir; **konunun silinip yeniden yaratılmadığını** varsayar. Yaratılırsa offset'ler yeniden
+   kullanılır ve yeni reddedilen mesaj tabloya girmez (loglanır ve sayılır). Ayrıntı: problem notları P13.
+

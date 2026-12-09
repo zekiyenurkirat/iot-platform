@@ -7,7 +7,8 @@
   Yalnızca iot-platform projesinin kapsayıcılarına dokunur.
 
   Eklediği veri (gerçek tablolara ve Kafka'ya): E1 50, E2 100, E3 100, E4 2000, E5 200, E7 10 okuma (yaklaşık 2460),
-  E3 alarmları, E6'da rejected_messages'a 1 satır ve test.bozuk konusu + iot-processing-test grubu.
+  E3 alarmları, E6'da rejected_messages'a 1 satır ve her çalıştırmada yeni bir test.bozuk-<sayı> konusu
+  (iot-processing-test grubuyla okunur).
 
   Ön koşullar: yığın açık (docker compose up -d), ALIM SERVİSİ sizin terminalinizde açık (scripts\run-ingestion.ps1),
   işleme servisi ve simülatör KAPALI, JAVA_HOME tanımlı, jar'lar üretilmiş (.\mvnw.cmd -B verify).
@@ -43,7 +44,9 @@ $kok = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $logKlasoru = Join-Path $kok "docs\test-results\u6-loglar"
 $ANA_KONU = "sensor.readings"
 $ANA_GRUP = "iot-processing"
-$BOZUK_KONU = "test.bozuk"
+# Her çalıştırmada YENİ konu: rejected_messages (konu, bölüm, offset) üzerinde tekildir. Aynı adlı konu silinip yeniden
+# yaratılırsa offset 0'dan başlar, eski satırla çakışır ve yeni bozuk mesaj tabloya eklenmez (problem notları P13).
+$BOZUK_KONU = "test.bozuk-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $BOZUK_GRUP = "iot-processing-test"
 
 $script:cikti = New-Object System.Collections.Generic.List[string]
@@ -606,6 +609,8 @@ function Test-E6 {
     $offset = (Konu-Konumlari $BOZUK_KONU "latest")[0]
     $readingsOnce = DbSayi "select count(*) from readings"
     $retOnce = DbSayi "select count(*) from rejected_messages"
+    $konudaOnce = DbSayi "select count(*) from rejected_messages where topic='$BOZUK_KONU'"
+    Kontrol "E6" "bu konu için tabloda önceden satır yok ($BOZUK_KONU)" 0 $konudaOnce ($konudaOnce -eq 0)
     docker exec iot-kafka sh -c "echo 'sensor-001|{bozuk json' | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic $BOZUK_KONU --property parse.key=true --property 'key.separator=|'" 2>$null | Out-Null
     Yaz "  '$BOZUK_KONU' konusuna bozuk mesaj gönderildi (offset $offset)"
     $c = Baslat-Isleme "e6-bozuk-mesaj.log" $BOZUK_KONU $BOZUK_GRUP
