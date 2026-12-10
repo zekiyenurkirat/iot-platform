@@ -43,3 +43,7 @@ portlar ağa açıktı.
 5. U11'de servisler konteynerde `mosquitto`/`query-api` adlarıyla konuşacaksa sertifika adları ve CA kısıtlaması
    yeniden ele alınmalı (şu an yalnızca `localhost`).
 6. JDK'nın güven çapasındaki ad kısıtlamasını uygulayıp uygulamadığı denenmedi.
+7. Broker ve API sertifikaları aynı adları taşır (`localhost`, `127.0.0.1`): birinin özel anahtarını ele geçiren, o
+   portu dinleyebiliyorsa diğerini taklit edebilir. Ayrı sunucu adları gelince (5. madde) sertifikalar ayrışır.
+8. Servisler aynı işletim sistemi kullanıcısıyla çalışır: rol ayrımı, bilgisayarda kod çalıştırabilen saldırgana karşı
+   korumaz (`.env` okunabilir).

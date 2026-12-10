@@ -3,6 +3,44 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U9: güvenlik altyapısı
+
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. 1. sorudaki bir örnek bu projede geçerli değil.
+Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
+
+### 1. İstemci sertifikayı nasıl doğruluyor? CA'ya güvenmek neden yetmiyor?
+
+- Sunucu el sıkışmada sertifikasını gösterir. İstemci imzanın bizim CA'ya ait olduğuna ve sürenin geçerliliğine bakar, sonra
+  sertifikadaki adı bağlandığı adresle karşılaştırır. CA başka servislere de sertifika verdiği için ad denetimi gerekir.
+  Yanlış adla bağlantı "hostname mismatch" ile reddedildi. *(Öğrenci: doğru.)*
+- **Düzeltme:** "ad denetimi, API sertifikasını ele geçirenin broker gibi davranmasını engeller" **bu projede doğru değil**:
+  broker ve API sertifikaları aynı adları taşır (`localhost`, `127.0.0.1`), ikisi de birbirinin yerine geçebilir. Ad denetimi
+  **başka bir ad** için verilmiş sertifikayı engeller. Servisler ayrı adlar alınca (ör. `mosquitto`, `query-api`) ayrım yapar.
+- **Ekleme:** sertifika gizli değildir. Sunucunun kimliğini kanıtlayan, el sıkışmada **özel anahtarla** attığı imzadır;
+  taklit için sertifika değil özel anahtar çalınmalıdır.
+
+### 2. Neden ayrı veritabanı rolleri? API ele geçirilirse ne olur?
+
+- En az yetki: zarar servisin yetkisiyle sınırlı kalır. API rolü okuma silemez/ekleyemez, kullanıcıları ve tabloları
+  değiştiremez; ama verileri ve BCrypt özetlerini okuyabilir, eşikleri değiştirerek alarmları susturabilir.
+  *(Öğrenci: doğru.)*
+- **Ekleme:** diğer yönde de sınır var: işleme servisi okuma ve alarm ekler ama kullanıcı tablosunu göremez.
+- **Ekleme:** API süreci JWT anahtarını da tutar; ele geçiren `ADMIN` belirteci üretebilir.
+- **Düzeltme / sınır:** rol ayrımı, saldırganın eline yalnızca **API'nin veritabanı bağlantısı** geçerse (ör. SQL enjeksiyonu)
+  korur. Bu kurulumda servisler aynı Windows kullanıcısıyla çalışır; API üzerinden bilgisayarda kod çalıştırabilen biri
+  `.env`'i okuyup süper kullanıcı parolasını alır. Bunu servisleri ayırmak ve her birine yalnızca kendi sırrını vermek önler.
+
+### 3. Kafka ve PostgreSQL neden şifresiz? Kalan risk ve gerçek kurulum?
+
+- Trafik bilgisayardan çıkmıyor (portlar yalnızca 127.0.0.1). Kalan risk: bu bilgisayardaki zararlı bir program Kafka'ya
+  kimliksiz yazıp MQTT yetki denetimini atlayabilir. Gerçek kurulumda: Kafka'da TLS, SASL ve konu yetkileri; PostgreSQL'de
+  sunucu adı doğrulamalı TLS; gizli bilgi kasası; ağ bölümleri. *(Öğrenci: doğru.)*
+- **Düzeltme:** "trafiği dinleyebilen zaten `.env`'i okuyabilir" her zaman doğru değil. Trafiği **dinlemek** yönetici yetkisi
+  ister; Kafka'ya **bağlanmak** ise hiçbir yetki istemez (başka kullanıcı hesabındaki bir süreç de bağlanır). Riskin asıl
+  kaynağı budur. PostgreSQL parola istediği için aynı yoldan yazılamaz.
+- **Ekleme:** şu an servisler bilgisayarda çalışıp `127.0.0.1` üzerinden bağlanıyor; Docker iç ağını yalnızca tek seferlik
+  işler kullanıyor. Servisler U11'de konteynere taşınacak.
+
 ## U8b: web izleme paneli
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; cevaplar doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
@@ -276,3 +314,6 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | "Servis veritabanına en az yetkiyle bağlanır" | "Şimdilik sahip kullanıcı `iot`; en az yetkili rol U9'da" |
 | "E7'deki bağlantı hatası zamanlama sorunuydu, bekleme ekleyip çözdük" | "Kök neden bilinmiyor, testin tekrarında geçti" |
 | "U6 testleri elle yapıldı" | "E0-E7 otomatik betikle (`u6-kanit-testleri.ps1`), E8 elle" |
+| "Ad denetimi API sertifikasıyla broker taklidini önler" | "İki sertifika aynı adları taşıyor; ad denetimi yalnızca başka ad için verilmiş sertifikayı reddeder" |
+| "İşleme servisi TLS ile bağlanır" | "TLS simülatör, broker ve alım servisi arasında; Kafka ve PostgreSQL bağlantıları şifresiz" |
+| "Sistem güvenli" | "Yerel kurulum için: MQTT ve API TLS ve kimlik doğrulamalı; Kafka kimlik doğrulamasız (bilinen sınırlama)" |
