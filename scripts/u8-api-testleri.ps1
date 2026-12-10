@@ -19,7 +19,7 @@
 .EXAMPLE
   .\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
 #>
-param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "http://localhost:8080",
+param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "http://127.0.0.1:8080",
     [string]$Veritabani = "")   # yalnızca deneme için: API başka bir veritabanına bağlıysa karşılaştırma da ondan yapılır
 
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
@@ -120,6 +120,25 @@ function Test-Entegrasyon {
 # ------------------------------------------------------------------ API testleri
 function Test-Api {
     Baslik "API: $Adres"
+    # Parola göndermeden önce: bu adresteki gerçekten sorgulama API'si mi? (port başka bir programda olabilir)
+    $k = Istek "GET" "/api/devices"
+    if ($k.Kod -ne 401 -or $k.Basliklar["WWW-Authenticate"] -notlike "Bearer*") {
+        throw "$Adres adresinde sorgulama API'si yok (yanıt $($k.Kod)); port başka bir programda olabilir. Parola gönderilmedi."
+    }
+    $port = ([Uri]$Adres).Port
+    $dinlenen = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalAddress } |
+            Sort-Object -Unique) -join ", "
+    Kontrol "A" "dinlenen adres yalnızca bu bilgisayar" "127.0.0.1" $dinlenen ($dinlenen -eq "127.0.0.1" -or $dinlenen -eq "::ffff:127.0.0.1")
+    # Bilgisayarın ağ adresinden bağlanılamamalı (adres ekrana yazılmaz)
+    $agAdresleri = @(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue |
+            Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" })
+    if ($agAdresleri.Count -eq 0) { Yaz "  not: ağ adresi yok, ağdan erişim sınanmadı." "Yellow" }
+    else {
+        $kabul = @($agAdresleri | Where-Object { (Port-Dene $_.IPAddress $port) -eq "kabul edildi" }).Count
+        Kontrol "A" "ağ adresinden bağlantı kabul eden adres sayısı" 0 $kabul ($kabul -eq 0)
+    }
+    Test-Sonucu "A"
+
     $r = Istek "GET" "/v3/api-docs"
     Kod-Kontrol "S" "API tanımı belirteçsiz açık" 200 $r
     Kontrol "S" "API tanımında bearer şeması (Swagger Authorize)" "var" "bearerAuth" ($r.Govde.Contains("bearerAuth"))

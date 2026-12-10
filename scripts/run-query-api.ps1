@@ -4,11 +4,12 @@
 
 .DESCRIPTION
   Ayarlar ortam degiskenleridir: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, SERVER_PORT,
-  CORS_ALLOWED_ORIGINS, JWT_TTL_MINUTES, SWAGGER_ENABLED. Verilmemis olanlari betik .env'den tamamlar:
+  SERVER_ADDRESS, CORS_ALLOWED_ORIGINS, JWT_TTL_MINUTES, SWAGGER_ENABLED. Verilmemis olanlari betik .env'den tamamlar:
       POSTGRES_HOST_PORT -> DB_PORT, POSTGRES_DB -> DB_NAME, POSTGRES_USER -> DB_USER,
       POSTGRES_PASSWORD -> DB_PASSWORD, JWT_SECRET -> JWT_SECRET
   Gizli degerler YALNIZCA java surecine verilir: ekrana yazilmaz, komut satirina konmaz, betik bitince silinir.
-  Durdurmak icin Ctrl+C. Swagger UI: http://localhost:8080/swagger-ui/index.html
+  API varsayilan olarak yalnizca 127.0.0.1'i dinler; baska adres icin SERVER_ADDRESS ortam degiskeni.
+  Durdurmak icin Ctrl+C. Swagger UI: http://127.0.0.1:8080/swagger-ui/index.html
 
 .EXAMPLE
   .\scripts\run-query-api.ps1
@@ -35,9 +36,14 @@ if ($enYeni.LastWriteTimeUtc -gt $jar.LastWriteTimeUtc) {
 }
 
 $port = if ($env:SERVER_PORT) { [int]$env:SERVER_PORT } else { 8080 }
-if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
-    Stop-WithError "$port portu baska bir surecte. Farkli port icin: `$env:SERVER_PORT = '8081'"
+$dinleyen = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
+if ($dinleyen.Count -gt 0) {
+    $no = $dinleyen[0].OwningProcess
+    $ad = (Get-Process -Id $no -ErrorAction SilentlyContinue).ProcessName
+    Stop-WithError ("$port PORTU DOLU: '$ad' (PID $no) dinliyor. API BASLATILMADI. O programi kapatin ya da baska port secin: " +
+        "`$env:SERVER_PORT = '8081'  (diger betiklere de -Adres http://127.0.0.1:8081 verin)")
 }
+$adres = if ($env:SERVER_ADDRESS) { $env:SERVER_ADDRESS } else { "127.0.0.1" }
 
 # Web sunucusu Java NIO Selector kullanir; bu makinede TEMP altindaki Unix domain socket basarisiz oluyor (P8)
 $socketDir = Join-Path $kok ".tmp"
@@ -69,7 +75,9 @@ if ($eksikler.Count -gt 0) {
     }
     Write-Host (".env'den okundu (degerler gosterilmez): " + ($eklenenler -join ", "))
 }
-Write-Host ("API: http://localhost:$port   Swagger UI: http://localhost:$port/swagger-ui/index.html")
+Write-Host ("API: http://127.0.0.1:$port   Swagger UI: http://127.0.0.1:$port/swagger-ui/index.html")
+if ($adres -eq "127.0.0.1") { Write-Host "Dinlenen adres: 127.0.0.1 (yalnizca bu bilgisayar)" }
+else { Write-Host "DIKKAT: dinlenen adres $adres - API agdan erisilebilir olabilir ve trafik sifresizdir (U9'a kadar)." -ForegroundColor Yellow }
 Write-Host ("Veritabani hedefi: localhost:" + $env:DB_PORT + "/" + $env:DB_NAME)
 
 try {

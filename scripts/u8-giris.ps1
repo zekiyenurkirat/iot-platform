@@ -11,7 +11,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)][ValidateSet("admin", "viewer")][string]$Kullanici,
-    [string]$Adres = "http://localhost:8080"
+    [string]$Adres = "http://127.0.0.1:8080"
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,6 +20,20 @@ $anahtar = $Kullanici.ToUpperInvariant() + "_PASSWORD"
 $satir = Get-Content -LiteralPath (Join-Path $kok ".env") | Where-Object { $_ -cmatch ("^" + $anahtar + "=") } | Select-Object -First 1
 if (-not $satir) { Write-Host "HATA: .env'de $anahtar yok"; exit 4 }
 $parola = ($satir -split '=', 2)[1].Trim().Trim('"').Trim("'")
+
+# Parola gondermeden once: bu adresteki gercekten sorgulama API'si mi? (port baska bir programda olabilir)
+$bizim = $false
+try { Invoke-WebRequest -Uri "$Adres/api/devices" -UseBasicParsing -TimeoutSec 10 | Out-Null }
+catch {
+    $y = $_.Exception.Response
+    $bizim = $y -and [int]$y.StatusCode -eq 401 -and [string]$y.Headers["WWW-Authenticate"] -like "Bearer*" -and
+        [string]$y.ContentType -like "application/problem+json*"
+}
+if (-not $bizim) {
+    Write-Host "$Adres adresinde sorgulama API'si yok: API kapali ya da portu baska bir program tutuyor. Parola GONDERILMEDI."
+    Write-Host "API'yi baslatin: .\scripts\run-query-api.ps1"
+    exit 1
+}
 
 $govde = @{ username = $Kullanici; password = $parola } | ConvertTo-Json -Compress
 try {
