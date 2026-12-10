@@ -102,13 +102,14 @@ class PostgresEszamanlilikTest {
             CountDownLatch aInserted = new CountDownLatch(1);
             CountDownLatch releaseA = new CountDownLatch(1);
             Future<OptionalLong> first = pool.submit(() -> a.inTransaction(tx -> {
-                OptionalLong id = tx.insertReading(r, Instant.now());
+                OptionalLong id = tx.insertReading(r, TestData.record(0, r), Instant.now());
                 aInserted.countDown();
                 await(releaseA);          // COMMIT'i bilerek geciktir
                 return id;
             }));
             await(aInserted);
-            Future<OptionalLong> second = pool.submit(() -> b.inTransaction(tx -> tx.insertReading(r, Instant.now())));
+            Future<OptionalLong> second = pool.submit(
+                    () -> b.inTransaction(tx -> tx.insertReading(r, TestData.record(1, r), Instant.now())));
 
             // İkinci bağlantı gerçekten birincinin COMMIT'ini bekliyor mu? PostgreSQL'in kendi görünümünden bakılır.
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -148,7 +149,7 @@ class PostgresEszamanlilikTest {
     void ayni_reddedilen_mesaj_ikinci_kez_eklenmez_ve_bu_bildirilir() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         try (JdbcReadingStore store = new JdbcReadingStore(s); Connection watcher = open(s)) {
-            InboundRecord record = new InboundRecord("u7-test-" + runId(), 0, 0, "{bozuk".getBytes());
+            InboundRecord record = new InboundRecord("u7-test-" + runId(), 0, 0, Instant.now(), "{bozuk".getBytes());
 
             boolean first = store.inTransaction(tx -> tx.insertRejected(record, "deneme"));
             boolean second = store.inTransaction(tx -> tx.insertRejected(record, "deneme"));

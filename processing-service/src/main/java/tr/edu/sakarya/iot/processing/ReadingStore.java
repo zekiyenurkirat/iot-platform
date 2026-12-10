@@ -44,7 +44,15 @@ public interface ReadingStore extends AutoCloseable {
          *
          * @param receivedAt bu satırın yazıldığı an; her mesaj için ayrı verilir (ADR-0007)
          */
-        OptionalLong insertReading(SensorReading reading, Instant receivedAt) throws StoreException;
+        OptionalLong insertReading(SensorReading reading, InboundRecord source, Instant receivedAt) throws StoreException;
+
+        /**
+         * Okuma eklenmediğinde engellenen mükerreri kaydeder (duplicate_events); neden, satırın geldiği Kafka konumuyla
+         * karşılaştırılarak belirlenir.
+         *
+         * @return satır eklendiyse true; bu Kafka konumu (zamanıyla) zaten kayıtlıysa false
+         */
+        boolean insertDuplicate(SensorReading reading, InboundRecord source, Instant detectedAt) throws StoreException;
 
         /** Alarm yazar; bu okuma için alarm zaten varsa eklemez. Eklendiyse true. */
         boolean insertAlarm(long readingId, String message, Instant createdAt) throws StoreException;

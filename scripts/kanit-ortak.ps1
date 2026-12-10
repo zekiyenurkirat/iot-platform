@@ -80,7 +80,8 @@ function Oku-Env([string]$anahtar) {
 }
 
 function Db([string]$sql) {
-    $sonuc = docker exec iot-postgres psql -U $script:pgKullanici -d $script:pgAdi -tAc $sql 2>$null
+    $kapsayici = if ($script:pgKapsayici) { $script:pgKapsayici } else { "iot-postgres" }
+    $sonuc = docker exec $kapsayici psql -U $script:pgKullanici -d $script:pgAdi -tAc $sql 2>$null
     if ($LASTEXITCODE -ne 0) { throw "psql başarısız (çıkış $LASTEXITCODE): $sql" }
     return $sonuc
 }
@@ -134,6 +135,18 @@ function Kayitli-Offsetler {
             ForEach-Object { "{0}:{1}" -f $_.Bolum, $_.Simdi }) -join " ")
 }
 
+function Mukerrer-Sayisi([string]$neden) {
+    return DbSayi "select count(*) from duplicate_events where cause='$neden'"
+}
+
+# Var olan bir sonuç dosyasının üzerine yazılmaz: sonuc.txt, sonuc-2.txt, ...
+function Yeni-Sonuc-Yolu([string]$klasor) {
+    $yol = Join-Path $klasor "sonuc.txt"
+    $sira = 2
+    while (Test-Path -LiteralPath $yol) { $yol = Join-Path $klasor "sonuc-$sira.txt"; $sira++ }
+    return $yol
+}
+
 function Sayimlar {
     $k = Kafka-Olaylar $ANA_KONU
     return [pscustomobject]@{
@@ -145,6 +158,9 @@ function Sayimlar {
         KafkaMesaj = [int64]$k.Toplam
         KafkaBenzersiz = [int64]$k.Idler.Count
         Lag = Lag $ANA_GRUP $ANA_KONU
+        DupTekrar = Mukerrer-Sayisi "TEKRAR_GONDERIM"
+        DupYeniden = Mukerrer-Sayisi "YENIDEN_OKUMA"
+        DupBilinmiyor = Mukerrer-Sayisi "BILINMIYOR"
         Idler = $k.Idler
     }
 }
@@ -154,7 +170,9 @@ function Tablo($once, $sonra) {
     foreach ($satir in @(
             @("readings", "Readings"), @("benzersiz event_id (db)", "Benzersiz"), @("devices", "Devices"),
             @("alarms", "Alarms"), @("rejected_messages", "Rejected"), @("Kafka mesaj (sensor.readings)", "KafkaMesaj"),
-            @("Kafka benzersiz eventId", "KafkaBenzersiz"), @("iot-processing LAG", "Lag"))) {
+            @("Kafka benzersiz eventId", "KafkaBenzersiz"), @("iot-processing LAG", "Lag"),
+            @("mükerrer: TEKRAR_GONDERIM", "DupTekrar"), @("mükerrer: YENIDEN_OKUMA", "DupYeniden"),
+            @("mükerrer: BILINMIYOR", "DupBilinmiyor"))) {
         $a = $once.($satir[1]); $b = $sonra.($satir[1])
         $fark = ""
         if ($null -ne $a -and $null -ne $b) { $fark = "{0:+#;-#;0}" -f ($b - $a) }
@@ -168,6 +186,14 @@ function Eksik-Sayisi($kafkaIdler) {
     $eksik = 0
     foreach ($id in $kafkaIdler) { if (-not $db.Contains($id)) { $eksik++ } }
     return $eksik
+}
+
+# duplicate_events artışı nedene göre beklenenle aynı mı (V5)
+function Mukerrer-Kaydi-Kontrol([string]$test, $once, $sonra, [int64]$tekrar, [int64]$yeniden) {
+    $t = $sonra.DupTekrar - $once.DupTekrar
+    $y = $sonra.DupYeniden - $once.DupYeniden
+    Kontrol $test "duplicate_events: TEKRAR_GONDERIM artışı" $tekrar $t ($t -eq $tekrar)
+    Kontrol $test "duplicate_events: YENIDEN_OKUMA artışı" $yeniden $y ($y -eq $yeniden)
 }
 
 # Her testte: kayıp yok, mükerrer satır yok, readings = Kafka benzersiz eventId, gecikme 0
@@ -390,6 +416,10 @@ function On-Kontrol {
     if (-not ((docker port iot-mosquitto 1883/tcp 2>$null) -match ":$($script:mqttPort)$")) { throw "iot-mosquitto $($script:mqttPort) portunda yayımlanmamış." }
     if (-not ((docker port iot-postgres 5432/tcp 2>$null) -match ":$($script:pgPort)$")) { throw "iot-postgres $($script:pgPort) portunda yayımlanmamış." }
     Yaz "  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı"
+
+    $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
+    if ($surum -lt 5) { throw "V5 göçü uygulanmamış (şema sürümü $surum). İşleme servisi V5 ister: docker compose up -d" }
+    Yaz "  veritabanı şeması sürüm $surum (V5 uygulanmış)"
 
     if ($script:alimGerekli) {
         $alim = @(Surecler 'ingestion-service-[^\\/" ]*\.jar')

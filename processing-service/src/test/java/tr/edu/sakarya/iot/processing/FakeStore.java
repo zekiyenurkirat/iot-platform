@@ -27,12 +27,17 @@ final class FakeStore implements ReadingStore {
     record Alarm(long readingId, String message) {
     }
 
+    record Duplicate(UUID eventId, String deviceId, String cause, long offset) {
+    }
+
     /** Bir işlemin görebildiği/değiştirebildiği durum. */
     private static final class State {
         final Map<UUID, Row> readings = new LinkedHashMap<>();
         final Map<String, String> devices = new HashMap<>();
         final List<Alarm> alarms = new ArrayList<>();
         final Map<String, String> rejected = new LinkedHashMap<>();
+        final Map<UUID, String> sources = new HashMap<>();              // satırın geldiği Kafka konumu
+        final Map<String, Duplicate> duplicates = new LinkedHashMap<>();   // anahtar: Kafka konumu (UNIQUE)
         long nextId = 1;
 
         State copy() {
@@ -41,6 +46,8 @@ final class FakeStore implements ReadingStore {
             s.devices.putAll(devices);
             s.alarms.addAll(alarms);
             s.rejected.putAll(rejected);
+            s.sources.putAll(sources);
+            s.duplicates.putAll(duplicates);
             s.nextId = nextId;
             return s;
         }
@@ -58,6 +65,7 @@ final class FakeStore implements ReadingStore {
     int transientFailuresAtCommit;     // bu kadar işlem, iş TAMAMEN çalıştıktan sonra COMMIT'te başarısız olur
     final Set<UUID> poisonEvents = new HashSet<>();   // bu eventId'yi yazmak her zaman DATA hatası verir
     final Set<UUID> fatalEvents = new HashSet<>();    // bu eventId'yi yazmak FATAL hata verir
+    boolean failDuplicateWrites;                     // mükerrer kaydı yazılırken geçici hata
 
     static Map<SensorType, Threshold> defaultThresholds() {
         Map<SensorType, Threshold> m = new EnumMap<>(SensorType.class);
@@ -92,8 +100,28 @@ final class FakeStore implements ReadingStore {
         return Map.copyOf(committed.devices);
     }
 
+    /** Anahtar konu/bölüm/offset; tablodaki teklik anahtarındaki Kafka zamanı burada gösterilmez. */
     Map<String, String> rejected() {
-        return Map.copyOf(committed.rejected);
+        Map<String, String> result = new LinkedHashMap<>();
+        committed.rejected.forEach((key, reason) -> result.put(key.substring(0, key.lastIndexOf('/')), reason));
+        return result;
+    }
+
+    int rejectedRows() {
+        return committed.rejected.size();
+    }
+
+    List<Duplicate> duplicates() {
+        return List.copyOf(committed.duplicates.values());
+    }
+
+    /** V5'ten önce yazılmış satır gibi: Kafka konumu kayıtlı değil. */
+    void forgetSource(UUID eventId) {
+        committed.sources.remove(eventId);
+    }
+
+    private static String position(InboundRecord r) {
+        return r.topic() + "/" + r.partition() + "/" + r.offset() + "/" + r.timestamp();
     }
 
     void registerDevice(String deviceId, SensorType type) {
@@ -151,7 +179,7 @@ final class FakeStore implements ReadingStore {
         }
 
         @Override
-        public OptionalLong insertReading(SensorReading r, Instant receivedAt) throws StoreException {
+        public OptionalLong insertReading(SensorReading r, InboundRecord source, Instant receivedAt) throws StoreException {
             if (fatalEvents.contains(r.eventId())) {
                 throw new StoreException(StoreException.Kind.FATAL, "yetki yok (sahte)");
             }
@@ -163,7 +191,20 @@ final class FakeStore implements ReadingStore {
             }
             long id = s.nextId++;
             s.readings.put(r.eventId(), new Row(id, r.deviceId(), r.value(), r.timestamp(), receivedAt));
+            s.sources.put(r.eventId(), position(source));
             return OptionalLong.of(id);
+        }
+
+        @Override
+        public boolean insertDuplicate(SensorReading r, InboundRecord source, Instant detectedAt) throws StoreException {
+            if (failDuplicateWrites) {
+                throw new StoreException(StoreException.Kind.TRANSIENT, "mükerrer kaydı yazılamadı (sahte)");
+            }
+            String original = s.sources.get(r.eventId());
+            String cause = original == null ? "BILINMIYOR"
+                    : original.equals(position(source)) ? "YENIDEN_OKUMA" : "TEKRAR_GONDERIM";
+            return s.duplicates.putIfAbsent(position(source),
+                    new Duplicate(r.eventId(), r.deviceId(), cause, source.offset())) == null;
         }
 
         @Override
@@ -179,7 +220,7 @@ final class FakeStore implements ReadingStore {
 
         @Override
         public boolean insertRejected(InboundRecord record, String reason) {
-            String key = record.topic() + "/" + record.partition() + "/" + record.offset();
+            String key = position(record);
             return s.rejected.putIfAbsent(key, reason) == null;
         }
     }

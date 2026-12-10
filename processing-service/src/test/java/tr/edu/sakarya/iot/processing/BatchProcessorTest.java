@@ -431,4 +431,123 @@ class BatchProcessorTest {
         assertEquals(2, stats.alarmCount());
         assertBalanced();
     }
+
+    // ---------- engellenen mükerrer kayıtları (V5) ----------
+
+    @Test
+    void reddedilen_mesaj_icin_de_yeniden_yaratilan_konunun_ayni_konumu_ayri_satirdir() throws Exception {
+        InboundRecord first = TestData.rawRecord(5, "{bozuk");
+        InboundRecord recreated = new InboundRecord(first.topic(), first.partition(), first.offset(),
+                first.timestamp().plusSeconds(3600), first.value());
+
+        processor.process(List.of(first));
+        processor.process(List.of(first));       // yeniden okuma: eklenmez
+        processor.process(List.of(recreated));   // aynı konum, farklı Kafka zamanı: eklenir
+
+        assertEquals(2, store.rejectedRows());
+        assertEquals(2, stats.rejectedCount());
+        assertEquals(1, stats.rejectedAlreadyRecordedCount());
+    }
+
+    private List<String> causes() {
+        return store.duplicates().stream().map(FakeStore.Duplicate::cause).toList();
+    }
+
+    @Test
+    void ayni_event_id_baska_konumdan_gelirse_tekrar_gonderim_kaydedilir() throws Exception {
+        UUID same = id();
+
+        processor.process(List.of(record(0, temperature(same, "sensor-001", 20)), record(1, temperature(same, "sensor-001", 20))));
+        processor.process(List.of(record(2, temperature(same, "sensor-001", 20))));
+
+        assertEquals(1, store.readingCount());
+        assertEquals(List.of("TEKRAR_GONDERIM", "TEKRAR_GONDERIM"), causes());
+        assertEquals(List.of(1L, 2L), store.duplicates().stream().map(FakeStore.Duplicate::offset).toList());
+        assertEquals(2, stats.duplicateCount());
+    }
+
+    @Test
+    void ayni_konum_yeniden_okunursa_yeniden_okuma_olarak_bir_kez_kaydedilir() throws Exception {
+        List<InboundRecord> batch = List.of(record(0, temperature(id(), "sensor-001", 20)));
+
+        processor.process(batch);
+        processor.process(batch);   // offset kaydedilmeden yeniden okuma
+        processor.process(batch);
+
+        assertEquals(List.of("YENIDEN_OKUMA"), causes(), "aynı Kafka konumu iki kez işlense de tek satır");
+        assertEquals(2, stats.duplicateCount(), "sayaç her engellemeyi sayar");
+    }
+
+    @Test
+    void tekrar_gonderilmis_mesaj_yeniden_okunursa_ikinci_kayit_olusmaz() throws Exception {
+        UUID same = id();
+        List<InboundRecord> batch = List.of(record(0, temperature(same, "sensor-001", 20)),
+                record(1, temperature(same, "sensor-001", 20)));
+
+        processor.process(batch);
+        processor.process(batch);
+
+        assertEquals(List.of("TEKRAR_GONDERIM", "YENIDEN_OKUMA"), causes(), "konum 1 tekrar gönderim, konum 0 yeniden okuma");
+    }
+
+    @Test
+    void konu_yeniden_yaratilip_ayni_konum_kullanilirsa_yeni_kayit_olusur() throws Exception {
+        UUID same = id();
+        Instant later = TestData.KAFKA_TIME.plusSeconds(3600);
+
+        processor.process(List.of(record(0, temperature(same, "sensor-001", 20))));
+        processor.process(List.of(record(0, later, temperature(same, "sensor-001", 20))));   // aynı konum, farklı Kafka zamanı
+
+        assertEquals(List.of("TEKRAR_GONDERIM"), causes(), "yeniden okuma değil: zaman farklı (P13)");
+    }
+
+    @Test
+    void asil_satirin_konumu_kayitli_degilse_neden_bilinmiyor() throws Exception {
+        UUID same = id();
+        processor.process(List.of(record(0, temperature(same, "sensor-001", 20))));
+        store.forgetSource(same);
+
+        processor.process(List.of(record(1, temperature(same, "sensor-001", 20))));
+
+        assertEquals(List.of("BILINMIYOR"), causes());
+    }
+
+    @Test
+    void yeni_satir_icin_mukerrer_kaydi_olusmaz() throws Exception {
+        processor.process(List.of(record(0, temperature(id(), "sensor-001", 20))));
+
+        assertTrue(store.duplicates().isEmpty());
+    }
+
+    @Test
+    void mukerrer_kaydi_yazilamazsa_tum_islem_geri_alinir() throws Exception {
+        UUID same = id();
+        store.failDuplicateWrites = true;
+        List<InboundRecord> batch = List.of(record(0, temperature(same, "sensor-001", 20)),
+                record(1, temperature(same, "sensor-001", 20)));
+
+        assertThrows(StoreException.class, () -> processor.process(batch));
+
+        assertEquals(0, store.readingCount(), "okuma ve mükerrer kaydı aynı işlemde");
+        assertTrue(store.duplicates().isEmpty());
+        assertEquals(0, stats.savedCount());
+
+        store.failDuplicateWrites = false;
+        processor.process(batch);
+        assertEquals(List.of("TEKRAR_GONDERIM"), causes());
+    }
+
+    @Test
+    void veri_hatasi_yolunda_da_mukerrer_kaydedilir() throws Exception {
+        UUID same = id();
+        UUID poison = id();
+        store.poisonEvents.add(poison);
+
+        processor.process(List.of(record(0, temperature(same, "sensor-001", 20)), record(1, temperature(same, "sensor-001", 20)),
+                record(2, temperature(poison, "sensor-001", 21))));
+
+        assertEquals(1, store.readingCount());
+        assertEquals(List.of("TEKRAR_GONDERIM"), causes());
+        assertEquals(1, store.rejected().size());
+    }
 }

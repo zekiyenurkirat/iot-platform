@@ -46,8 +46,9 @@ Gereksinim: `JAVA_HOME` (JDK 21). Ayarlar ortam değişkenleridir (tümü isteğ
 
 ## İşleme servisi (Kafka → PostgreSQL)
 
-İşleme servisi, veritabanında V4 göçü (`rejected_messages` tablosu) uygulanmadan **başlamaz** (başlangıçta şema sürümünü denetler).
-Yığın açıkken `docker compose up -d` Flyway işini yeniden çalıştırır ve V4'ü uygular (yalnızca tablo ekler; veri silmez, `-v` yok).
+İşleme servisi, veritabanında V5 göçü uygulanmadan **başlamaz** (başlangıçta şema sürümünü denetler).
+Yığın açıkken `docker compose up -d` Flyway işini yeniden çalıştırır ve eksik göçleri uygular (V5: sütun ve tablo ekler,
+`rejected_messages` teklik kısıtını yeniler; veri silmez, `-v` yok).
 Sonra:
 
 ```powershell
@@ -77,8 +78,91 @@ U7 ön testleri (T-A, T-B, T-C, T-D1, T-D2; T-D2 ayrı `iotdb_test` veritabanı 
 .\scripts\u7-on-testler.ps1 -Testler TA,TB,TC,TD1
 ```
 
+## Sorgulama API'si (REST + JWT)
+
+Yığın açıkken (`docker compose up -d`):
+
+```powershell
+.\mvnw.cmd -B verify
+.\scripts\run-query-api.ps1
+```
+
+API `http://127.0.0.1:8080`, Swagger UI `http://127.0.0.1:8080/swagger-ui/index.html`. Betik veritabanı ayarlarını ve
+`JWT_SECRET`'ı `.env`'den okur, yalnızca java sürecine verir, yazdırmaz. `JWT_SECRET` en az 32 karakter olmalı (bkz.
+`.env.example`). Swagger'ı kapatmak için `SWAGGER_ENABLED=false`.
+
+API varsayılan olarak **yalnızca 127.0.0.1**'i dinler: aynı ağdaki başka cihazlar erişemez (U9'a kadar trafik şifresiz).
+Ağdan erişim bilerek istenirse `SERVER_ADDRESS` ortam değişkeni verilir (ör. `0.0.0.0`). 8080 başka bir programdaysa betik
+hangi programın tuttuğunu söyler ve başlamaz; `$env:SERVER_PORT = '8081'` verip diğer betiklere
+`-Adres http://127.0.0.1:8081` ekleyin.
+
+| Uç nokta | Yetki | Açıklama |
+| --- | --- | --- |
+| `POST /api/auth/login` | herkes | `{"username":"...","password":"..."}` → belirteç (60 dk) |
+| `GET /api/devices` | VIEWER, ADMIN | Cihaz listesi |
+| `GET /api/devices/{id}/readings` | VIEWER, ADMIN | `from`, `to`, `page`, `size` (en çok 100) |
+| `GET /api/devices/{id}/latest` | VIEWER, ADMIN | Ölçüm zamanı en yeni okuma |
+| `GET /api/readings` | VIEWER, ADMIN | Son **kaydedilen** okumalar: `deviceId`, `limit` (en çok 200) |
+| `GET /api/alarms` | VIEWER, ADMIN | `deviceId`, `from`, `to`, `page`, `size` |
+| `GET /api/thresholds` | VIEWER, ADMIN | Eşikler |
+| `PUT /api/thresholds/{sensorType}` | ADMIN | `{"minValue":10,"maxValue":50}` |
+| `GET /api/duplicates` | VIEWER, ADMIN | Engellenen mükerrerler: `cause` (varsayılan `TEKRAR_GONDERIM`; `HEPSI`), `deviceId`, `page`, `size` |
+| `GET /api/stats` | VIEWER, ADMIN | Toplam sayılar; `blockedDuplicates` yalnızca `TEKRAR_GONDERIM` |
+| `GET /api/rejected-messages` | ADMIN | İşleme servisinin reddettiği mesajlar |
+
+Veritabanına ulaşılamıyorsa (ör. kapsayıcılar kapalı) API **503** döner; `docker compose up -d` ile yığını açın.
+
+**"Reddedilen" yalnızca işleme servisinin reddettikleridir** (`rejectedByProcessingService` ve `/api/rejected-messages`).
+Veri alım servisinin reddettiği geçersiz MQTT mesajları veritabanına yazılmaz; yalnızca onun logundadır.
+
+Mükerrer nedenleri: `TEKRAR_GONDERIM` aynı `eventId` Kafka'ya ikinci kez yazılmış (sensör yeniden göndermiş ya da MQTT
+yeniden teslim etmiş); `YENIDEN_OKUMA` aynı Kafka konumu yeniden işlenmiş; `BILINMIYOR` asıl satır V5'ten önce yazılmış.
+
+### Giriş ve parolalar
+
+İki kullanıcı vardır: `admin` (ADMIN) ve `viewer` (VIEWER). Parolaları `.env`'deki `ADMIN_PASSWORD` ve `VIEWER_PASSWORD`
+değerleridir. Veritabanı **ilk kurulurken** Flyway'in V3 göçü bu değerlerin BCrypt özetini `users` tablosuna yazar; parolanın
+kendisi veritabanında durmaz. Göç bir kez çalıştığı için `.env`'yi sonradan değiştirmek veritabanındaki parolayı
+**değiştirmez**.
+
+Parolayı ekrana yazdırmadan giriş (belirteç panoya kopyalanır; Swagger UI'de **Authorize** → Ctrl+V):
+
+```powershell
+.\scripts\u8-giris.ps1 -Kullanici viewer
+```
+
+Yeni parola belirlemek (gizli giriş; veritabanındaki özet ve `.env` birlikte güncellenir; 12-72 harf/rakam):
+
+```powershell
+.\scripts\parola-ayarla.ps1 -Kullanici viewer
+```
+
+Swagger'daki `POST /api/auth/login` gövdesine parola yazmak da mümkündür, ama parola ekranda görünür; ekran görüntüsü alırken
+yukarıdaki betiği kullanın. Pano ve Swagger'ın gösterdiği `curl` satırı belirteci içerir; paylaşmayın.
+
+### API testleri
+
+API açıkken, simülatör kapalıyken (V5 uygulanmış olmalı; veri silmez, satır eklemez; yalnızca TEMPERATURE eşiğine mevcut
+değerleri geri yazar):
+
+```powershell
+.\scripts\u8-api-testleri.ps1
+```
+
+Gerçek PostgreSQL ile uçtan uca test (API gerekmez; yalnızca `iotdb_test` veritabanına satır ekler):
+
+```powershell
+.\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
+```
+
+## Kanıt betiklerinin sonuç klasörleri
+
+`u6-kanit-testleri.ps1` ve `u7-on-testler.ps1` sonuçlarını `docs/test-results/u6-loglar/v5-sonrasi` ve
+`u7-loglar/v5-sonrasi` klasörlerine yazar; var olan `sonuc.txt` dosyasının üzerine yazmaz (`sonuc-2.txt`, ...). Üst
+klasördeki eski dosyalar U6 ve U7 adımlarının kanıtıdır.
+
 ## Klasörler
 
-`simulator/`, `ingestion-service/` ve `processing-service/` çalışıyor; `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
+`simulator/`, `ingestion-service/`, `processing-service/` ve `query-api/` çalışıyor; `load-tests/` henüz boş (sonraki adım).
 `docs/adr/` mimari karar kayıtları, `docs/test-results/` rapora girecek test çıktıları.
 `db/migration/` Flyway göçleri (veritabanı şeması), `scripts/` yardımcı betikler ve kanıt komutları.

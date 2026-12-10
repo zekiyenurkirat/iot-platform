@@ -194,3 +194,51 @@ işlemi tamamlandıktan sonra) ve F8 (yeni satır eşik dışındaysa alarm; mü
 | --- | --- | --- | --- | --- |
 | U7-2 | T-D2 (eşzamanlı mükerrer) Testcontainers yerine ayrı bir `iotdb_test` veritabanıyla çalışan bir JUnit testidir; `U7_TEST_DB_NAME` yoksa **Skipped** görünür | Adım planı: "U10'da Testcontainers" | Testcontainers U10'da gelecek; gerçek veritabanına yazmadan gerçek PostgreSQL davranışı şimdi sınanır | İki `psql` oturumu (yalnız veritabanını gösterir) |
 | U7-1 | Tabloya eklenmeyen reddedilen mesaj ayrı sayılır (`reddedilen_zaten_kayıtlı`) ve log "yazıldı" demez | yok (2. raporda ret sayacının ayrıntısı yok) | Log ve sayaç veritabanının gerçeğini söylemeli; `kaydedilen`/`mükerrer` ayrımıyla aynı mantık | Yeni göçle tekilliğe zaman damgası katmak (şema değişikliği; şimdilik yapılmadı) |
+
+## DY-10: Arayüz kararları (Swagger UI ve web arayüzü)
+
+**Raporlarda ne yazıyor:**
+
+- **2. rapor, "REST API Tasarımı ve Arayüz Prototipi":** "Projede grafik kullanıcı arayüzü bulunmaz; sisteme erişim arayüzü REST API'dir. Bu nedenle arayüz
+  prototipi olarak uç noktalar (Tablo 4.5) ve örnek istek-yanıt çiftleri (Tablo 4.6) verilmiştir."
+- **1. rapor, "Projenin Kapsamı":** bileşenler arasında kullanıcı arayüzü sayılmıyor (yalnızca REST API). Kapsam dışı bırakılanlar listesinde (hafif kriptografi, Redis,
+  Kubernetes, ESP32 sensörü) arayüz adıyla geçmiyor. Prometheus ve Grafana "zaman kalırsa" diye yazılı.
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U8-1 | Sorgulama API'sine **Swagger UI** (springdoc) eklenir; "Authorize" ile JWT girilip uç noktalar tarayıcıdan denenir | 2. rapor: grafik arayüz yok, prototip Tablo 4.5/4.6 | Uç noktaların denenmesi ve gösterilmesi kolaylaşır | Yalnızca komut satırı istekleri |
+| U8b-1 | Ayrı bir adımda **küçük bir web arayüzü**: giriş ekranı (JWT), son okumalar tablosu (cihaz filtresiyle), alarm listesi, birkaç saniyede bir otomatik yenileme. Sade TypeScript + Vite | **2. rapor: "grafik kullanıcı arayüzü bulunmaz"** — bu karar o cümleyi değiştirir | Danışmana gösterim (demo) bu arayüzle yapılacak | Yalnızca Swagger UI; React (gereksiz çatı ve kütüphane eklememe ilkesi nedeniyle seçilmedi) |
+| U8-2 | Grafana bu adımda yok; zaman kalırsa U11'den sonra | 1. rapor: "zaman kalırsa" | Önce çekirdek işlevler. **Rapordan sapma değildir** | — |
+
+**3. raporda yapılacaklar:** "arayüz yoktur" ifadesi yeni durumla değiştirilir; iş-zaman çizelgesine web arayüzü iş paketi eklenir; kurulum adımlarına arayüz
+eklenir. 2. rapor tarihçe olarak değiştirilmez.
+
+## DY-11: Sorgulama API'sinde 2. rapordan farklar
+
+2. rapordaki yedi uç nokta (Tablo 4.5), roller ve 401/403/404 davranışı aynen uygulandı. Farklar:
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U8-3 | Yeni uç nokta `GET /api/readings?deviceId=&limit=`: **son kaydedilen** okumalar (tüm cihazlar ya da biri) | Tablo 4.5'te yok | Arayüzdeki "son okumalar" tablosu cihaz cihaz istek atmadan dolsun | Her cihaz için `latest` çağırmak |
+| U8-4 | `GET /api/alarms` cihaz filtresi (`deviceId`) ve sayfalama alır | Tablo 4.5: "zaman aralığına göre alarmlar" | Arayüz ve büyük sonuçlar için | Tüm alarmları tek yanıtta dönmek |
+| U8-5 | Yanıtlarda ek alanlar: girişte `tokenType` ve `role`; okumada `deviceId`, `sensorType`, `unit`, `receivedAt`; sayfada `size` | Tablo 4.6 örnekleri daha az alanlı | Arayüz rol ve birim bilgisine ihtiyaç duyar | Ek istek yapmak |
+| U8-7 | Veritabanına ulaşılamıyorsa **503** ve anlaşılır ileti | Tablo 4.5 yalnızca 400/401/403/404 sayar | Kapsayıcılar kapalıyken giriş 500 dönüyordu (P14) | 500 bırakmak |
+| U8-6 | Sayfa boyutu ya da `limit` sınırı aşılırsa **400** | T4: "Boyut üst sınıra indirilir veya istek reddedilir"; reddetme seçildi (sapma değildir) | İstemci eksik veriyi fark etsin | Sessizce üst sınıra indirmek |
+
+## DY-12: Engellenen mükerrerlerin kaydı (veri modeli değişikliği, V5)
+
+**Raporda:** ER modelinde 5 tablo (V4 ile `rejected_messages` eklenmişti, DY-8); mükerrer yalnızca engellenir, kaydı tutulmaz;
+Tablo 4.5'te aşağıdaki uç noktalar yok.
+
+| No | Karar | Gerekçe | Alternatif |
+| --- | --- | --- | --- |
+| V5-1 | Yeni tablo `duplicate_events` (7. tablo); `readings`'e Kafka kaynak konumu sütunları | Engellenen mükerrer arayüzde gösterilebilsin; yeniden okuma ile tekrar gönderim ayrılabilsin | Yalnızca sayaç ve log |
+| V5-2 | `cause` ayrımı; liste ve ana sayı yalnızca `TEKRAR_GONDERIM` | Kafka'dan yeniden okuma gönderenin tekrarı değildir | Hepsini tek sayı yapmak |
+| V5-3 | Teklik anahtarına Kafka kayıt zamanı (`duplicate_events` ve `rejected_messages`) | P13: konu yeniden yaratılınca yeni satır yutuluyordu | Sınırlama olarak bırakmak |
+| V5-4 | `GET /api/duplicates`, `GET /api/stats`, `GET /api/rejected-messages` (sonuncusu yalnızca ADMIN) | Demo ve izlenebilirlik; ham gövde yalnızca yöneticiye | Veritabanına elle sorgu |
+| V5-5 | "Reddedilen" her yerde **yalnızca işleme servisinin reddettikleri** olarak adlandırılır | Veri alım servisinin reddettikleri veritabanında yok | Genel "reddedilen" sayısı (yanıltıcı) |
+
+**3. raporda yapılacaklar:** ER diyagramı 7 tabloyla güncellenir; uç nokta tablosuna üç satır eklenir.
+
+**U8b (web arayüzü) için gereksinim:** "reddedilen" sayısı ve listesi ekranda "yalnızca işleme servisinin reddettikleri"
+açıklamasıyla gösterilir.

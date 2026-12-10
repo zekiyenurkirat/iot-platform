@@ -122,6 +122,8 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Çözüm:** `scripts/run-ingestion.ps1` Java'ya `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` verir (`.tmp/` `.gitignore`'da).
   Servis bu ayarla çalıştı (ADR-0006). **Sonraki adımlar için risk:** Kafka tüketicisi (U6), Spring Boot ve Testcontainers (U10)
   Windows'ta aynı `Selector`'ı kullanır; IDE ve Maven çalıştırmalarına aynı özellik verilmelidir.
+- **U8 eki (web sunucusunda ölçüldü):** Gerçek sunucu açan `ListenAddressTest`, bayraksız `mvn test` çalıştırmasında aynı
+  `SocketException: Invalid argument: connect` ile kaldı; `query-api/pom.xml`'de surefire'a bayrak verilince geçti.
 - **U6 eki (tüketicide ölçüldü):** Gerçek bir `KafkaConsumer` (kafka-clients 4.2.2) bayraksız oluşturulunca aynı hata çıktı
   (`KafkaException`, kök neden `SocketException: Invalid argument: connect`); `-Djdk.net.unixdomain.tmpdir=C:	mp` ile başarılı oldu.
   `scripts/run-processing.ps1` aynı bayrağı verir. Birim testler sahte nesnelerle çalıştığı için `Selector` açmaz, `mvn test`
@@ -250,3 +252,22 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Sonraki adımda servis tarafında yapılan (U7):** ekleme satır etkilemezse log artık "yazıldı" demez; "zaten kayıtlıydı, EKLENMEDİ" der (WARN, konum ve gövdeyle) ve
   mesaj ayrı bir sayaçta (`reddedilen_zaten_kayıtlı`) görünür. `reddedilen` yalnızca tabloya eklenen satırları sayar. Birim testi ve altı mutasyon denemesiyle sabitlendi
   (`docs/test-results/10-u7-p13-mutasyon-denemeleri.md`). **Şema değişmedi:** konu yeniden yaratılırsa o mesaj yine tabloya girmez; tek kaydı WARN log satırıdır.
+
+**P13 eki (V5):** Teklik anahtarına Kafka kayıt zamanı eklendi (`duplicate_events` ve `rejected_messages`); konu yeniden
+yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
+
+## P15. Çatı, tanımlanmamış yolları belirteçsiz açıyordu (U8)
+
+- **Belirti:** 401 yanıtının başlığında bizim tanımlamadığımız bir adres göründü. Gerçek sunucuda ölçülünce
+  `/.well-known/oauth-protected-resource` (200), `/error` (500) ve `/logout` (302) belirteçsiz yanıt veriyordu.
+- **Çıkarım:** "geri kalan her yol kapalı" kuralı yazmak yetmiyor; çatının eklediği süzgeçler yetki kuralından önce çalışabiliyor.
+- **Çözüm ve doğrulama:** ADR-0008 "Çatının kendiliğinden açtığı yollar"; `OpenPathsTest`.
+
+## P14. Veritabanı kapalıyken API 500 dönüyordu (U8)
+
+- **Belirti:** Docker kapsayıcıları kapalıyken giriş isteği 500 döndü; logda `CannotGetJdbcConnectionException`.
+- **Neden:** Bağlantı hatası için özel bir işleyici yoktu; Spring yakalanmayan her hatayı 500 yapar.
+- **Çözüm:** `DatabaseUnavailableHandler`: bağlantı kurulamaması ya da kopması 503 ve "Veritabanına ulaşılamıyor" iletisi; iç
+  ayrıntı yalnızca sunucu logunda. SQL ve veri hataları 500 kalır.
+- **Doğrulama:** `DatabaseDownTest` (kimsenin dinlemediği porta gerçek bağlantı denemesi), `DatabaseErrorTest`; işleyici
+  devre dışı bırakılınca 4 test kaldı. Paketlenen jar kapalı porta yönlendirilince giriş 503 döndü.

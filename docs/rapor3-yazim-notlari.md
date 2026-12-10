@@ -178,3 +178,35 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Kaynak (bağlantısı açılıp doğrulandı): PostgreSQL 16 belgesi, "Explicit Locking", "Deadlocks" alt bölümü,
   https://www.postgresql.org/docs/16/explicit-locking.html
 
+## U8: sorgulama API'si (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0008-sorgulama-apisi.md`; farklar: DY-10, DY-11.
+- Kod yapısı: `query-api` paketleri `config`, `auth`, `device`, `reading`, `alarm`, `threshold`, `web`.
+- Güvenlikte anlatılacak üç kod noktası: `config/SecurityConfig` (yetki kuralları, varsayılan reddet), `config/JwtConfig`
+  (HS256, yayıncı ve süre), `auth/LoginService` (olmayan kullanıcıda sahte BCrypt karşılaştırması).
+- Mutasyon denemeleri: 6 kural bilerek bozuldu, 6'sında test kaldı (ADR-0008 "Doğrulama").
+- Mühendislik standartları adayları: RFC 7519 (JWT), RFC 6750 (Bearer), RFC 9457 (problem+json), OpenAPI 3.
+  Kaynakçaya eklemeden önce bağlantılar açılıp doğrulanacak.
+- Kanıt: `docs/screenshots/51-u8-401.png`, `52-u8-200.png`, `53-u8-403.png`, `54-u8-api-testleri.png`.
+
+## Mükerrer görünürlüğü (V5; 3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0009-mukerrer-gorunurlugu.md`, DY-12. ER diyagramında 7 tablo.
+- Raporda ve arayüzde "reddedilen" yazılan her yerde: **yalnızca işleme servisinin reddettikleri**; veri alım servisinin
+  reddettiği geçersiz MQTT mesajları veritabanında yoktur, yalnızca onun logundadır.
+- `TEKRAR_GONDERIM` "sensör yeniden gönderdi" diye tek nedene indirgenmez: MQTT yeniden teslimi de bu sınıfa girer.
+
+### V5 sonrası sonuçlar (betiklerle)
+
+| Test | Kontrol / geçen / kalan | Dosya |
+| --- | --- | --- |
+| U6 (E0-E7, gizlilik) | 78 / 78 / 0 | `docs/test-results/u6-loglar/v5-sonrasi/sonuc.txt` |
+| U7 (TA, TB, TC, TD1, TD2, gizlilik) | 50 / 50 / 0 | `docs/test-results/u7-loglar/v5-sonrasi/sonuc.txt` |
+| Entegrasyon (`iotdb_test`) | 5 / 5 / 0 | `docs/test-results/u8-loglar/sonuc-entegrasyon.txt` |
+| API (çalışan sunucu) | 63 / 63 / 0 | `docs/test-results/u8-loglar/sonuc.txt` |
+
+- **E8 (elle, V5'li kod):** simülatör çalışırken Ctrl+C: alınan 638 / 2000, denge 0, TEMİZ KAPANIŞ. Kalan mesajlar işlendikten
+  sonra `readings` = Kafka benzersiz `eventId` = 14525, mükerrer satır 0. Görüntüler: `55-u8-e8-simulator.png`,
+  `56-u8-e8-kafka-eventid.png`, `57-u8-e8-ctrl-c-temiz-kapanis.png`, `58-u8-e8-veritabani-sorgusu.png`.
+- **Gecikme ölçümü uyarısı:** görüntü 58'de `received_at − measured_at` en büyük fark yaklaşık 21 saat. Bu, servis kapalıyken Kafka'da biriken
+  mesajların sonradan işlenmesinden gelir; **gecikme (N9) olarak raporlanmaz**. N9, 4. raporda servis açıkken yapılan kontrollü bir testte ölçülecek.

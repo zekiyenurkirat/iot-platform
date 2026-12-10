@@ -1,0 +1,334 @@
+﻿<#
+.SYNOPSIS
+  U8 kanıtı: ÇALIŞAN sorgulama API'sine gerçek istekler atar; her kontrolde beklenen, gerçek ve GEÇTİ/KALDI yazar.
+
+.DESCRIPTION
+  API'yi önce ayrı bir pencerede başlatın: .\scripts\run-query-api.ps1
+  V5 göçü uygulanmış olmalı (docker compose up -d). V5 uç noktalarında "reddedilen" yalnızca İŞLEME SERVİSİNİN
+  reddettikleridir; veri alım servisinin reddettiği geçersiz mesajlar veritabanında yoktur.
+  Parolalar ve JWT anahtarı .env'den yalnızca bellekte okunur; parola, anahtar ve belirteç ekrana ya da dosyaya
+  yazılmaz. Veri SİLMEZ, satır EKLEMEZ. Tek yazma işlemi: ADMIN ile TEMPERATURE eşiğine MEVCUT değerler geri yazılır
+  (değerler değişmez, yalnızca updated_at güncellenir). Sayım karşılaştırmaları için simülatör kapalı olmalı.
+
+  -Testler Entegrasyon: API gerektirmez; QueryApiPostgresTest ve MukerrerKaydiPostgresTest'i yalnızca "iotdb_test"
+  veritabanında çalıştırır (her çalıştırmada birkaç yüz deneme satırı EKLER, silmez; veritabanı yoksa oluşturmaz).
+
+  Sonuçlar docs\test-results\u8-loglar\sonuc.txt (entegrasyon: sonuc-entegrasyon.txt) dosyasına yazılır.
+  Dosya BOM'lu UTF-8'dir (Windows PowerShell 5.1 için).
+
+.EXAMPLE
+  .\scripts\u8-api-testleri.ps1
+.EXAMPLE
+  .\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
+#>
+param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "http://127.0.0.1:8080",
+    [string]$Veritabani = "",   # yalnızca deneme için: API başka bir veritabanına bağlıysa karşılaştırma da ondan yapılır
+    [string]$Kapsayici = "")    # yalnızca deneme için: -Veritabani'nin bulunduğu PostgreSQL kapsayıcısı
+
+. (Join-Path $PSScriptRoot "kanit-ortak.ps1")
+$logKlasoru = Join-Path $kok "docs\test-results\u8-loglar"
+$TEST_VERITABANI = "iotdb_test"
+
+# ------------------------------------------------------------------ HTTP
+# Durum kodu hata olsa da yanıtı döndürür. Belirteç yalnızca istek başlığına konur.
+function Istek([string]$yontem, [string]$yol, [string]$belirtec = "", [string]$govde = "", [hashtable]$basliklar = @{}) {
+    $r = [System.Net.HttpWebRequest]::Create($Adres + $yol)
+    $r.Method = $yontem
+    $r.Timeout = 15000
+    foreach ($ad in $basliklar.Keys) { $r.Headers.Add($ad, $basliklar[$ad]) }
+    if ($belirtec) { $r.Headers.Add("Authorization", "Bearer $belirtec") }
+    if ($govde) {
+        $r.ContentType = "application/json"
+        $bayt = [System.Text.Encoding]::UTF8.GetBytes($govde)
+        $r.ContentLength = $bayt.Length
+        $s = $r.GetRequestStream(); $s.Write($bayt, 0, $bayt.Length); $s.Close()
+    }
+    try { $y = $r.GetResponse() }
+    catch [System.Net.WebException] {
+        if ($null -eq $_.Exception.Response) { throw "API'ye ulaşılamadı ($Adres): $($_.Exception.Message)" }
+        $y = $_.Exception.Response
+    }
+    $okuyucu = New-Object System.IO.StreamReader($y.GetResponseStream(), [System.Text.Encoding]::UTF8)
+    $metin = $okuyucu.ReadToEnd()
+    $sonuc = [pscustomobject]@{ Kod = [int]$y.StatusCode; Govde = $metin; Basliklar = $y.Headers }
+    $y.Close()
+    return $sonuc
+}
+
+function Kod-Kontrol([string]$test, [string]$ad, [int]$beklenen, $yanit) {
+    Kontrol $test $ad $beklenen $yanit.Kod ($yanit.Kod -eq $beklenen)
+}
+
+function Giris-Govdesi([string]$kullanici, [string]$parola) {
+    return (@{ username = $kullanici; password = $parola } | ConvertTo-Json -Compress)
+}
+
+function Base64Url([byte[]]$b) { return [Convert]::ToBase64String($b).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
+
+# Süresi dolmuş ama imzası geçerli belirteç (yalnızca yerel test; .env'deki anahtarla bellekte üretilir, yazdırılmaz)
+function Suresi-Dolmus-Belirtec([string]$anahtar) {
+    $an = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $basl = Base64Url ([System.Text.Encoding]::ASCII.GetBytes('{"alg":"HS256"}'))
+    $icerik = '{"iss":"iot-query-api","sub":"viewer","role":"VIEWER","iat":' + ($an - 7200) + ',"exp":' + ($an - 3600) + '}'
+    $metin = $basl + "." + (Base64Url ([System.Text.Encoding]::ASCII.GetBytes($icerik)))
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256
+    $hmac.Key = [System.Text.Encoding]::UTF8.GetBytes($anahtar)
+    return $metin + "." + (Base64Url ($hmac.ComputeHash([System.Text.Encoding]::ASCII.GetBytes($metin))))
+}
+
+function Medyan-Ms([string]$govde) {
+    $sureler = @()
+    for ($i = 0; $i -lt 7; $i++) {
+        $saat = [System.Diagnostics.Stopwatch]::StartNew()
+        [void](Istek "POST" "/api/auth/login" "" $govde)
+        $sureler += $saat.Elapsed.TotalMilliseconds
+    }
+    return [Math]::Round((@($sureler | Sort-Object)[3]), 0)
+}
+
+# ------------------------------------------------------------------ entegrasyon testi
+function Test-Entegrasyon {
+    Baslik "Entegrasyon: QueryApiPostgresTest, MukerrerKaydiPostgresTest ($TEST_VERITABANI)"
+    if (-not (Saglikli "iot-postgres")) { throw "iot-postgres çalışmıyor. Önce: docker compose up -d postgres" }
+    $var = docker exec iot-postgres psql -U $script:pgKullanici -d postgres -tAc "select 1 from pg_database where datname='$TEST_VERITABANI'"
+    if (([string]$var).Trim() -ne "1") { Yaz "  $TEST_VERITABANI yok: test ÇALIŞTIRILMADI (betik veritabanı oluşturmaz)." "Yellow"; return $false }
+    $parola = Oku-Env "POSTGRES_PASSWORD"
+    $env:U8_TEST_DB_NAME = $TEST_VERITABANI
+    $env:U8_TEST_DB_PORT = Oku-Env "POSTGRES_HOST_PORT"
+    $env:U8_TEST_DB_USER = $script:pgKullanici
+    $env:U8_TEST_DB_PASSWORD = $parola
+    $env:U7_TEST_DB_NAME = $TEST_VERITABANI
+    $env:U7_TEST_DB_PORT = $env:U8_TEST_DB_PORT
+    $env:U7_TEST_DB_USER = $script:pgKullanici
+    $env:U7_TEST_DB_PASSWORD = $parola
+    try {
+        Yaz "  > mvnw -B -pl processing-service,query-api -am test -Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest"
+        Push-Location $kok
+        $satirlar = @(& .\mvnw.cmd -B -pl processing-service,query-api -am test "-Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
+        $kod = $LASTEXITCODE
+        Pop-Location
+    }
+    finally {
+        Remove-Item Env:U8_TEST_DB_NAME, Env:U8_TEST_DB_PORT, Env:U8_TEST_DB_USER, Env:U8_TEST_DB_PASSWORD, Env:U7_TEST_DB_NAME,
+            Env:U7_TEST_DB_PORT, Env:U7_TEST_DB_USER, Env:U7_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+    }
+    $satirlar | Where-Object { $_ -cmatch "Tests run:.*PostgresTest|^U8-DB|^V5-DB|BUILD|<<< (FAIL|ERR)|AssertionFailedError" } |
+        Select-Object -First 16 | ForEach-Object { Yaz ("    " + $_.Substring(0, [Math]::Min(200, $_.Length))) }
+    Yaz "    çıkış kodu: $kod"
+    foreach ($x in @(@("QueryApiPostgresTest", 1), @("MukerrerKaydiPostgresTest", 4))) {
+        $m = [regex]::Match(($satirlar -join "`n"), "Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+), Time elapsed[^\n]*" + $x[0])
+        if (-not $m.Success) { Kontrol "DB" "$($x[0]) çalıştı" "Tests run satırı" "yok" $false; continue }
+        $calisan = [int]$m.Groups[1].Value - [int]$m.Groups[4].Value
+        $hatali = [int]$m.Groups[2].Value + [int]$m.Groups[3].Value
+        Kontrol "DB" "$($x[0]): gerçekten çalışan test (Skipped sayılmaz)" $x[1] $calisan ($calisan -eq $x[1])
+        Kontrol "DB" "$($x[0]): hata/başarısızlık" 0 $hatali ($hatali -eq 0)
+    }
+    Kontrol "DB" "Maven çıkış kodu" 0 $kod ($kod -eq 0)
+    Test-Sonucu "DB"
+    return $true
+}
+
+# ------------------------------------------------------------------ API testleri
+function Test-Api {
+    Baslik "API: $Adres"
+    # Parola göndermeden önce: bu adresteki gerçekten sorgulama API'si mi? (port başka bir programda olabilir)
+    $k = Istek "GET" "/api/devices"
+    if ($k.Kod -ne 401 -or $k.Basliklar["WWW-Authenticate"] -notlike "Bearer*") {
+        throw "$Adres adresinde sorgulama API'si yok (yanıt $($k.Kod)); port başka bir programda olabilir. Parola gönderilmedi."
+    }
+    $port = ([Uri]$Adres).Port
+    $dinlenen = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalAddress } |
+            Sort-Object -Unique) -join ", "
+    Kontrol "A" "dinlenen adres yalnızca bu bilgisayar" "127.0.0.1" $dinlenen ($dinlenen -eq "127.0.0.1" -or $dinlenen -eq "::ffff:127.0.0.1")
+    # Bilgisayarın ağ adresinden bağlanılamamalı (adres ekrana yazılmaz)
+    $agAdresleri = @(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue |
+            Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" })
+    if ($agAdresleri.Count -eq 0) { Yaz "  not: ağ adresi yok, ağdan erişim sınanmadı." "Yellow" }
+    else {
+        $kabul = @($agAdresleri | Where-Object { (Port-Dene $_.IPAddress $port) -eq "kabul edildi" }).Count
+        Kontrol "A" "ağ adresinden bağlantı kabul eden adres sayısı" 0 $kabul ($kabul -eq 0)
+    }
+    Test-Sonucu "A"
+
+    $r = Istek "GET" "/v3/api-docs"
+    Kod-Kontrol "S" "API tanımı belirteçsiz açık" 200 $r
+    Kontrol "S" "API tanımında bearer şeması (Swagger Authorize)" "var" "bearerAuth" ($r.Govde.Contains("bearerAuth"))
+    Kod-Kontrol "S" "Swagger UI sayfası" 200 (Istek "GET" "/swagger-ui/index.html")
+    Test-Sonucu "S"
+
+    Baslik "T1: belirteçsiz istek"
+    foreach ($yol in @("/api/devices", "/api/readings", "/api/alarms", "/api/thresholds", "/api/duplicates", "/api/stats",
+            "/api/rejected-messages")) { Kod-Kontrol "T1" "GET $yol" 401 (Istek "GET" $yol) }
+    Test-Sonucu "T1"
+
+    Baslik "Giriş"
+    $adminParola = Oku-Env "ADMIN_PASSWORD"
+    $viewerParola = Oku-Env "VIEWER_PASSWORD"
+    $a = Istek "POST" "/api/auth/login" "" (Giris-Govdesi "admin" $adminParola)
+    $v = Istek "POST" "/api/auth/login" "" (Giris-Govdesi "viewer" $viewerParola)
+    Kod-Kontrol "G" "admin doğru parola" 200 $a
+    Kod-Kontrol "G" "viewer doğru parola" 200 $v
+    if ($a.Kod -ne 200 -or $v.Kod -ne 200) { throw ".env'deki parola veritabanındakiyle uyuşmuyor. Bkz. .\scripts\parola-ayarla.ps1" }
+    $adminJson = $a.Govde | ConvertFrom-Json
+    $viewerJson = $v.Govde | ConvertFrom-Json
+    $admin = $adminJson.token
+    $viewer = $viewerJson.token
+    Kontrol "G" "roller" "ADMIN / VIEWER" ($adminJson.role + " / " + $viewerJson.role) ($adminJson.role -eq "ADMIN" -and $viewerJson.role -eq "VIEWER")
+    Kontrol "G" "belirteç süresi (sn)" 3600 $viewerJson.expiresIn ($viewerJson.expiresIn -eq 3600)
+    $yanlisGovde = Giris-Govdesi "viewer" "yanlis-parola-123"
+    $yokGovde = Giris-Govdesi "boyle-biri-yok" "yanlis-parola-123"
+    $yanlis = Istek "POST" "/api/auth/login" "" $yanlisGovde
+    $yok = Istek "POST" "/api/auth/login" "" $yokGovde
+    Kod-Kontrol "G" "yanlış parola" 401 $yanlis
+    Kod-Kontrol "G" "olmayan kullanıcı" 401 $yok
+    Kontrol "G" "iki 401 gövdesi aynı" "aynı" ($(if ($yanlis.Govde -ceq $yok.Govde) { "aynı" } else { "farklı" })) ($yanlis.Govde -ceq $yok.Govde)
+    $mYanlis = Medyan-Ms $yanlisGovde
+    $mYok = Medyan-Ms $yokGovde
+    Yaz "  7 istek medyanı: yanlış parola $mYanlis ms, olmayan kullanıcı $mYok ms"
+    Kontrol "G" "yanıt süreleri birbirine yakın (hiçbiri diğerinin yarısından kısa değil)" "yakın" "$mYanlis / $mYok ms" ($mYok * 2 -gt $mYanlis -and $mYanlis * 2 -gt $mYok)
+    Test-Sonucu "G"
+
+    Baslik "T2: süresi dolmuş / değiştirilmiş belirteç"
+    $i = $viewer.LastIndexOf('.') + 5
+    $harf = "A"; if ($viewer[$i] -ceq 'A') { $harf = "B" }
+    Kod-Kontrol "T2" "imzası değiştirilmiş belirteç" 401 (Istek "GET" "/api/devices" ($viewer.Substring(0, $i) + $harf + $viewer.Substring($i + 1)))
+    $anahtar = Oku-Env "JWT_SECRET"
+    Kod-Kontrol "T2" "süresi 1 saat önce dolmuş belirteç" 401 (Istek "GET" "/api/devices" (Suresi-Dolmus-Belirtec $anahtar))
+    $anahtar = $null
+    Test-Sonucu "T2"
+
+    Baslik "Okuma (VIEWER) — veritabanıyla karşılaştırma"
+    $once = DbSayi "select coalesce(max(id),0) from readings"
+    $d = Istek "GET" "/api/devices" $viewer
+    Kod-Kontrol "O" "GET /api/devices" 200 $d
+    $cihazlar = $d.Govde | ConvertFrom-Json
+    $sayi = DbSayi "select count(*) from devices"
+    Kontrol "O" "cihaz sayısı = veritabanı" $sayi @($cihazlar).Count (@($cihazlar).Count -eq $sayi)
+    $cihaz = @($cihazlar)[0].deviceId
+    $y = Istek "GET" "/api/readings?limit=5" $viewer
+    Kod-Kontrol "O" "GET /api/readings?limit=5 (son kaydedilen okumalar)" 200 $y
+    $liste = $y.Govde | ConvertFrom-Json
+    $apiIds = (@($liste) | ForEach-Object { $_.eventId }) -join ","
+    $dbIds = (@(Db "select event_id from readings order by id desc limit 5") | ForEach-Object { $_.Trim() }) -join ","
+    Kontrol "O" "son 5 kayıt, id sırasıyla veritabanıyla aynı" "aynı" ($(if ($apiIds -eq $dbIds) { "aynı" } else { "farklı" })) ($apiIds -eq $dbIds)
+    $p = Istek "GET" "/api/devices/$cihaz/readings?page=0&size=3" $viewer
+    Kod-Kontrol "O" "GET /api/devices/$cihaz/readings?size=3" 200 $p
+    $sayfa = $p.Govde | ConvertFrom-Json
+    $sayi = DbSayi "select count(*) from readings where device_id='$cihaz'"
+    Kontrol "O" "totalItems = veritabanı" $sayi $sayfa.totalItems ($sayfa.totalItems -eq $sayi)
+    $apiIds = (@($sayfa.items) | ForEach-Object { $_.eventId }) -join ","
+    $dbIds = (@(Db "select event_id from readings where device_id='$cihaz' order by measured_at desc, id desc limit 3") | ForEach-Object { $_.Trim() }) -join ","
+    Kontrol "O" "ilk sayfa ölçüm zamanına göre veritabanıyla aynı" "aynı" ($(if ($apiIds -eq $dbIds) { "aynı" } else { "farklı" })) ($apiIds -eq $dbIds)
+    $s = Istek "GET" "/api/devices/$cihaz/latest" $viewer
+    Kod-Kontrol "O" "GET /api/devices/$cihaz/latest" 200 $s
+    $son = ($s.Govde | ConvertFrom-Json).eventId
+    $dbSon = @(Db "select event_id from readings where device_id='$cihaz' order by measured_at desc, id desc limit 1")[0].Trim()
+    Kontrol "O" "son değer = veritabanı" $dbSon $son ($son -eq $dbSon)
+    $al = Istek "GET" "/api/alarms?size=5" $viewer
+    Kod-Kontrol "O" "GET /api/alarms?size=5" 200 $al
+    $alarmlar = $al.Govde | ConvertFrom-Json
+    $sayi = DbSayi "select count(*) from alarms"
+    Kontrol "O" "alarm sayısı = veritabanı" $sayi $alarmlar.totalItems ($alarmlar.totalItems -eq $sayi)
+    $al = Istek "GET" "/api/alarms?deviceId=$cihaz" $viewer
+    $sayi = DbSayi "select count(*) from alarms a join readings r on r.id=a.reading_id where r.device_id='$cihaz'"
+    Kontrol "O" "cihaz filtreli alarm sayısı = veritabanı" $sayi ($al.Govde | ConvertFrom-Json).totalItems (($al.Govde | ConvertFrom-Json).totalItems -eq $sayi)
+    $sonra = DbSayi "select coalesce(max(id),0) from readings"
+    if ($sonra -ne $once) { Yaz "  UYARI: test sırasında yeni okuma yazıldı (simülatör açık mı?); sayım farkları bundan olabilir." "Yellow" }
+    Test-Sonucu "O"
+
+    Baslik "T4 ve girdi denetimi (VIEWER): sınır aşımı 400, olmayan kayıt 404"
+    foreach ($yol in @("/api/devices/$cihaz/readings?size=101", "/api/readings?limit=201", "/api/alarms?size=101",
+            "/api/devices/$cihaz/readings?page=-1", "/api/alarms?from=dun")) { Kod-Kontrol "T4" "GET $yol" 400 (Istek "GET" $yol $viewer) }
+    foreach ($yol in @("/api/devices/boyle-cihaz-yok/latest", "/api/readings?deviceId=boyle-cihaz-yok", "/api/yok")) {
+        Kod-Kontrol "T4" "GET $yol" 404 (Istek "GET" $yol $viewer)
+    }
+    Test-Sonucu "T4"
+
+    Baslik "T3: eşik güncelleme yetkisi"
+    $t = (Istek "GET" "/api/thresholds" $viewer).Govde | ConvertFrom-Json
+    $sicaklik = @($t) | Where-Object { $_.sensorType -eq "TEMPERATURE" }
+    $kultur = [Globalization.CultureInfo]::InvariantCulture
+    $govde = '{"minValue":' + ([double]$sicaklik.minValue).ToString($kultur) + ',"maxValue":' + ([double]$sicaklik.maxValue).ToString($kultur) + '}'
+    $dbOnce = @(Db "select min_value||'/'||max_value from thresholds where sensor_type='TEMPERATURE'")[0].Trim()
+    Kod-Kontrol "T3" "VIEWER ile PUT /api/thresholds/TEMPERATURE" 403 (Istek "PUT" "/api/thresholds/TEMPERATURE" $viewer $govde)
+    Kod-Kontrol "T3" "ADMIN ile PUT (mevcut değerler geri yazılır)" 200 (Istek "PUT" "/api/thresholds/TEMPERATURE" $admin $govde)
+    Kod-Kontrol "T3" "ADMIN ile min >= max" 400 (Istek "PUT" "/api/thresholds/TEMPERATURE" $admin '{"minValue":5,"maxValue":5}')
+    $dbSonra = @(Db "select min_value||'/'||max_value from thresholds where sensor_type='TEMPERATURE'")[0].Trim()
+    Kontrol "T3" "eşik değerleri değişmedi" $dbOnce $dbSonra ($dbOnce -eq $dbSonra)
+    Test-Sonucu "T3"
+
+    Baslik "V5: engellenen mükerrerler, sayılar, reddedilenler — veritabanıyla karşılaştırma"
+    $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
+    Kontrol "V5" "şema sürümü" ">= 5" $surum ($surum -ge 5)
+    $tekrar = DbSayi "select count(*) from duplicate_events where cause='TEKRAR_GONDERIM'"
+    $hepsi = DbSayi "select count(*) from duplicate_events"
+    $red = DbSayi "select count(*) from rejected_messages"
+    $m = Istek "GET" "/api/duplicates?size=5" $viewer
+    Kod-Kontrol "V5" "GET /api/duplicates (varsayılan)" 200 $m
+    $mj = $m.Govde | ConvertFrom-Json
+    Kontrol "V5" "varsayılan liste yalnızca TEKRAR_GONDERIM sayısı kadar" $tekrar $mj.totalItems ($mj.totalItems -eq $tekrar)
+    $baska = @(@($mj.items) | Where-Object { $_ -and $_.cause -ne "TEKRAR_GONDERIM" }).Count
+    Kontrol "V5" "varsayılan listede başka neden yok" 0 $baska ($baska -eq 0)
+    $mh = (Istek "GET" "/api/duplicates?cause=HEPSI&size=1" $viewer).Govde | ConvertFrom-Json
+    Kontrol "V5" "cause=HEPSI = bütün mükerrer kayıtları" $hepsi $mh.totalItems ($mh.totalItems -eq $hepsi)
+    $st = Istek "GET" "/api/stats" $viewer
+    Kod-Kontrol "V5" "GET /api/stats" 200 $st
+    $sj = $st.Govde | ConvertFrom-Json
+    Kontrol "V5" "stats.readings = veritabanı" (DbSayi "select count(*) from readings") $sj.readings ($sj.readings -eq (DbSayi "select count(*) from readings"))
+    Kontrol "V5" "stats.blockedDuplicates = yalnızca TEKRAR_GONDERIM" $tekrar $sj.blockedDuplicates ($sj.blockedDuplicates -eq $tekrar)
+    $toplam = $sj.duplicatesByCause.TEKRAR_GONDERIM + $sj.duplicatesByCause.YENIDEN_OKUMA + $sj.duplicatesByCause.BILINMIYOR
+    Kontrol "V5" "nedene göre sayıların toplamı = bütün kayıtlar" $hepsi $toplam ($toplam -eq $hepsi)
+    Kontrol "V5" "stats.rejectedByProcessingService = rejected_messages (yalnızca işleme servisi)" $red $sj.rejectedByProcessingService ($sj.rejectedByProcessingService -eq $red)
+    Kod-Kontrol "V5" "VIEWER ile GET /api/rejected-messages" 403 (Istek "GET" "/api/rejected-messages" $viewer)
+    $rm = Istek "GET" "/api/rejected-messages?size=1" $admin
+    Kod-Kontrol "V5" "ADMIN ile GET /api/rejected-messages" 200 $rm
+    Kontrol "V5" "reddedilen listesi toplamı = veritabanı" $red ($rm.Govde | ConvertFrom-Json).totalItems (($rm.Govde | ConvertFrom-Json).totalItems -eq $red)
+    Kod-Kontrol "V5" "GET /api/duplicates?cause=HATA" 400 (Istek "GET" "/api/duplicates?cause=HATA" $viewer)
+    Test-Sonucu "V5"
+
+    Baslik "CORS (tarayıcı arayüzü için)"
+    $onDenetim = @{ "Origin" = "http://localhost:5173"; "Access-Control-Request-Method" = "GET"; "Access-Control-Request-Headers" = "authorization" }
+    $c = Istek "OPTIONS" "/api/readings" "" "" $onDenetim
+    Kod-Kontrol "C" "izinli kaynak (localhost:5173) ön denetim" 200 $c
+    Kontrol "C" "Access-Control-Allow-Origin" "http://localhost:5173" $c.Basliklar["Access-Control-Allow-Origin"] ($c.Basliklar["Access-Control-Allow-Origin"] -eq "http://localhost:5173")
+    $onDenetim["Origin"] = "http://kotu.example"
+    $c = Istek "OPTIONS" "/api/readings" "" "" $onDenetim
+    Kod-Kontrol "C" "başka kaynak (kotu.example) reddedilir" 403 $c
+    Test-Sonucu "C"
+}
+
+# ------------------------------------------------------------------ çalıştır
+$script:pgKullanici = Oku-Env "POSTGRES_USER"
+$script:pgAdi = Oku-Env "POSTGRES_DB"
+New-Item -ItemType Directory -Force -Path $logKlasoru | Out-Null
+$rapor = Join-Path $logKlasoru "sonuc.txt"
+if ($Testler -eq "Entegrasyon") { $rapor = Join-Path $logKlasoru "sonuc-entegrasyon.txt" }
+if ($Kapsayici) { $script:pgKapsayici = $Kapsayici }
+if ($Veritabani) {
+    $script:pgAdi = $Veritabani
+    $rapor = Join-Path $logKlasoru "sonuc-deneme.txt"   # deneme çıktısı kanıt sayılmaz, depoya girmez
+}
+$cikisKodu = 0
+$calisti = $true
+try {
+    if ($Testler -eq "Entegrasyon") {
+        if ([string]::IsNullOrWhiteSpace($env:JAVA_HOME)) { throw "JAVA_HOME tanımlı değil." }
+        $calisti = Test-Entegrasyon
+    }
+    else { Test-Api }
+}
+catch {
+    Yaz ("HATA: " + $_.Exception.Message) "Red"
+    $cikisKodu = 2
+}
+finally {
+    $kalan = @($script:sonuclar | Where-Object { -not $_.Gecti }).Count
+    Baslik "ÖZET"
+    Yaz ("  kontrol: {0}, geçen: {1}, kalan: {2}" -f $script:sonuclar.Count, ($script:sonuclar.Count - $kalan), $kalan)
+    if (-not $calisti) { Yaz "  test ÇALIŞTIRILMADI (geçmiş sayılmaz)" "Yellow"; $cikisKodu = 3 }
+    elseif ($cikisKodu -ne 0) { Yaz "  çalışma yarıda kaldı: sonuç GEÇMİŞ SAYILMAZ" "Red" }
+    elseif ($kalan -gt 0) { $cikisKodu = 1 }
+    Set-Content -LiteralPath $rapor -Value $script:cikti -Encoding UTF8
+    Yaz ("  yazıldı: " + $rapor.Substring($kok.Length + 1))
+}
+exit $cikisKodu

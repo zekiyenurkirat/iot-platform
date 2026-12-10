@@ -22,8 +22,8 @@ import tr.edu.sakarya.iot.processing.ReadingStore.Tx;
  *
  * <p>Her kayıt için sıra: (1) bozuksa {@code rejected_messages}; (2) cihaz yoksa kaydet; (3)
  * {@code INSERT ... ON CONFLICT (event_id) DO NOTHING RETURNING id}; (4) satır eklendiyse eşik kontrolü ve gerekirse
- * alarm, eklenmediyse (mükerrer) yalnızca sayaç. Böylece aynı mesaj kaç kez gelirse gelsin tek satır ve en çok bir
- * alarm oluşur.
+ * alarm, eklenmediyse (mükerrer) sayaç ve AYNI işlemde {@code duplicate_events} kaydı. Böylece aynı mesaj kaç kez
+ * gelirse gelsin tek okuma satırı ve en çok bir alarm oluşur, engellenen mükerrer de görünür olur.
  *
  * <p>Bu sınıf Kafka offset'ine dokunmaz: {@link #process} hata fırlatmadan dönmüşse tüm kayıtlar COMMIT edilmiştir
  * ve ancak o zaman çağıran offset'i kaydeder.
@@ -149,9 +149,10 @@ public final class BatchProcessor {
             }
 
             // Her satır KENDİ yazılma anını alır (toplu işlemin başlangıç anını değil): N9 gecikme ölçümü için
-            OptionalLong id = tx.insertReading(reading, clock.instant());
+            OptionalLong id = tx.insertReading(reading, item.record(), clock.instant());
             if (id.isEmpty()) {
                 duplicates++;   // ON CONFLICT satır vermedi: bu eventId zaten kayıtlı → alarm da üretilmez
+                tx.insertDuplicate(reading, item.record(), clock.instant());   // aynı konum ikinci kez: eklenmez
                 continue;
             }
             saved++;
