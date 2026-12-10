@@ -2,7 +2,7 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
-## Yayımlanmamış
+## v0.8
 
 ### Eklendi
 - Bütün uygulama compose'da: alım, işleme, API, web arayüzü (nginx) ve simülatör; tek komutla başlatma (U11).
