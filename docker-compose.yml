@@ -10,6 +10,7 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: iot-mosquitto
+    mem_limit: 128m
     ports:
       # Bilgisayar portu .env'deki MQTT_HOST_PORT'tur; varsayılanı YOKTUR (eksikse compose hata verir). Bütün portlar
       # yalnızca 127.0.0.1'e bağlanır: aynı ağdaki başka cihazlar erişemez.
@@ -68,6 +69,7 @@ services:
   kafka:
     image: apache/kafka:3.9.1
     container_name: iot-kafka
+    mem_limit: 1g
     ports:
       - "127.0.0.1:9092:9092"   # bilgisayardaki servisler için; ağdan erişilmez (Kafka'da kimlik doğrulama yok)
     environment:
@@ -131,6 +133,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: iot-postgres
+    mem_limit: 512m
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:?POSTGRES_HOST_PORT .env dosyasında tanımlı olmalı}:5432"
     environment:
@@ -192,6 +195,124 @@ services:
     volumes:
       - ./db/migration:/flyway/sql:ro
     restart: "no"
+
+  # ------------------------------------------------------------------ uygulama servisleri (U11, ADR-0013)
+  # Bütün portlar .env'den ve yalnızca 127.0.0.1'e. Her servise yalnızca kendi parolası verilir. JVM sınırı imajda
+  # (-Xmx256m), kapsayıcı sınırı burada. Servisler birbirine adla bağlanır (mosquitto:8883, kafka:19092, postgres:5432).
+
+  ingestion:
+    build: { context: ., args: { MODULE: ingestion-service } }
+    image: iot-platform/ingestion:local
+    container_name: iot-ingestion
+    mem_limit: 384m
+    restart: unless-stopped
+    depends_on:
+      mosquitto: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "8883"
+      MQTT_USERNAME: ingestion
+      MQTT_PASSWORD: ${MQTT_INGESTION_PASSWORD:?MQTT_INGESTION_PASSWORD .env dosyasında tanımlı olmalı}
+      MQTT_CA_FILE: /app/certs/ca.crt
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    volumes:
+      - type: bind
+        source: ./certs/ca.crt
+        target: /app/certs/ca.crt
+        read_only: true
+        bind: { create_host_path: false }
+
+  # Sabit container_name YOK: docker compose up -d --scale processing=3 (3 bölüm, aynı tüketici grubu)
+  processing:
+    build: { context: ., args: { MODULE: processing-service } }
+    image: iot-platform/processing:local
+    mem_limit: 384m
+    restart: unless-stopped
+    depends_on:
+      flyway: { condition: service_completed_successfully }
+      kafka-init: { condition: service_completed_successfully }
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-iotdb}
+      DB_USER: iot_processing
+      DB_PASSWORD: ${DB_PROCESSING_PASSWORD:?DB_PROCESSING_PASSWORD .env dosyasında tanımlı olmalı}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+
+  query-api:
+    build: { context: ., args: { MODULE: query-api } }
+    image: iot-platform/query-api:local
+    container_name: iot-query-api
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on:
+      flyway: { condition: service_completed_successfully }
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:?API_HOST_PORT .env dosyasında tanımlı olmalı}:8443"
+    environment:
+      # Kapsayıcının içinde bütün arayüzler; dışarıya yalnızca yukarıdaki 127.0.0.1 eşlemesi
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8443"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-iotdb}
+      DB_USER: iot_api
+      DB_PASSWORD: ${DB_API_PASSWORD:?DB_API_PASSWORD .env dosyasında tanımlı olmalı}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET .env dosyasında tanımlı olmalı}
+      API_KEYSTORE: /app/certs/query-api.p12
+      API_KEYSTORE_PASSWORD: ${API_KEYSTORE_PASSWORD:?API_KEYSTORE_PASSWORD .env dosyasında tanımlı olmalı}
+      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_HOST_PORT:?WEB_HOST_PORT .env dosyasında tanımlı olmalı}
+    volumes:
+      - type: bind
+        source: ./certs/query-api.p12
+        target: /app/certs/query-api.p12
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./certs/ca.crt
+        target: /app/certs/ca.crt
+        read_only: true
+        bind: { create_host_path: false }
+    healthcheck:
+      # HTTPS CA ile doğrulanır; belirteçsiz istek 401 dönmelidir
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' --cacert /app/certs/ca.crt https://localhost:8443/api/devices | grep -qx 401"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web-ui:
+    build:
+      context: ./web-ui
+      args:
+        VITE_API_URL: https://127.0.0.1:${API_HOST_PORT:?API_HOST_PORT .env dosyasında tanımlı olmalı}
+    image: iot-platform/web-ui:local
+    container_name: iot-web-ui
+    mem_limit: 64m
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:?WEB_HOST_PORT .env dosyasında tanımlı olmalı}:8080"
+
+  # Yalnızca istenince: docker compose run --rm simulator --count=1000 --rate=20
+  simulator:
+    profiles: ["sim"]
+    build: { context: ., args: { MODULE: simulator } }
+    image: iot-platform/simulator:local
+    mem_limit: 384m
+    entrypoint: ["java", "-Xmx256m", "-Duser.timezone=UTC", "-jar", "/app/app.jar", "--host=mosquitto", "--port=8883"]
+    depends_on:
+      mosquitto: { condition: service_healthy }
+    environment:
+      MQTT_USERNAME: simulator
+      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?MQTT_SIMULATOR_PASSWORD .env dosyasında tanımlı olmalı}
+      MQTT_CA_FILE: /app/certs/ca.crt
+    volumes:
+      - type: bind
+        source: ./certs/ca.crt
+        target: /app/certs/ca.crt
+        read_only: true
+        bind: { create_host_path: false }
 
 volumes:
   pgdata:
