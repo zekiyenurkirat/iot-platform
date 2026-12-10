@@ -261,4 +261,9 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - T-D'nin eksikleri kapandı: gecikmeli mükerrer (Y3) ve tam yolda iki servis yarışı (Y4) artık otomatik.
 - Dikkat: "Docker kapalıyken testler kalır" denenmedi; rapora iddia olarak **yazılmayacak**. Ryuk kapalı (ADR-0012):
   test kapsayıcılarının portları yalnızca `127.0.0.1`'de.
-- Kanıt: [YAPILACAK] `mvn test` özeti ekran görüntüsü (öğrenci çalıştıracak).
+- Kanıt: `88-u10-mvn-test.png` (öğrenci çalıştırdı): 99 + 108 + 69 + 92 + 95 = 463 test, hata 0, atlanan 0, 2 dk 43 sn.
+  Aynı paket diğer çalıştırmalarda 128 ve 134 sn sürdü; raporda tek bir süre değil "yaklaşık 2-3 dakika" yazılmalı.
+- Uyarılar (raporda tek cümle): "Test çıktısındaki SLF4J, Mockito ve Java agent iletileri test araçlarının bilgilendirme
+  uyarılarıdır; test sonuçlarını ve servisleri etkilemez." Kaynakları: SLF4J `simulator` testlerinde (log kütüphanesi test
+  yolunda yok), Mockito ve agent `query-api` testlerinde (ileriki JDK sürümleri ajanın ayrıca tanımlanmasını isteyecek),
+  "Generating ... key pair" satırı `HttpsOnlyTest`'in geçici sertifika üretiminin çıktısı.
