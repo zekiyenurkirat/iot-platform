@@ -57,8 +57,8 @@ arındırılmış gövde), `created_at`; `UNIQUE(topic, kafka_partition, kafka_o
 2. İşleme hızı ölçülmedi: duman denemesinde tek gözlem vardı (saniyede kabaca 800 yeni satır, aynı sürede mükerrer ve alarm işleri de
    dahil); **bu bir yük testi değildir**. Hedef (~1.000 mesaj/sn) k6 ile 4. raporda ölçülecek. Gerekirse çok satırlı `INSERT` ile hızlandırma
    düşünülür (toplu `executeBatch`, `RETURNING` yüzünden seçilmedi).
-3. İki işleme örneğinin **gerçekten aynı anda** aynı `eventId`'yi yazma yarışı (T-D, eşzamanlı) bu adımda otomatik testle gösterilmedi
-   (duman denemesinde iki servis aynı mesajları işledi ama kazanan hep aynı oldu); U10'da Testcontainers ve iş parçacıklarıyla yapılacak.
+3. Eşzamanlı aynı `eventId` yazımı U7 T-D2'de gerçek PostgreSQL ile sınandı (ayrı `iotdb_test`, iki bağlantı): tek satır kaldı. İki işlemci aynı mesajları
+   **ters sırada** yazınca 3 kez kilitlenme (`40P01`) oldu; geçici hata sayılıp yeniden denendi, sonuç değişmedi. Testcontainers'a taşınması U10'da.
 4. Kapanış (Ctrl+C) yolu birim testle (`ProcessingLoop.stop()`) ve öğrencinin gerçek Ctrl+C çıktısıyla (2000 mesaj işlendikten sonra,
    denge 0) doğrulandı; **akış sürerken** Ctrl+C ayrıca denenmedi.
 5. Veritabanı kullanıcısı sahibi `iot`'tur (U9'da en az yetkili role geçilecek).

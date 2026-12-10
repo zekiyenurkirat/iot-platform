@@ -2,7 +2,7 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
-## Yayımlanmamış
+## v0.3
 
 ### Eklendi
 - U7 ön testleri için `scripts/u7-on-testler.ps1` ve gerçek PostgreSQL ile eşzamanlı mükerrer testi.

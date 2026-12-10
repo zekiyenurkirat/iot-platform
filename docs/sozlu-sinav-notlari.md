@@ -65,7 +65,7 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 - Alarm yalnızca satır eklendiyse üretilecek (`RETURNING id`, **U6'da yazılacak**); ayrıca `alarms.reading_id` UNIQUE
   olduğu için bir okumaya en fazla bir alarm düşer.
 - **Dikkat:** "Daha hızlı" diye yazma; hız ölçülmedi (yalnızca veritabanına bir yerine iki gidiş olmaması doğru). Asıl
-  sebep **doğruluk**. K2 kanıtı **sıralı** iki ekleme; **eşzamanlı** deneme yok (U7 T-D ve U10'da yapılacak).
+  sebep **doğruluk**. K2 kanıtı **sıralı** iki ekleme; eşzamanlı yazma sonradan U7 T-D2'de sınandı (iki bağlantı, tek satır).
 
 ### 3. Parolalar nasıl saklanıyor, `.env`'de değişirse ne olur, düz parola nerede görünür?
 
@@ -165,7 +165,7 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | --- | --- |
 | "ON CONFLICT daha hızlı" | "Tek gidişte, yarış durumu olmadan" (hız ölçülmedi) |
 | "Flyway kilidi iki kopyayı sıraya koyar" (kesin) | "Flyway belgesine göre"; eşzamanlı çalıştırma denenmedi |
-| "Eşzamanlı mükerrer test edildi" | K2 kanıtı sıralıdır; eşzamanlı test U7 (T-D) ve U10'da |
+| K2'yi eşzamanlılık kanıtı saymak | K2 sıralıdır; eşzamanlı kanıt U7 T-D2'dir (`iotdb_test`, iki bağlantı) |
 | "Parolalara yalnızca yönetici erişir" | "Yerel geliştirme makinesi için kabul edildi; üretimde gizli bilgi yönetimi gerekir" |
 | `docker compose config` çıktısını ekran görüntüsü yapmak | Yapma: `.env` değerlerini açık yazar |
 | "Hash Spring ile uyumlu" | "U8'de gerçek girişle sınanacak" |
@@ -181,7 +181,7 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | K-E'deki `NetworkClient ... could not be established` satırlarını hata saymak | Kafka bilerek durduruldu, beklenen uyarılar; asıl kanıt `Bağlantı yenileniyor` ve sayaçlar |
 | "İşleme servisi çökse de hiçbir şey kaybolmaz" | "İşlem ortasında sert sonlandırma denendi (geçici veritabanı, ayrı konu): kayıp ve çift satır yok. 'COMMIT yapıldı, offset yok' penceresi denk gelmedi; birim testle gösterildi" |
 | "Saniyede 1000 mesaj işleniyor" | "Ölçülmedi. Tek gözlem: yaklaşık 800 yeni satır/sn (yük testi değil). Hedef 4. raporda k6 ile ölçülecek" |
-| "İki servis aynı anda aynı eventId'yi yazdı, tek satır kaldı (eşzamanlı test)" | "İki servis aynı mesajları işledi ama kazanan hep aynıydı; gerçek eşzamanlı yarış U10'da iş parçacıklı testle" |
+| "İki servis örneği eşzamanlı yarışta test edildi" | "Eşzamanlılık iki veritabanı bağlantısı ve iki işlemci nesnesiyle sınandı (T-D2); iki ayrı servis süreciyle yapılan duman denemesinde kazanan hep aynıydı" |
 | "received_at gerçek yazılma (COMMIT) anıdır" | "INSERT'ten hemen önce alınan uygulama saatidir; satır grubun COMMIT'inden sonra görünür" |
 | "Eşik değişince alarmlar güncellenir" | "Geriye dönük yeniden hesaplanmaz; yeni eşik sonraki gruptan itibaren geçerli" |
 | "Bozuk mesajlar silinir" | "Atlanır ama `rejected_messages` tablosunda neden ve kısaltılmış gövdesiyle saklanır" |
