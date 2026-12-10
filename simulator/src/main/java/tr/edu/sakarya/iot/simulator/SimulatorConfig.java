@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
+import tr.edu.sakarya.iot.common.mqtt.MqttTls;
 
 /**
  * Simülatörün komut satırı ayarları ve okuyucusu.
@@ -35,11 +36,10 @@ public record SimulatorConfig(
     public static final int DEFAULT_DEVICES = 10;
     public static final double DEFAULT_RATE = 10;
     public static final long DEFAULT_COUNT = 100;
-    public static final int DEFAULT_PORT = 1883;
     public static final int DEFAULT_DRAIN_SECONDS = 10;
 
     private static final Set<String> ALLOWED = Set.of("host", "port", "username", "devices", "rate", "count",
-            "duplicate-rate", "anomaly-rate", "seed", "summary-file", "drain-timeout");
+            "duplicate-rate", "anomaly-rate", "seed", "summary-file", "drain-timeout", "cafile");
     private static final Pattern HOST = Pattern.compile("[A-Za-z0-9._-]+");
 
     /** Okuma sonucu: ya ayarlar, ya hata listesi, ya da yalnızca yardım istendi. */
@@ -86,7 +86,11 @@ public record SimulatorConfig(
         if (!HOST.matcher(host).matches()) {
             errors.add("--host geçerli bir sunucu adı olmalı");
         }
-        int port = intValue(values, "port", DEFAULT_PORT, 1, 65_535, errors);
+        // Varsayılan port yoktur: yanlış brokera bağlanmamak için port açıkça verilir (problem notları P10)
+        if (!values.containsKey("port")) {
+            errors.add("--port verilmeli (scripts/run-simulator.ps1 .env'deki MQTT_HOST_PORT'u verir)");
+        }
+        int port = intValue(values, "port", 1, 1, 65_535, errors);
         int devices = intValue(values, "devices", DEFAULT_DEVICES, 1, 100_000, errors);
         double rate = doubleValue(values, "rate", DEFAULT_RATE, errors);
         if (values.containsKey("rate") && (rate <= 0 || rate > 1_000_000)) {
@@ -115,17 +119,32 @@ public record SimulatorConfig(
             }
         }
 
+        // Broker anonim bağlantıyı reddeder; eksik kimlik ya da CA ile hiç başlanmaz
         String username = blankToNull(values.getOrDefault("username", env.get(MqttConnectionSettings.USERNAME_ENV)));
         String password = blankToNull(env.get(MqttConnectionSettings.PASSWORD_ENV));
-        if (password != null && username == null) {
-            errors.add(MqttConnectionSettings.PASSWORD_ENV + " verilmiş ama kullanıcı adı yok (--username veya "
-                    + MqttConnectionSettings.USERNAME_ENV + ")");
+        if (username == null) {
+            errors.add("Kullanıcı adı zorunlu (--username veya " + MqttConnectionSettings.USERNAME_ENV + ")");
+        }
+        if (password == null) {
+            errors.add(MqttConnectionSettings.PASSWORD_ENV + " zorunlu (ortam değişkeni olarak verilmeli)");
+        }
+        Path caFile = null;
+        String ca = blankToNull(values.getOrDefault("cafile", env.get(MqttConnectionSettings.CA_FILE_ENV)));
+        if (ca == null) {
+            errors.add("CA sertifikası zorunlu (--cafile veya " + MqttConnectionSettings.CA_FILE_ENV + ")");
+        } else {
+            try {
+                caFile = Path.of(ca);
+                MqttTls.socketFactory(caFile);   // yanlış dosya bağlantı anında değil, başlarken söylensin
+            } catch (IllegalArgumentException e) {   // InvalidPathException da buraya düşer
+                errors.add(e.getMessage());
+            }
         }
 
         if (!errors.isEmpty()) {
             return new ParseResult(null, List.copyOf(errors), false);
         }
-        SimulatorConfig config = new SimulatorConfig(new MqttConnectionSettings(host, port, username, password),
+        SimulatorConfig config = new SimulatorConfig(new MqttConnectionSettings(host, port, username, password, caFile),
                 devices, rate, count, duplicateRate, anomalyRate, seed, summaryFile, Duration.ofSeconds(drainSeconds));
         return new ParseResult(config, List.of(), false);
     }
@@ -145,8 +164,9 @@ public record SimulatorConfig(
                 Kullanım: java -jar simulator-0.1.0-SNAPSHOT.jar [--ad=değer ...]
 
                   --host=localhost        MQTT sunucusu
-                  --port=1883             MQTT portu
-                  --username=ad           Kullanıcı adı (ya da MQTT_USERNAME ortam değişkeni)
+                  --port=N                MQTT portu (zorunlu; varsayılanı yok)
+                  --username=ad           Kullanıcı adı (ya da MQTT_USERNAME ortam değişkeni; zorunlu)
+                  --cafile=yol            Brokerı doğrulayacak CA sertifikası (ya da MQTT_CA_FILE; zorunlu)
                   --devices=10            Sanal sensör sayısı (tipler sırayla: sıcaklık, nem, titreşim)
                   --rate=10               Saniyedeki TOPLAM mesaj sayısı (mükerrerler dahil)
                   --count=100             Üretilecek BENZERSİZ mesaj sayısı

@@ -26,7 +26,7 @@ class SimulatorTest {
 
     private static SimulatorConfig config(int devices, long count, double duplicateRate, double anomalyRate,
                                           Duration drain) {
-        return new SimulatorConfig(new MqttConnectionSettings("localhost", 1883, null, null), devices, 1_000_000,
+        return new SimulatorConfig(new MqttConnectionSettings("localhost", 1883, null, null, null), devices, 1_000_000,
                 count, duplicateRate, anomalyRate, 1L, null, drain);
     }
 

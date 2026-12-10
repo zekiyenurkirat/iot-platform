@@ -16,6 +16,7 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
+import tr.edu.sakarya.iot.common.mqtt.MqttTls;
 import tr.edu.sakarya.iot.common.util.Backoff;
 
 /**
@@ -75,6 +76,9 @@ public final class MqttReceiver implements ConnectionResetRequester, AckSender {
                 options.setPassword(settings.password().toCharArray());
             }
         }
+        // TLS: broker yalnızca projenin CA'sıyla doğrulanır, sunucu adı da denetlenir
+        options.setSocketFactory(MqttTls.socketFactory(settings.caFile()));
+        options.setHttpsHostnameVerificationEnabled(true);
         return options;
     }
 

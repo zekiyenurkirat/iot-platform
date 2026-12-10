@@ -147,7 +147,7 @@ public final class IngestionMain {
                 MQTT onayı (PUBACK) yalnızca Kafka yazımı onaylandıktan sonra verilir.
 
                 Ayarlar ortam değişkenleridir (parola dahil; komut satırından alınmaz):
-                  MQTT_HOST=localhost  MQTT_PORT=1883  MQTT_USERNAME  MQTT_PASSWORD
+                  MQTT_HOST=localhost  MQTT_PORT (zorunlu)  MQTT_CA_FILE (zorunlu)  MQTT_USERNAME  MQTT_PASSWORD
                   MQTT_CLIENT_ID=iot-ingestion-1   (kalıcı oturum için SABİT kalmalı; tek servis örneği)
                   MQTT_TOPIC_FILTER=sensors/#
                   KAFKA_BOOTSTRAP_SERVERS=localhost:9092  KAFKA_TOPIC=sensor.readings

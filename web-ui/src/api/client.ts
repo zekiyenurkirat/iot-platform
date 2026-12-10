@@ -1,12 +1,14 @@
 import type { LoginResponse } from "./types";
 
 /** Arayüzün ayrı davrandığı hata türleri. */
-export type ErrorKind = "unauthorized" | "forbidden" | "database" | "network" | "server";
+export type ErrorKind = "unauthorized" | "forbidden" | "database" | "network" | "server" | "locked";
 
 export class ApiError extends Error {
   constructor(
     readonly kind: ErrorKind,
     readonly status?: number,
+    /** "locked" için: kaç saniye sonra yeniden denenebileceği (Retry-After). */
+    readonly retryAfter?: number,
   ) {
     super(`API hatası: ${kind}${status ? ` (${status})` : ""}`);
   }
@@ -33,6 +35,10 @@ export function createClient(baseUrl: string, token: () => string | null, fetchF
     }
     if (response.status === 401) throw new ApiError("unauthorized", 401);
     if (response.status === 403) throw new ApiError("forbidden", 403);
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      throw new ApiError("locked", 429, Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined);
+    }
     if (response.status === 503) throw new ApiError("database", 503);
     if (!response.ok) throw new ApiError("server", response.status);
     try {

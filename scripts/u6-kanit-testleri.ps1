@@ -13,7 +13,7 @@
   Ön koşullar: yığın açık (docker compose up -d), ALIM SERVİSİ sizin terminalinizde açık (scripts\run-ingestion.ps1),
   işleme servisi ve simülatör KAPALI, JAVA_HOME tanımlı, jar'lar üretilmiş (.\mvnw.cmd -B verify).
 
-  İşleme servisi bu betiğin ayrı alt süreci olarak başlatılır; logları docs\test-results\u6-loglar\v5-sonrasi\ altına
+  İşleme servisi bu betiğin ayrı alt süreci olarak başlatılır; logları docs\test-results\u6-loglar\v9-sonrasi\ altına
   yazılır ve kontroller o loglardan yapılır. Var olan sonuc.txt dosyalarının üzerine yazılmaz (sonuc-2.txt, ...). Veritabanı parolası .env'den okunur, yalnızca alt sürecin ortam değişkenine verilir;
   ekrana, loga ve komut satırına yazılmaz. Sizin oturumunuzda hiçbir ortam değişkeni ayarlanmaz.
   MQTT_USERNAME / MQTT_PASSWORD tanımlanmaz. Portlar .env'den okunur.
@@ -27,7 +27,7 @@
 
 .PARAMETER Testler
   Yalnızca verilen testleri çalıştırır (örn. -Testler E5,E7). Sıra her zaman E0..E7'dir. Kısmi çalıştırmanın log ve
-  sonuç dosyaları u6-loglar\v5-sonrasi altında ayrı bir klasöre (örn. E5-E7) yazılır.
+  sonuç dosyaları u6-loglar\v9-sonrasi altında ayrı bir klasöre (örn. E5-E7) yazılır.
 
 .PARAMETER IlkKalandaDur
   Bir test KALDI olursa sonraki testler çalıştırılmaz (özette ÇALIŞTIRILMADI görünür). Gözetimsiz çalıştırma için.
@@ -41,8 +41,8 @@ param([switch]$SadeceOnKontrol, [string[]]$Testler, [switch]$IlkKalandaDur)
 
 # Ortak işlevler (yazdırma, veritabanı/Kafka sayımları, süreçler, ön kontrol): kanit-ortak.ps1
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
-# V5 sonrası sonuçlar ayrı klasöre: u6-loglar altındaki eski dosyalar U6'nın kanıtıdır, üzerine yazılmaz
-$logKlasoru = Join-Path $kok "docs\test-results\u6-loglar\v5-sonrasi"
+# U9 (TLS) sonrası sonuçlar ayrı klasöre: u6-loglar altındaki eski dosyalar U6'nın kanıtıdır, üzerine yazılmaz
+$logKlasoru = Join-Path $kok "docs\test-results\u6-loglar\v9-sonrasi"
 # Her çalıştırmada YENİ konu: rejected_messages (konu, bölüm, offset) üzerinde tekildir. Aynı adlı konu silinip yeniden
 # yaratılırsa offset 0'dan başlar, eski satırla çakışır ve yeni bozuk mesaj tabloya eklenmez (problem notları P13).
 $BOZUK_KONU = "test.bozuk-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -54,7 +54,7 @@ function Test-E0 {
     Db "select version || ' | ' || description || ' | success=' || success from flyway_schema_history order by installed_rank" |
         ForEach-Object { Yaz "    $_" }
     $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
-    Kontrol "E0" "Flyway sürümü (V5 uygulandı)" ">= 5" $surum ($surum -ge 5)
+    Kontrol "E0" "Flyway sürümü (V6 uygulandı)" ">= 6" $surum ($surum -ge 6)
     $tablo = @(Db "select coalesce(to_regclass('public.rejected_messages')::text,'yok')")[0]
     Kontrol "E0" "rejected_messages tablosu var" "rejected_messages" $tablo ($tablo -eq "rejected_messages")
     Yaz "  testler çalışıyor: .\mvnw.cmd -B test (jar'lara dokunmaz; yaklaşık 1 dakika) ..."
@@ -355,9 +355,9 @@ try {
     Baslik "Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu"
     $sizinti = 0
     foreach ($dosya in Get-ChildItem -LiteralPath $logKlasoru -File) {
-        if (Select-String -LiteralPath $dosya.FullName -SimpleMatch -Pattern $script:pgParola -Quiet) { $sizinti++ }
+        if (Select-String -LiteralPath $dosya.FullName -SimpleMatch -Pattern $script:gizliler -Quiet) { $sizinti++ }
     }
-    if (@($script:cikti | Where-Object { $_.Contains($script:pgParola) }).Count -gt 0) { $sizinti++ }
+    if (@($script:cikti | Where-Object { $satir = $_; @($script:gizliler | Where-Object { $satir.Contains($_) }).Count -gt 0 }).Count -gt 0) { $sizinti++ }
     Kontrol "Gizlilik" "parola geçen log/çıktı sayısı" 0 $sizinti ($sizinti -eq 0)
 
     Baslik "ÖZET"

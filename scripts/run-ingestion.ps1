@@ -7,9 +7,9 @@
   yönlendiricidir; Ctrl+C'de kabuk yönlendiriciyi bekler, servisin kapanış özeti yazılmadan istem döner
   (docs/karsilasilan-problemler-notlari.md, P3). Bu betik gerçek java.exe'yi doğrudan çağırır.
 
-  Servis ayarları ortam değişkenleridir (parola dahil): MQTT_HOST, MQTT_PORT, MQTT_USERNAME, MQTT_PASSWORD,
-  MQTT_CLIENT_ID, KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC ... Hepsi isteğe bağlıdır; varsayılanlar yerel Docker
-  yığınına uyar. Tüm liste için:  .\scripts\run-ingestion.ps1 --help
+  Bağlantı TLS'dir; port, parola ve CA .env ve certs\ klasöründen okunur ve yalnızca java sürecine verilir.
+  İsteğe bağlı ortam değişkenleri: MQTT_HOST, MQTT_CLIENT_ID, KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC ...
+  Tüm liste için:  .\scripts\run-ingestion.ps1 --help
 
   Durdurmak için Ctrl+C: servis bekleyen mesajların Kafka onayını bekler, özeti yazar ve çıkar (kod 0).
   Betiğin kendi hata kodu 4'tür (JAVA_HOME tanımsız/hatalı ya da jar yok).
@@ -21,6 +21,7 @@
 #>
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "ortak.ps1")
 
 function Stop-WithError([string]$message) {
     [Console]::Error.WriteLine("HATA: $message")
@@ -51,30 +52,28 @@ $socketDir = Join-Path $PSScriptRoot "..\.tmp"
 New-Item -ItemType Directory -Force -Path $socketDir | Out-Null
 $socketDir = (Resolve-Path -LiteralPath $socketDir).Path
 
-# MQTT portu: MQTT_PORT ortam değişkeni AÇIKÇA verilmişse o kullanılır; verilmemişse .env'deki MQTT_HOST_PORT
-# (docker-compose'un yayımladığı host portu). Böylece başka bir proje 1883'ü tutarken yanlışlıkla onun brokerına
-# gidilmez (problem notları P10). Yalnızca bu anahtar okunur; .env'deki diğer değerlere (parolalar) bakılmaz.
+# Bağlantı ayarları: açıkça verilmiş ortam değişkeni önceliklidir; verilmemişse .env'den. Parola ve diğerleri
+# YALNIZCA java sürecine verilir (bu terminalde tanımlanmaz, ekrana yazılmaz).
+$envDosyasi = Join-Path $PSScriptRoot "..\.env"
+$ortam = @{}
 if ([string]::IsNullOrWhiteSpace($env:MQTT_PORT)) {
-    $envDosyasi = Join-Path $PSScriptRoot "..\.env"
-    if (Test-Path -LiteralPath $envDosyasi) {
-        # -cmatch: Türkçe yerel ayarda -match, [A-Z] içinde 'I' harfini kaçırır (problem notları P5)
-        $satir = Get-Content -LiteralPath $envDosyasi | Where-Object { $_ -cmatch '^MQTT_HOST_PORT=' } | Select-Object -First 1
-        if ($satir) {
-            $deger = ($satir -split '=', 2)[1].Trim()
-            if ($deger -match '^[0-9]+$') {
-                $env:MQTT_PORT = $deger
-                Write-Host "MQTT portu .env'den okundu: $deger (MQTT_HOST_PORT)"
-            }
-        }
-    }
+    $port = Oku-Ayar "MQTT_HOST_PORT" $envDosyasi
+    if (-not $port) { Stop-WithError "MQTT portu belli degil: .env'e MQTT_HOST_PORT yazin ya da MQTT_PORT verin" }
+    $ortam.MQTT_PORT = $port
+    Write-Host "MQTT portu .env'den okundu: $port (MQTT_HOST_PORT)"
+}
+if ([string]::IsNullOrWhiteSpace($env:MQTT_USERNAME)) { $ortam.MQTT_USERNAME = "ingestion" }
+if ([string]::IsNullOrWhiteSpace($env:MQTT_PASSWORD)) {
+    $parola = Oku-Ayar "MQTT_INGESTION_PASSWORD" $envDosyasi
+    if (-not $parola) { Stop-WithError ".env'de MQTT_INGESTION_PASSWORD yok" }
+    $ortam.MQTT_PASSWORD = $parola
+}
+if ([string]::IsNullOrWhiteSpace($env:MQTT_CA_FILE)) {
+    $ca = Join-Path $PSScriptRoot "..\certs\ca.crt"
+    if (-not (Test-Path -LiteralPath $ca)) { Stop-WithError "certs\ca.crt yok. Once: .\scripts\generate-certs.ps1" }
+    $ortam.MQTT_CA_FILE = (Resolve-Path -LiteralPath $ca).Path
 }
 
-# Ctrl+C servisi durdurur ama özet yazılıp java bitene kadar beklenir; çıkış kodu finally içinde iletilir
-try {
-    # "-Duser.timezone=UTC" TIRNAK İÇİNDE olmalı: Windows PowerShell 5.1 tırnaksız -Dx.y=z argümanını noktadan bölüp
-    # Java'ya iki parça verir ("main class .timezone=UTC bulunamadı" hatası, problem notları P7)
-    & $java -Xmx256m "-Duser.timezone=UTC" "-Djdk.net.unixdomain.tmpdir=$socketDir" -jar $jar.FullName @args
-}
-finally {
-    exit $LASTEXITCODE
-}
+# Ctrl+C servise de gider; kapanış özetini yazıp bitmesi beklenir ve çıkış kodu aynen iletilir.
+# "-Duser.timezone=UTC" tek argüman olarak verilir (P7).
+exit (Calistir $java (@("-Xmx256m", "-Duser.timezone=UTC", "-Djdk.net.unixdomain.tmpdir=$socketDir", "-jar", $jar.FullName) + $args) $ortam)

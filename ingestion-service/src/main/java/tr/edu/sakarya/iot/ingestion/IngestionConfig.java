@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
+import tr.edu.sakarya.iot.common.mqtt.MqttTls;
 
 /**
  * Servis ayarları. Hepsi ortam değişkeninden gelir (Docker'da aynı jar aynı değişkenlerle çalışır); parola dahil.
@@ -42,15 +43,31 @@ public record IngestionConfig(
         List<String> errors = new ArrayList<>();
 
         String host = text(env, "MQTT_HOST", "localhost");
-        int port = integer(env, "MQTT_PORT", 1883, 1, 65535, errors);
+        // Varsayılan port yoktur: yanlış brokera bağlanmamak için port açıkça verilir (problem notları P10)
+        if (text(env, "MQTT_PORT", null) == null) {
+            errors.add("MQTT_PORT zorunlu (scripts/run-ingestion.ps1 .env'deki MQTT_HOST_PORT'u verir)");
+        }
+        int port = integer(env, "MQTT_PORT", 1, 1, 65535, errors);
         String username = text(env, MqttConnectionSettings.USERNAME_ENV, null);
         String password = text(env, MqttConnectionSettings.PASSWORD_ENV, null);
-        MqttConnectionSettings mqtt = null;
-        if (password != null && username == null) {
-            errors.add("MQTT_PASSWORD verildiyse MQTT_USERNAME de verilmeli");
-        } else {
-            mqtt = new MqttConnectionSettings(host, port, username, password);
+        // Broker anonim bağlantıyı reddeder; eksik kimlik ya da CA ile hiç başlanmaz
+        if (username == null || password == null) {
+            errors.add("MQTT_USERNAME ve MQTT_PASSWORD zorunlu");
         }
+        java.nio.file.Path caFile = null;
+        String ca = text(env, MqttConnectionSettings.CA_FILE_ENV, null);
+        if (ca == null) {
+            errors.add("MQTT_CA_FILE zorunlu (brokerı doğrulayacak CA sertifikası)");
+        } else {
+            try {
+                caFile = java.nio.file.Path.of(ca);
+                MqttTls.socketFactory(caFile);
+            } catch (IllegalArgumentException e) {
+                errors.add(e.getMessage());
+            }
+        }
+        MqttConnectionSettings mqtt = username == null || password == null ? null
+                : new MqttConnectionSettings(host, port, username, password, caFile);
 
         String clientId = text(env, "MQTT_CLIENT_ID", DEFAULT_CLIENT_ID);
         String topicFilter = text(env, "MQTT_TOPIC_FILTER", DEFAULT_TOPIC_FILTER);

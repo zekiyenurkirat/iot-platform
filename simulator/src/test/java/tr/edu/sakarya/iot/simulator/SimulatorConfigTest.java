@@ -16,11 +16,26 @@ import tr.edu.sakarya.iot.simulator.SimulatorConfig.ParseResult;
 class SimulatorConfigTest {
 
     private static ParseResult parse(Map<String, String> env, String... args) {
-        return SimulatorConfig.parse(args, env);
+        return SimulatorConfig.parse(withPort(args), withCredentials(env));
     }
 
     private static ParseResult parse(String... args) {
         return parse(Map.of(), args);
+    }
+
+    /** Kimlik ve CA zorunlu; bunlarla ilgilenmeyen testler için eklenir (verilen değerler önceliklidir). */
+    private static Map<String, String> withCredentials(Map<String, String> env) {
+        Map<String, String> all = new java.util.HashMap<>(Map.of("MQTT_USERNAME", "simulator", "MQTT_PASSWORD",
+                "yalnizca-test", "MQTT_CA_FILE", "src/test/resources/test-ca.pem"));
+        all.putAll(env);
+        return all;
+    }
+
+    /** --port zorunlu; port ile ilgilenmeyen testler için eklenir. */
+    private static String[] withPort(String[] args) {
+        return java.util.Arrays.stream(args).anyMatch(a -> a.startsWith("--port")) ? args
+                : java.util.stream.Stream.concat(java.util.Arrays.stream(args), java.util.stream.Stream.of("--port=1883"))
+                        .toArray(String[]::new);
     }
 
     private static boolean anyError(ParseResult result, String part) {
@@ -35,8 +50,7 @@ class SimulatorConfigTest {
 
         assertEquals("localhost", c.connection().host());
         assertEquals(1883, c.connection().port());
-        assertNull(c.connection().username());
-        assertNull(c.connection().password());
+        assertEquals("simulator", c.connection().username());
         assertEquals(10, c.devices());
         assertEquals(10.0, c.rate());
         assertEquals(100, c.count());
@@ -163,21 +177,38 @@ class SimulatorConfigTest {
         assertEquals("parametre", r.config().connection().username());
     }
 
+    /** Yardımcıların eklediği değerler olmadan: yalnızca verilenler. */
+    private static ParseResult parseExactly(Map<String, String> env, String... args) {
+        return SimulatorConfig.parse(args, env);
+    }
+
+    private static final String CA = "--cafile=src/test/resources/test-ca.pem";
+
     @Test
     void parolaVarKullaniciAdiYoksaReddedilir() {
-        ParseResult r = parse(Map.of("MQTT_PASSWORD", "gizli123"));
+        ParseResult r = parseExactly(Map.of("MQTT_PASSWORD", "gizli123"), "--port=8883", CA);
 
         assertNull(r.config());
-        assertTrue(anyError(r, "kullanıcı adı yok"));
+        assertTrue(anyError(r, "Kullanıcı adı zorunlu"), r.errors().toString());
         assertFalse(r.errors().toString().contains("gizli123"));
     }
 
     @Test
-    void bosParolaVeKullaniciAdiYokSayilir() {
-        ParseResult r = parse(Map.of("MQTT_PASSWORD", "  ", "MQTT_USERNAME", ""));
+    void bosParolaVeKullaniciAdiYokSayilirVeSimulatorBaslamaz() {
+        ParseResult r = parseExactly(Map.of("MQTT_PASSWORD", "  ", "MQTT_USERNAME", ""), "--port=8883", CA);
 
-        assertTrue(r.errors().isEmpty());
-        assertFalse(r.config().connection().hasCredentials());
+        assertNull(r.config());
+        assertTrue(anyError(r, "Kullanıcı adı zorunlu"), r.errors().toString());
+        assertTrue(anyError(r, "MQTT_PASSWORD zorunlu"), r.errors().toString());
+    }
+
+    @Test
+    void caDosyasiVerilmezseYaDaBozuksaSimulatorBaslamaz() {
+        Map<String, String> kimlik = Map.of("MQTT_USERNAME", "simulator", "MQTT_PASSWORD", "x");
+
+        assertTrue(anyError(parseExactly(kimlik, "--port=8883"), "CA sertifikası zorunlu"));
+        assertTrue(anyError(parseExactly(kimlik, "--port=8883", "--cafile=yok/olmayan.crt"), "CA dosyası okunamadı"));
+        assertTrue(anyError(parseExactly(kimlik, "--port=8883", "--cafile=pom.xml"), "CA dosyası"));
     }
 
     @Test
@@ -187,5 +218,12 @@ class SimulatorConfigTest {
         assertFalse(c.toString().contains("gizli123"), "toString parolayı göstermemeli");
         assertFalse(c.describe(5).contains("gizli123"), "başlangıç satırı parolayı göstermemeli");
         assertTrue(c.describe(5).contains("seed=5"));
+    }
+
+    @Test
+    void port_verilmezse_hata_doner() {
+        ParseResult r = SimulatorConfig.parse(new String[0], Map.of());
+
+        assertTrue(r.errors().stream().anyMatch(e -> e.contains("--port verilmeli")), r.errors().toString());
     }
 }

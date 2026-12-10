@@ -7,15 +7,10 @@
   yonlendiricidir; Ctrl+C'de kabuk yonlendiriciyi bekler, servisin kapanis ozeti yazilmadan istem doner
   (docs/karsilasilan-problemler-notlari.md, P3). Bu betik gercek java.exe'yi dogrudan cagirir.
 
-  Veritabani ayarlari: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD ortam degiskenleridir. Verilmemis olanlari
-  betik proje kokundeki .env dosyasindan tamamlar:
-      POSTGRES_HOST_PORT -> DB_PORT   (docker-compose'un yayimladigi host portu; baska bir proje 5433'u tutarken
-                                       yanlis veritabanina gidilmesin, problem notlari P10)
-      POSTGRES_DB        -> DB_NAME
-      POSTGRES_USER      -> DB_USER
-      POSTGRES_PASSWORD  -> DB_PASSWORD
-  Parola YALNIZCA bu betigin calistirdigi java surecine ortam degiskeni olarak verilir: ekrana yazilmaz, komut
-  satirina konmaz ve betik bitince terminalinizden silinir. Acikca verdiginiz DB_* degiskeni .env'e gore onceliklidir.
+  Veritabani ayarlari: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD. Verilmemis olanlari betik .env'den
+  tamamlar: POSTGRES_HOST_PORT -> DB_PORT, POSTGRES_DB -> DB_NAME, DB_PROCESSING_PASSWORD -> DB_PASSWORD;
+  kullanici en az yetkili "iot_processing". Parola YALNIZCA java surecine verilir: ekrana ve komut satirina
+  yazilmaz, bu terminalde tanimlanmaz.
 
   Kafka ve diger ayarlar da ortam degiskenidir (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC, PROCESSING_GROUP_ID ...).
   Hepsi istege baglidir; varsayilanlar yerel Docker yigina uyar. Tum liste:  .\scripts\run-processing.ps1 --help
@@ -28,6 +23,7 @@
 #>
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "ortak.ps1")
 
 function Stop-WithError([string]$message) {
     [Console]::Error.WriteLine("HATA: $message")
@@ -58,52 +54,22 @@ $socketDir = Join-Path $PSScriptRoot "..\.tmp"
 New-Item -ItemType Directory -Force -Path $socketDir | Out-Null
 $socketDir = (Resolve-Path -LiteralPath $socketDir).Path
 
-# .env'den yalnizca asagidaki dort anahtar okunur; degerler ekrana yazilmaz. Betik bitince eklenenler silinir.
-$eklenenler = @()
-$esleme = [ordered]@{
-    "DB_PORT"     = "POSTGRES_HOST_PORT"
-    "DB_NAME"     = "POSTGRES_DB"
-    "DB_USER"     = "POSTGRES_USER"
-    "DB_PASSWORD" = "POSTGRES_PASSWORD"
+# Veritabani ayarlari: acikca verilmis ortam degiskeni onceliklidir; verilmemisler .env'den. Degerler yalnizca
+# java surecine verilir, bu terminalde tanimlanmaz.
+$envDosyasi = Join-Path $PSScriptRoot "..\.env"
+$ortam = @{}
+$esleme = [ordered]@{ "DB_PORT" = "POSTGRES_HOST_PORT"; "DB_NAME" = "POSTGRES_DB"; "DB_PASSWORD" = "DB_PROCESSING_PASSWORD" }
+$eksik = @()
+foreach ($ad in $esleme.Keys) {
+    if (-not [string]::IsNullOrWhiteSpace((Get-Item -LiteralPath "Env:$ad" -ErrorAction SilentlyContinue).Value)) { continue }
+    $deger = Oku-Ayar $esleme[$ad] $envDosyasi
+    if ($deger) { $ortam[$ad] = $deger } else { $eksik += $esleme[$ad] }
 }
-$eksikler = @($esleme.Keys | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item -LiteralPath "Env:$_" -ErrorAction SilentlyContinue).Value) })
+if ($eksik.Count -gt 0) { Stop-WithError (".env'de eksik ya da bos: " + ($eksik -join ", ")) }
+if ([string]::IsNullOrWhiteSpace($env:DB_USER)) { $ortam.DB_USER = "iot_processing" }   # en az yetkili rol
+$port = if ($ortam.DB_PORT) { $ortam.DB_PORT } else { $env:DB_PORT }
+$ad = if ($ortam.DB_NAME) { $ortam.DB_NAME } else { $env:DB_NAME }
+Write-Host "Veritabani hedefi: localhost:$port/$ad"
 
-if ($eksikler.Count -gt 0) {
-    $envDosyasi = Join-Path $PSScriptRoot "..\.env"
-    if (-not (Test-Path -LiteralPath $envDosyasi)) {
-        Stop-WithError ("Su ortam degiskenleri verilmemis ve .env dosyasi yok: " + ($eksikler -join ", ") +
-            "`n  .env.example dosyasini .env olarak kopyalayip doldurun.")
-    }
-    $satirlar = Get-Content -LiteralPath $envDosyasi
-    foreach ($dbAnahtari in $eksikler) {
-        $envAnahtari = $esleme[$dbAnahtari]
-        # -cmatch: Turkce yerel ayarda -match, [A-Z] icinde 'I' harfini kacirir (problem notlari P5)
-        $satir = $satirlar | Where-Object { $_ -cmatch ("^" + $envAnahtari + "=") } | Select-Object -First 1
-        if ($satir) {
-            $deger = ($satir -split '=', 2)[1].Trim().Trim('"').Trim("'")
-            if (-not [string]::IsNullOrEmpty($deger)) {
-                Set-Item -LiteralPath "Env:$dbAnahtari" -Value $deger
-                $eklenenler += $dbAnahtari
-            }
-        }
-    }
-    $hala = @($esleme.Keys | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item -LiteralPath "Env:$_" -ErrorAction SilentlyContinue).Value) })
-    if ($hala.Count -gt 0) {
-        foreach ($k in $eklenenler) { Remove-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue }
-        Stop-WithError (".env dosyasinda gereken anahtar(lar) yok ya da bos: " + (($hala | ForEach-Object { $esleme[$_] }) -join ", "))
-    }
-    Write-Host ("Veritabani ayarlari .env'den okundu (degerler gosterilmez): " + ($eklenenler -join ", "))
-}
-Write-Host ("Veritabani hedefi: " + $(if ($env:DB_HOST) { $env:DB_HOST } else { "localhost" }) + ":" + $env:DB_PORT + "/" + $env:DB_NAME)
-
-# Ctrl+C servisi durdurur ama ozet yazilip java bitene kadar beklenir; cikis kodu finally icinde iletilir
-try {
-    # "-Duser.timezone=UTC" TIRNAK ICINDE olmali: Windows PowerShell 5.1 tirnaksiz -Dx.y=z argumanini noktadan bolup
-    # Java'ya iki parca verir ("main class .timezone=UTC bulunamadi" hatasi, problem notlari P7)
-    & $java -Xmx256m "-Duser.timezone=UTC" "-Djdk.net.unixdomain.tmpdir=$socketDir" -jar $jar.FullName @args
-}
-finally {
-    $kod = $LASTEXITCODE
-    foreach ($k in $eklenenler) { Remove-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue }
-    exit $kod
-}
+# Ctrl+C servise de gider; ozetini yazip bitmesi beklenir ve cikis kodu aynen iletilir
+exit (Calistir $java (@("-Xmx256m", "-Duser.timezone=UTC", "-Djdk.net.unixdomain.tmpdir=$socketDir", "-jar", $jar.FullName) + $args) $ortam)

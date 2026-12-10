@@ -231,3 +231,20 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   `62-u8b-mukerrerler.png`, `63-u8b-admin-reddedilenler.png`, `64-u8b-kesinti-uyarisi.png`, `64b-u8b-uyari-kalkti.png`.
 - Görüntüler 59-64b **geniş ekran yazı düzeltmesinden önceki** görünümdür; rapora yeni görünüm konacaksa yeniden alınır.
 - **Karar (öğrenci):** son ekran görüntüleri U11'den sonraki demo hazırlığında yeni görünümle yeniden alınacak; 59-64b şimdilik kalıyor.
+
+## U9: güvenlik altyapısı (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0011-guvenlik-altyapisi.md`; farklar: DY-14.
+- Anlatılacak: yerel CA ve ad kısıtlaması, MQTT TLS + ACL, HTTPS, deneme sınırı, veritabanı rolleri.
+- ACL notu: MQTT 3.1.1'de yetkisiz yayına broker hata döndürmeyebilir; doğrulama "mesaj aboneye ulaşmadı" diye yapılır.
+- Test sonuçları (TLS'li kurulumda): U9 40/40 (`u9-loglar/sonuc-2.txt`; ilk çalıştırma `sonuc.txt` betik hatası, P18),
+  U6 78/78, U7 50/50, U8 entegrasyon 7/7, U8 API 63/63 (`v9-sonrasi` klasörleri). Toplam 238/238.
+- Ekran görüntüleri (öğrenci aldı): `65`-`71` güvenlik testleri (40/40, `sonuc-3.txt`), `72`-`73` Swagger HTTPS ve HTTP reddi,
+  `74`-`78` web arayüzü HTTPS API ile, `79`-`83` E8.
+- Arayüz demosu (`--count=3000 --rate=20 --duplicate-rate=0.3 --anomaly-rate=0.05`): okuma 21.295 → 24.295 (+3.000),
+  engellenen mükerrer 1.208 → 2.103 (+895), alarm 241 → 375 (+134).
+- E8: işleme servisi simülatör çalışırken Ctrl+C ile kapatıldı: alınan 4481 = kaydedilen 3466 + mükerrer 1015, denge 0,
+  TEMİZ KAPANIŞ. Yeniden başlatınca LAG 0; veritabanında 25.495 satır (24.295 + 1.200), hepsi benzersiz `event_id`.
+- Görüntü notu: `71`, `72`, `73`, `78` kırpıldı (yer imleri, DevTools yan paneli, Windows etkinleştirme yazısı; `71`'de yazı
+  boş zeminin üstü kapatılarak silindi). `78`'deki 2 konsol hatası tarayıcı eklentisinin mesajlaşma hatasıdır; kodumuzda
+  mesaj dinleyicisi yok.

@@ -22,6 +22,7 @@ import tr.edu.sakarya.iot.query.auth.TokenService;
  */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/iotdb",
+        "server.ssl.enabled=false",
         "spring.datasource.password=yalnizca-test",
         "spring.datasource.hikari.connection-timeout=1000",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})

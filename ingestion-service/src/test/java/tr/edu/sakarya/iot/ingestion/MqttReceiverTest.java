@@ -14,7 +14,7 @@ class MqttReceiverTest {
 
     @Test
     void kalici_oturum_ve_mqtt_3_1_1_ve_otomatik_yeniden_baglanma_kapali() {
-        MqttConnectOptions o = MqttReceiver.connectOptions(new MqttConnectionSettings("localhost", 1883, null, null));
+        MqttConnectOptions o = MqttReceiver.connectOptions(new MqttConnectionSettings("localhost", 1883, null, null, java.nio.file.Path.of("src/test/resources/test-ca.pem")));
 
         assertFalse(o.isCleanSession(), "cleanSession=false: servis kapalıyken gelen mesajlar broker'da beklesin");
         assertEquals(MqttConnectOptions.MQTT_VERSION_3_1_1, o.getMqttVersion());
@@ -24,7 +24,7 @@ class MqttReceiverTest {
 
     @Test
     void kimlik_bilgileri_verilirse_secenege_yazilir() {
-        MqttConnectOptions o = MqttReceiver.connectOptions(new MqttConnectionSettings("h", 1883, "alim", "parola123456"));
+        MqttConnectOptions o = MqttReceiver.connectOptions(new MqttConnectionSettings("h", 1883, "alim", "parola123456", java.nio.file.Path.of("src/test/resources/test-ca.pem")));
 
         assertEquals("alim", o.getUserName());
         assertArrayEquals("parola123456".toCharArray(), o.getPassword());

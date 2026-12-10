@@ -4,35 +4,54 @@ BSM401 Bilgisayar Mühendisliği Tasarımı projesi. Ayrıntılı bilgi için `d
 
 ## Altyapıyı başlatma
 
-Gereksinim: Docker Desktop.
+Gereksinim: Docker Desktop, Git for Windows (openssl için), JDK 21 (`JAVA_HOME`).
 
-Önce gizli değerler için `.env` dosyasını oluşturun (depoya girmez):
+**1. Ayar dosyası** (`.env`, depoya girmez):
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-`.env` içindeki `DEGISTIR` yazan yerlere parola yazın: yalnızca harf ve rakam, en az 12 karakter.
+`.env` içindeki `DEGISTIR` yazan yerlere parola yazın (yalnızca harf ve rakam, en az 12 karakter). Eksik parolaları
+rastgele üretip eklemek için: `.\scripts\env-u9-ekle.ps1` (değerleri ekrana yazmaz).
+
+**2. Sertifikalar** (projenin kendi CA'sı; `certs\` klasörü depoya girmez):
+
+```powershell
+.\scripts\generate-certs.ps1
+```
+
+**3. CA'yı Windows güven deposuna ekleyin** (tarayıcının HTTPS API'ye bağlanması için). Windows onay penceresi açar.
+CA, ad kısıtlamasıyla **yalnızca `localhost` ve `127.0.0.1`** için sertifika verebilir:
+
+```powershell
+certutil -user -addstore Root certs\ca.crt
+```
+
+Proje bitince **kaldırın**:
+
+```powershell
+certutil -user -delstore Root "IoT Platform Yerel CA"
+```
+
+**4. Yığını başlatın:**
 
 ```powershell
 docker compose up -d
-docker compose ps -a
 ```
 
-| Servis | Bağlantı (bilgisayardan) |
+| Servis | Bağlantı (yalnızca bu bilgisayardan) |
 | --- | --- |
-| Mosquitto (MQTT) | `localhost:1883` (`.env`'deki `MQTT_HOST_PORT` ile değişir) |
-| Kafka | `localhost:9092` (Docker ağı içinden `kafka:19092`) |
-| PostgreSQL | `localhost:5433` (`.env`'deki `POSTGRES_HOST_PORT` ile değişir), veritabanı `iotdb`, kullanıcı `iot` |
+| Mosquitto (MQTT, **TLS**) | `localhost:<MQTT_HOST_PORT>` (örnek 8883); kullanıcı adı ve parola zorunlu |
+| Kafka | `localhost:9092` (Docker ağı içinden `kafka:19092`); şifresiz |
+| PostgreSQL | `localhost:<POSTGRES_HOST_PORT>` (örnek 5435); parola zorunlu, bağlantı şifresiz |
 
-**Port çakışması:** Başka bir proje (ya da yerel bir program) aynı host portunu tutuyorsa konteyner portu sessizce yayımlayamayabilir; `docker compose ps -a` çıktısında `1883/tcp` gibi `->` olmayan bir port görürsünüz ve istemciler yanlış servise bağlanır. `.env`'de `MQTT_HOST_PORT` ve `POSTGRES_HOST_PORT` ile farklı bir port seçin; `scripts\run-ingestion.ps1` ve `scripts\run-simulator.ps1` MQTT portunu `.env`'den kendileri okur.
+Portların varsayılanı **yoktur**: `.env`'de eksikse compose ve servisler açık bir hatayla durur. Bütün portlar
+`127.0.0.1`'e bağlıdır; aynı ağdaki başka cihazlar erişemez.
 
-`kafka-init` servisi `sensor.readings` topic'ini oluşturup kapanır; `flyway` işi veritabanı göçlerini (tablolar, eşikler,
-kullanıcılar) uygulayıp kapanır. İkisinde de `Exited (0)` görmek normaldir.
-
-Durdurmak için `docker compose down` (Kafka, PostgreSQL ve Mosquitto verisi korunur). Bu verilerin hepsini **silmek** için
-`docker compose down -v`. Veritabanı parolası yalnızca veritabanı ilk oluşturulurken okunur; `.env`'de değiştirirseniz
-`down -v` gerekir.
+Bir kez çalışıp kapanan işler (`Exited (0)` normaldir): `kafka-init` (konuyu oluşturur), `db-roles` (veritabanı
+rollerini oluşturur), `flyway` (göçler). Durdurmak için `docker compose down` (veri korunur). `docker compose down -v`
+bütün verileri **siler**.
 
 ## Veri alım servisi (MQTT → Kafka)
 
@@ -87,14 +106,15 @@ Yığın açıkken (`docker compose up -d`):
 .\scripts\run-query-api.ps1
 ```
 
-API `http://127.0.0.1:8080`, Swagger UI `http://127.0.0.1:8080/swagger-ui/index.html`. Betik veritabanı ayarlarını ve
-`JWT_SECRET`'ı `.env`'den okur, yalnızca java sürecine verir, yazdırmaz. `JWT_SECRET` en az 32 karakter olmalı (bkz.
-`.env.example`). Swagger'ı kapatmak için `SWAGGER_ENABLED=false`.
+API `https://127.0.0.1:8443`, Swagger UI `https://127.0.0.1:8443/swagger-ui/index.html`. **Yalnızca HTTPS**; veritabanına
+en az yetkili `iot_api` rolüyle bağlanır. Betik parolaları `.env`'den, anahtar deposunu `certs\`'ten okur ve yalnızca java
+sürecine verir. `JWT_SECRET` en az 32 karakter olmalı. Swagger'ı kapatmak için `SWAGGER_ENABLED=false`.
 
-API varsayılan olarak **yalnızca 127.0.0.1**'i dinler: aynı ağdaki başka cihazlar erişemez (U9'a kadar trafik şifresiz).
-Ağdan erişim bilerek istenirse `SERVER_ADDRESS` ortam değişkeni verilir (ör. `0.0.0.0`). 8080 başka bir programdaysa betik
-hangi programın tuttuğunu söyler ve başlamaz; `$env:SERVER_PORT = '8081'` verip diğer betiklere
-`-Adres http://127.0.0.1:8081` ekleyin.
+API varsayılan olarak **yalnızca 127.0.0.1**'i dinler. 8443 başka bir programdaysa betik söyler ve başlamaz;
+`$env:SERVER_PORT = '8444'` verip diğer betiklere `-Adres https://127.0.0.1:8444` ekleyin.
+
+Aynı kullanıcı adıyla art arda **5 yanlış** girişten sonra 60 saniye **429** döner (`LOGIN_MAX_FAILURES`,
+`LOGIN_LOCK_SECONDS`).
 
 | Uç nokta | Yetki | Açıklama |
 | --- | --- | --- |
@@ -153,6 +173,14 @@ Gerçek PostgreSQL ile uçtan uca test (API gerekmez; yalnızca `iotdb_test` ver
 
 ```powershell
 .\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
+```
+
+## Güvenlik testleri (U9)
+
+Yığın ve API açıkken, CA güven deposundayken (veri silmez, satır eklemez; `viewer`'ı yaklaşık 1 dakika engeller):
+
+```powershell
+.\scripts\u9-guvenlik-testleri.ps1
 ```
 
 ## Kanıt betiklerinin sonuç klasörleri

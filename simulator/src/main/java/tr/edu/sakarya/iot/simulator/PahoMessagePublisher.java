@@ -15,6 +15,7 @@ import org.eclipse.paho.client.mqttv3.MqttException;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import tr.edu.sakarya.iot.common.mqtt.MqttConnectionSettings;
+import tr.edu.sakarya.iot.common.mqtt.MqttTls;
 
 /**
  * Eclipse Paho (mqttv3, MQTT 3.1.1) ile asenkron yayın.
@@ -89,6 +90,9 @@ public final class PahoMessagePublisher implements MessagePublisher {
                 options.setPassword(s.password().toCharArray());
             }
         }
+                // TLS: broker yalnızca projenin CA'sıyla doğrulanır, sunucu adı da denetlenir
+        options.setSocketFactory(MqttTls.socketFactory(s.caFile()));
+        options.setHttpsHostnameVerificationEnabled(true);
         return options;
     }
 

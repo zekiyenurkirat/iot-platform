@@ -12,7 +12,7 @@
   Ön koşullar: yığın açık, işleme servisi ve simülatör KAPALI, JAVA_HOME tanımlı, jar'lar güncel. T-A, T-B ve T-D1 için
   ALIM SERVİSİ sizin terminalinizde açık olmalı (T-C ve T-D2 için gerekmez).
 
-  Sonuçlar docs\test-results\u7-loglar\v5-sonrasi\sonuc.txt (seçmeli çalıştırmada alt klasöre) yazılır; var olan
+  Sonuçlar docs\test-results\u7-loglar\v9-sonrasi\sonuc.txt (seçmeli çalıştırmada alt klasöre) yazılır; var olan
   sonuç dosyasının üzerine yazılmaz (sonuc-2.txt, ...). Parola ekrana, loga ve
   komut satırına yazılmaz; MQTT_USERNAME / MQTT_PASSWORD tanımlanmaz.
 
@@ -34,8 +34,9 @@ param([switch]$SadeceOnKontrol, [string[]]$Testler, [switch]$IlkKalandaDur)
 
 # Ortak işlevler (yazdırma, veritabanı/Kafka sayımları, süreçler, ön kontrol): kanit-ortak.ps1
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
-# V5 sonrası sonuçlar ayrı klasöre: u7-loglar altındaki eski dosyalar U7'nin kanıtıdır, üzerine yazılmaz
-$logKlasoru = Join-Path $kok "docs\test-results\u7-loglar\v5-sonrasi"
+. (Join-Path $PSScriptRoot "ortak.ps1")
+# U9 (TLS) sonrası sonuçlar ayrı klasöre: u7-loglar altındaki eski dosyalar U7'nin kanıtıdır, üzerine yazılmaz
+$logKlasoru = Join-Path $kok "docs\test-results\u7-loglar\v9-sonrasi"
 $TEST_VERITABANI = "iotdb_test"
 $script:calistirilmayan = New-Object System.Collections.Generic.List[string]
 
@@ -51,9 +52,11 @@ function Kafka-Toplam-Konum {
 # Mesajı broker'a, mosquitto kapsayıcısının içinden mosquitto_pub ile gönderir (QoS 1). Gövde base64 ile taşınır:
 # PowerShell 5.1 yerel programlara tırnak içeren argümanları bozarak geçirir.
 function Mqtt-Yayinla([string]$konu, [string]$govde) {
+    # TLS ve simülatör kimliği; parola yalnızca docker sürecine verilir, komut satırına yazılmaz
     $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($govde))
-    docker exec iot-mosquitto sh -c "echo $b64 | base64 -d | mosquitto_pub -h localhost -p 1883 -q 1 -t $konu -s" 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "mosquitto_pub başarısız ($konu, çıkış $LASTEXITCODE)" }
+    $kabuk = 'echo "$1" | base64 -d | mosquitto_pub -h localhost -p 8883 --cafile /mosquitto/certs/ca.crt -u simulator -P "$P" -q 1 -t "$2" -s'
+    $kod = Calistir "docker" @("exec", "-e", "P", "iot-mosquitto", "sh", "-c", $kabuk, "sh", $b64, $konu) @{ P = $script:simParola } -Sessiz
+    if ($kod -ne 0) { throw "mosquitto_pub başarısız ($konu, çıkış $kod)" }
 }
 
 function Yeni-Mesaj([string]$ad, [string]$cihaz, [string]$tip, [string]$birim, [double]$deger) {
@@ -202,7 +205,7 @@ function Test-TD2 {
     }
     $surum = (docker exec iot-postgres psql -U $script:pgKullanici -d $TEST_VERITABANI -tAc "select coalesce(max(version::int),0) from flyway_schema_history where success" 2>$null)
     $surum = [int]("0$surum".Trim())   # çıktı yoksa 0
-    Kontrol "TD2" "$TEST_VERITABANI şeması Flyway ile kurulu (V5)" ">= 5" $surum ($surum -ge 5)
+    Kontrol "TD2" "$TEST_VERITABANI şeması Flyway ile kurulu (V6)" ">= 6" $surum ($surum -ge 6)
     $gercekOnce = DbSayi "select count(*) from readings"
 
     $komut = '.\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"'
@@ -219,8 +222,8 @@ function Test-TD2 {
     $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
     $psi.EnvironmentVariables["U7_TEST_DB_NAME"] = $TEST_VERITABANI
     $psi.EnvironmentVariables["U7_TEST_DB_PORT"] = $script:pgPort
-    $psi.EnvironmentVariables["U7_TEST_DB_USER"] = $script:pgKullanici
-    $psi.EnvironmentVariables["U7_TEST_DB_PASSWORD"] = $script:pgParola
+    $psi.EnvironmentVariables["U7_TEST_DB_USER"] = "iot_processing"
+    $psi.EnvironmentVariables["U7_TEST_DB_PASSWORD"] = $script:islemeParola
     $psi.EnvironmentVariables["JAVA_TOOL_OPTIONS"] = "-Dstdout.encoding=UTF-8"   # test çıktısındaki Türkçe harfler
     $surec = [System.Diagnostics.Process]::Start($psi)
     $cikti = $surec.StandardOutput.ReadToEndAsync()
@@ -299,9 +302,9 @@ try {
         Baslik "Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu"
         $sizinti = 0
         foreach ($dosya in Get-ChildItem -LiteralPath $logKlasoru -File) {
-            if (Select-String -LiteralPath $dosya.FullName -SimpleMatch -Pattern $script:pgParola -Quiet) { $sizinti++ }
+            if (Select-String -LiteralPath $dosya.FullName -SimpleMatch -Pattern $script:gizliler -Quiet) { $sizinti++ }
         }
-        if (@($script:cikti | Where-Object { $_.Contains($script:pgParola) }).Count -gt 0) { $sizinti++ }
+        if (@($script:cikti | Where-Object { $satir = $_; @($script:gizliler | Where-Object { $satir.Contains($_) }).Count -gt 0 }).Count -gt 0) { $sizinti++ }
         Kontrol "Gizlilik" "parola geçen log/çıktı sayısı" 0 $sizinti ($sizinti -eq 0)
 
         Baslik "ÖZET"

@@ -11,7 +11,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)][ValidateSet("admin", "viewer")][string]$Kullanici,
-    [string]$Adres = "http://127.0.0.1:8080"
+    [string]$Adres = "https://127.0.0.1:8443"
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,6 +21,8 @@ $satir = Get-Content -LiteralPath (Join-Path $kok ".env") | Where-Object { $_ -c
 if (-not $satir) { Write-Host "HATA: .env'de $anahtar yok"; exit 4 }
 $parola = ($satir -split '=', 2)[1].Trim().Trim('"').Trim("'")
 
+# Sertifika dogrulamasi kapatilmaz: CA Windows guven deposunda olmali (README)
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # Parola gondermeden once: bu adresteki gercekten sorgulama API'si mi? (port baska bir programda olabilir)
 $bizim = $false
 try { Invoke-WebRequest -Uri "$Adres/api/devices" -UseBasicParsing -TimeoutSec 10 | Out-Null }
@@ -30,7 +32,7 @@ catch {
         [string]$y.ContentType -like "application/problem+json*"
 }
 if (-not $bizim) {
-    Write-Host "$Adres adresinde sorgulama API'si yok: API kapali ya da portu baska bir program tutuyor. Parola GONDERILMEDI."
+    Write-Host "$Adres adresinde sorgulama API'si yok: API kapali, portu baska bir program tutuyor ya da CA guven deposunda degil. Parola GONDERILMEDI."
     Write-Host "API'yi baslatin: .\scripts\run-query-api.ps1"
     exit 1
 }

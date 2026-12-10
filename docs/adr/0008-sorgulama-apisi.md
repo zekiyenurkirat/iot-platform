@@ -54,6 +54,9 @@ tanımlar.
    (büyük tabloda maliyeti ölçülmedi).
 7. Swagger UI varsayılan olarak açıktır; gerçek kurulumda kapatılmalıdır.
 
+> **U9 notu:** 1, 2, 3 ve 5 numaralı sınırlamalar giderildi ya da değişti: API yalnızca HTTPS'tir, girişte deneme sınırı
+> vardır ve servisler en az yetkili rollerle bağlanır (ADR-0011).
+
 ## Çatının kendiliğinden açtığı yollar
 
 İlk kurulumda "geri kalan her yol kapalı" sanılıyordu; gerçek sunucuda ölçülünce üç yolun belirteçsiz yanıt verdiği görüldü ve

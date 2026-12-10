@@ -254,3 +254,22 @@ açıklamasıyla gösterilir.
 
 **3. raporda yapılacaklar:** teknoloji tablosuna araçlar, iş-zaman çizelgesine arayüz iş paketi, use-case diyagramına "paneli
 izle", ekran görüntüleri. 2. rapor tarihçe olarak değiştirilmez.
+
+## DY-14: Güvenlik altyapısı (U9)
+
+TLS, kimlik doğrulama ve Kafka/PostgreSQL'in şifresiz kalması 2. raporla uyumludur (Bölüm 4 sınırlamaları, N4, T5, T6).
+Raporda olmayan ya da farklı olanlar:
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U9-1 | MQTT 8883, API 8443; şifresiz 1883 ve HTTP tamamen kapalı | Port belirtilmemiş | Standart TLS portları; boş oldukları denetlendi | Şifresiz dinleyiciyi de açık tutmak (T6'ya aykırı) |
+| U9-2 | CA'da ad kısıtlaması (yalnızca localhost ve 127.0.0.1) | yok | CA Windows güven deposuna eklendiği için anahtarı sızsa bile başka siteye sertifika üretilememeli | Kısıtsız CA |
+| U9-3 | Girişte deneme sınırı (5 yanlış, 60 sn) | yok | Parola tahminini yavaşlatmak | Sınır koymamak |
+| U9-4 | Veritabanında üç servis rolü ve `db-roles` işi | Tek veritabanı kullanıcısı | En az yetki | Süper kullanıcıyla bağlanmak |
+| U9-5 | Bütün yayımlanan portlar 127.0.0.1 | yok | Kafka'da kimlik doğrulama yok; ağdan yazılabiliyordu | Kafka'ya SASL/TLS (tek makine için orantısız) |
+| U9-6 | Port varsayılanları kaldırıldı | yok | Eksik ayarda başka projenin brokerına/veritabanına bağlanıyordu (P10) | Varsayılanı bu makineye göre değiştirmek |
+| U9-7 | Arayüz sayfası HTTP'de kalır (`localhost:5173`), API çağrıları HTTPS | yok | Sayfa yalnızca bu bilgisayarda; sınırlama | `vite preview`'i de HTTPS yapmak |
+
+**3. raporda sınırlama olarak:** Kafka ve PostgreSQL bağlantıları şifresizdir ve Kafka'da kimlik doğrulama yoktur; bu
+bilgisayardaki bir süreç Kafka'ya yazabilir. Java istemcileri CA'nın ad kısıtlamasını denetlemez (denenmedi; JDK güven
+çapasındaki kısıtları uygulamayabilir); kısıtlama Windows zincir doğrulamasında ve OpenSSL'de sınandı.

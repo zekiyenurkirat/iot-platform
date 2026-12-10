@@ -65,6 +65,15 @@ describe("giriş", () => {
     expect(query<HTMLButtonElement>("form button").disabled).toBe(false);
   });
 
+  it("çok fazla yanlış denemede kalan süreyi söyler ve yeniden denemeye izin verir", async () => {
+    api.mode = "locked";
+    await login();
+
+    expect(text()).toContain("Çok fazla hatalı deneme, 42 saniye sonra yeniden deneyin");
+    expect(query<HTMLButtonElement>("form button").disabled).toBe(false);
+    expect(sessionStorage.length).toBe(0);
+  });
+
   it("başarılı girişte panel açılır ve istekler belirteçle gider", async () => {
     await login();
 

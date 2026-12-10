@@ -271,3 +271,20 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
   ayrıntı yalnızca sunucu logunda. SQL ve veri hataları 500 kalır.
 - **Doğrulama:** `DatabaseDownTest` (kimsenin dinlemediği porta gerçek bağlantı denemesi), `DatabaseErrorTest`; işleyici
   devre dışı bırakılınca 4 test kaldı. Paketlenen jar kapalı porta yönlendirilince giriş 503 döndü.
+
+## P16. Mosquitto: Windows'tan bağlanan parola ve ACL dosyaları için izin uyarısı (U9)
+
+- **Belirti:** Broker açılırken "world readable permissions ... Future versions will refuse to load this file" uyarıları.
+- **Neden:** Windows'tan bağlanan dosyalar kapsayıcıda herkese açık izinli ve sahibi `root` görünüyor.
+- **Çözüm:** Dosyalar başlangıçta `/mosquitto/run` altına sahibi `mosquitto`, izin 0600 olarak kopyalanıyor. Uyarılar kayboldu.
+
+## P17. Test CA'sı `.gitignore`'daki `*.pem` kuralına takıldı (U9)
+
+- **Belirti:** Testlerin kullandığı açık sertifika commit'e girmedi; temiz bir klonda testler kalırdı.
+- **Çözüm:** Yalnızca `**/src/test/resources/test-ca.pem` için istisna. Özel anahtar içermez (atılmıştır).
+
+## P18. Güvenlik testinde "null-valued expression" hatası (U9)
+
+- **Belirti:** `u9-guvenlik-testleri.ps1`'in ağ bölümü "You cannot call a method on a null-valued expression" ile kesildi; 38 kontrolden 1'i KALDI, bölümün 3 kontrolü çalışmadı.
+- **Neden:** Yayımlanmamış portta `docker port` hiç çıktı vermez; Windows PowerShell 5.1'de `([string](...)).Trim()` boş değer üzerinde çağrıldı. Güvenlik açığı değil, betik hatası.
+- **Çözüm:** Çıktı `"$(...)".Trim()` ile metne çevrildi. İlk sonuç (`sonuc.txt`) kayıt olarak duruyor, yeniden çalıştırma ayrı dosyada.

@@ -17,7 +17,7 @@ class PahoMessagePublisherTest {
 
     @Test
     void baglantiSecenekleriMqtt311CleanSessionVeYenidenBaglanmaKapali() {
-        MqttConnectOptions o = PahoMessagePublisher.connectOptions(new MqttConnectionSettings("localhost", 1883, null, null));
+        MqttConnectOptions o = PahoMessagePublisher.connectOptions(new MqttConnectionSettings("localhost", 1883, null, null, java.nio.file.Path.of("src/test/resources/test-ca.pem")));
 
         assertEquals(MqttConnectOptions.MQTT_VERSION_3_1_1, o.getMqttVersion(), "3.1'e geri düşmemeli");
         assertTrue(o.isCleanSession());
@@ -27,7 +27,7 @@ class PahoMessagePublisherTest {
 
     @Test
     void paholuSinirSemafordanBuyukTutulur() {
-        MqttConnectOptions o = PahoMessagePublisher.connectOptions(new MqttConnectionSettings("localhost", 1883, null, null));
+        MqttConnectOptions o = PahoMessagePublisher.connectOptions(new MqttConnectionSettings("localhost", 1883, null, null, java.nio.file.Path.of("src/test/resources/test-ca.pem")));
 
         assertTrue(o.getMaxInflight() > PahoMessagePublisher.MAX_IN_FLIGHT,
                 "Paho sınırı semafordan büyük olmalı ki Paho sınırına hiç çarpmayalım");
@@ -35,7 +35,7 @@ class PahoMessagePublisherTest {
 
     @Test
     void kullaniciAdiVeParolaBaglantiSeceneklerineGecer() {
-        MqttConnectOptions o = PahoMessagePublisher.connectOptions(new MqttConnectionSettings("localhost", 1883, "sim", "gizli"));
+        MqttConnectOptions o = PahoMessagePublisher.connectOptions(new MqttConnectionSettings("localhost", 1883, "sim", "gizli", java.nio.file.Path.of("src/test/resources/test-ca.pem")));
 
         assertEquals("sim", o.getUserName());
         assertEquals("gizli", new String(o.getPassword()));
@@ -43,7 +43,7 @@ class PahoMessagePublisherTest {
 
     @Test
     void baglantisizYayinHataIleBiterVeSemaforSizdirmaz() {
-        PahoMessagePublisher publisher = new PahoMessagePublisher(new MqttConnectionSettings("localhost", 1883, null, null));
+        PahoMessagePublisher publisher = new PahoMessagePublisher(new MqttConnectionSettings("localhost", 1883, null, null, java.nio.file.Path.of("src/test/resources/test-ca.pem")));
 
         assertFalse(publisher.isConnected());
         // Semafor sızsaydı 1000. çağrıdan sonra her çağrı 5 sn bekler, bu test zaman aşımına uğrardı.
@@ -57,6 +57,6 @@ class PahoMessagePublisherTest {
 
     @Test
     void baglantisizKapatmaHataVermez() {
-        new PahoMessagePublisher(new MqttConnectionSettings("localhost", 1883, null, null)).close();
+        new PahoMessagePublisher(new MqttConnectionSettings("localhost", 1883, null, null, java.nio.file.Path.of("src/test/resources/test-ca.pem"))).close();
     }
 }

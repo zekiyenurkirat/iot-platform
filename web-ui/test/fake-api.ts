@@ -2,7 +2,7 @@ import type { FetchFn } from "../src/api/client";
 import type { Role, Stats } from "../src/api/types";
 
 /** Sahte API: gerçek uç noktaların biçiminde yanıt verir; kesinti ve hata taklit edilebilir. */
-export type Mode = "ok" | "network" | "database" | "unauthorized" | "server";
+export type Mode = "ok" | "network" | "database" | "unauthorized" | "server" | "locked";
 
 export const STATS: Stats = {
   readings: 14525,
@@ -45,6 +45,9 @@ export function fakeApi(): FakeApi {
       if (api.mode === "network") throw new TypeError("Failed to fetch");
       if (api.mode === "database") return json({ status: 503 }, 503);
       if (api.mode === "server") return json({ status: 500 }, 500);
+      if (api.mode === "locked") {
+        return new Response("{}", { status: 429, headers: { "Retry-After": "42" } });
+      }
       if (path === "/api/auth/login") {
         const body = JSON.parse(String(init.body)) as { password: string };
         return body.password === "dogru"

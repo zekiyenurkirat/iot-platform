@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 public final class ProcessingMain {
 
     /** Beklenen en düşük Flyway sürümü (V5: duplicate_events). Yanlış/eski veritabanına bağlanmayı önler. */
-    static final int REQUIRED_SCHEMA_VERSION = 5;
+    static final int REQUIRED_SCHEMA_VERSION = 6;
 
     private ProcessingMain() {
     }
@@ -159,7 +159,7 @@ public final class ProcessingMain {
                 Offset yalnızca veritabanı COMMIT'inden sonra kaydedilir; mükerrer eventId tek satır oluşturur.
 
                 Ayarlar ortam değişkenleridir (parola dahil; komut satırından alınmaz):
-                  DB_HOST=localhost  DB_PORT=5433  DB_NAME=iotdb  DB_USER=iot  DB_PASSWORD (zorunlu)
+                  DB_HOST=localhost  DB_PORT (zorunlu)  DB_NAME=iotdb  DB_USER=iot_processing  DB_PASSWORD (zorunlu)
                   KAFKA_BOOTSTRAP_SERVERS=localhost:9092  KAFKA_TOPIC=sensor.readings
                   PROCESSING_GROUP_ID=iot-processing
                   PROCESSING_OFFSET_RESET=earliest   (yalnızca grubun kayıtlı offset'i yoksa: ilk çalıştırma)
