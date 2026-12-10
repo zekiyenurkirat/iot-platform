@@ -256,6 +256,13 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 **P13 eki (V5):** Teklik anahtarına Kafka kayıt zamanı eklendi (`duplicate_events` ve `rejected_messages`); konu yeniden
 yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
 
+## P15. Çatı, tanımlanmamış yolları belirteçsiz açıyordu (U8)
+
+- **Belirti:** 401 yanıtının başlığında bizim tanımlamadığımız bir adres göründü. Gerçek sunucuda ölçülünce
+  `/.well-known/oauth-protected-resource` (200), `/error` (500) ve `/logout` (302) belirteçsiz yanıt veriyordu.
+- **Çıkarım:** "geri kalan her yol kapalı" kuralı yazmak yetmiyor; çatının eklediği süzgeçler yetki kuralından önce çalışabiliyor.
+- **Çözüm ve doğrulama:** ADR-0008 "Çatının kendiliğinden açtığı yollar"; `OpenPathsTest`.
+
 ## P14. Veritabanı kapalıyken API 500 dönüyordu (U8)
 
 - **Belirti:** Docker kapsayıcıları kapalıyken giriş isteği 500 döndü; logda `CannotGetJdbcConnectionException`.

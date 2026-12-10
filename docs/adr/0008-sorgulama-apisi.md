@@ -19,7 +19,7 @@ tanımlar.
 | Süre | 60 dakika (`JWT_TTL_MINUTES`); yenileme belirteci yok | Yenileme belirteci, iptal listesi | Bu ölçek için fazla kod; sınırlama olarak yazıldı |
 | Parola | `users` tablosundaki BCrypt özeti (maliyet 10, V3'te pgcrypto ile üretilir) `BCryptPasswordEncoder` ile karşılaştırılır | Spring'in bellek içi kullanıcıları | Kullanıcılar veritabanında (2. rapor ER modeli) |
 | Kullanıcı yoksa | Aynı maliyette **sahte özetle bir karşılaştırma yapılır**; yanlış parola ile aynı 401 gövdesi döner | Hemen 401 dönmek | Hemen dönülürse yanıt belirgin kısalır ve hangi kullanıcı adlarının var olduğu süreden anlaşılır |
-| Yetki | `PUT /api/thresholds/**` yalnızca `ADMIN`; diğer `/api/**` `ADMIN` ya da `VIEWER`; giriş ve API belgesi açık; **geri kalan her yol kapalı** | Yalnızca denetleyicilerde ek açıklama | Tek yerde, varsayılanı "reddet" olan kural; yeni uç nokta unutulursa açık kalmaz |
+| Yetki | `PUT /api/thresholds/**` yalnızca `ADMIN`; diğer `/api/**` `ADMIN` ya da `VIEWER`; belirteçsiz açık yollar **yalnızca giriş ve Swagger**; geri kalan her yol kapalı (`/logout` kapatıldı, `/error` yalnızca sunucunun kendi hata yönlendirmesine açık, `/.well-known/**` ayrı bir kapalı zincirde) | Yalnızca denetleyicilerde ek açıklama | Tek yerde, varsayılanı "reddet" olan kural; yeni uç nokta unutulursa açık kalmaz |
 | CSRF | Kapalı | Açık | Kimlik çerezle değil `Authorization` başlığıyla taşınır; tarayıcı bunu kendiliğinden eklemez |
 | CORS | Yalnızca `CORS_ALLOWED_ORIGINS` (varsayılan `http://localhost:5173`); `*` reddedilir | Her kaynağa izin | Arayüzün adresi bilinir |
 | Sayfalama | `page` / `size` (varsayılan 20, en çok 100); "son N" için `limit` (varsayılan 50, en çok 200); sınır aşımı **400** | Sessizce üst sınıra indirmek | İstemci, istediğinden az veri aldığını fark etmeyebilir. Üst sınır olmazsa tek istek bütün tabloyu belleğe alırdı |
@@ -34,7 +34,7 @@ tanımlar.
 
 - Birim / web katmanı testleri (veritabanı sahte): belirteçsiz, imzası bozuk, süresi dolmuş, başka anahtarlı ve başka yayıncılı
   belirteç 401; dinlenen adresin yalnızca 127.0.0.1 olması (gerçek sunucu, ağ adresinden bağlantı reddi); `VIEWER` ile eşik güncelleme 403; sınır aşımı ve geçersiz girdi 400; olmayan kayıt 404; olmayan kullanıcıda
-  BCrypt karşılaştırması ve yanıt süresi; CORS; Swagger'ın kapatılması.
+  BCrypt karşılaştırması ve yanıt süresi; CORS; Swagger'ın kapatılması; belirteçsiz açık yollar (gerçek sunucu).
 - Mutasyon denemeleri (kural bilerek bozuldu, test yakaladı): sahte karşılaştırmanın kaldırılması, sahte özetin maliyetinin
   düşürülmesi, `ADMIN` kuralının kaldırılması, yayıncı denetiminin kaldırılması, sayfa üst sınırının kaldırılması,
   `min >= max` denetiminin kaldırılması (6/6 yakalandı). Ayrıca `server.address` satırının silinmesi
@@ -53,7 +53,17 @@ tanımlar.
 6. Sayfa numaralı sayfalamada veri akarken sayfalar kayabilir; `totalItems` için her istekte `count(*)` çalışır
    (büyük tabloda maliyeti ölçülmedi).
 7. Swagger UI varsayılan olarak açıktır; gerçek kurulumda kapatılmalıdır.
-8. Spring Security 7, `GET /.well-known/oauth-protected-resource` adresini (RFC 9728 koruma bilgisi) **belirteçsiz** olarak
-   kendiliğinden yayımlar; bu, "geri kalan her yol kapalı" kuralının dışındadır. Dönen bilgi API'nin adresi ve belirtecin
-   başlıkta taşındığıdır; varsayılan `tls_client_certificate_bound_access_tokens: true` alanı bu projede **doğru değildir**
-   (sertifikaya bağlı belirteç kullanılmıyor). U9'da (güvenlik adımı) ele alınacak.
+
+## Çatının kendiliğinden açtığı yollar
+
+İlk kurulumda "geri kalan her yol kapalı" sanılıyordu; gerçek sunucuda ölçülünce üç yolun belirteçsiz yanıt verdiği görüldü ve
+kapatıldı:
+
+| Yol | Belirteçsiz yanıt | Neden açıktı | Çözüm |
+| --- | --- | --- | --- |
+| `/.well-known/oauth-protected-resource` | 200 (RFC 9728 koruma bilgisi; içinde bu projede doğru olmayan bir alan) | Spring Security 7 kaynak sunucusuyla kendiliğinden yayımlar; kapatma ayarı yok | `/.well-known/**` kaynak sunucusu olmayan ayrı zincirde, her istek 401; `WWW-Authenticate` başlığından `resource_metadata` çıkarılır |
+| `/error` | 500 gövdesi | Hata sayfası için yol herkese açılmıştı | Yol yerine yalnızca `ERROR` yönlendirmesi açık |
+| `/logout` | 302 | Spring Security'nin varsayılan çıkış süzgeci | Kapatıldı (oturum yok) |
+
+`OpenPathsTest` gerçek sunucuda belirteçsiz yolları dener; düzeltmeden önce bu üç madde yüzünden kalmıştı. Tarayıcının CORS ön
+denetim (`OPTIONS`) isteği izinli kaynaktan belirteçsiz yanıtlanır; bu tasarım gereğidir ve veri döndürmez.

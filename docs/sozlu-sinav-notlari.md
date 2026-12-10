@@ -3,6 +3,35 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U8: sorgulama API'si ve mükerrer görünürlüğü
+
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
+
+### 1. 12.870 mükerrer kaydı varken "engellenen mükerrer" sayısı neden 168?
+
+- Kayıtların çoğu gönderenin tekrarı değil: aynı Kafka konumunun yeniden okunması (T-C, çökme sonrası) ya da asıl satır V5'ten önce yazıldığı için nedeni
+  belirlenemeyenler. 168 olan, aynı `eventId`'nin Kafka'nın **farklı** bir konumundan gelmesi: sensör yeniden göndermiş ya da MQTT yeniden teslim etmiş.
+  *(Öğrenci: doğru.)*
+- **Düzeltme:** "Sistemin engellediği şey bu, sayısı 168" eksik. Sistem **12.870'inin hepsini** engelledi (hiçbiri ikinci satır olmadı); 168 yalnızca
+  bunların "gerçekten iki kez gönderilmiş" olanıdır. Yeniden okumanın engellenmesi de korumanın çalıştığı yerdir: çökme sonrası çift satır oluşmamasının nedeni.
+- **Ekleme:** 12.870 = 168 tekrar gönderim + 3.760 yeniden okuma + 8.942 bilinmiyor (o anki sayılar). "Bilinmiyor" içinde de gerçek tekrar olabilir; ayırt edilemiyor.
+
+### 2. JWT imzalı ama şifreli değil: ne demek, çalınırsa ne olur, ne var, ne eksik?
+
+- İçerik (kullanıcı adı, rol, süre) herkesçe okunabilir, imza sayesinde değiştirilirse API reddeder. Çalınırsa süresi dolana kadar (60 dk) kullanılır. Önlemler: kısa
+  süre, API yalnızca bu bilgisayarda, U9'da HTTPS. Eksik: süre dolmadan iptal edilemiyor. *(Öğrenci: doğru.)*
+- **Ekleme:** güvenliğin tamamı `JWT_SECRET`'a bağlıdır: anahtarı bilen istediği rolle geçerli belirteç **üretebilir** (HS256, simetrik anahtar). Bu yüzden anahtar depoda
+  değil, en az 32 bayt ve yalnızca API sürecine verilir. İçeriğe gizli bilgi konmaz (parola, özet yok).
+- **Ekleme:** algoritma kodda HS256 olarak sabittir; belirtecin kendi söylediği algoritmaya güvenilmez. Yayıncı (`iss`) de denetlenir.
+
+### 3. Kullanıcı yoksa neden hemen 401 dönmeyip sahte bir karşılaştırma yapılıyor?
+
+- BCrypt bilerek yavaştır; hemen dönülürse yanıt süresinden hangi kullanıcı adlarının var olduğu anlaşılır. Sahte karşılaştırma aynı maliyeti harcatır, ileti de aynıdır.
+  *(Öğrenci: doğru; terim: kullanıcı adı tespiti, "user enumeration".)*
+- **Ekleme:** sahte özet aynı maliyetle (10) üretilmiş olmalı; maliyet 4 olsaydı fark yine görünürdü (mutasyon denemesinde test yakaladı). Ölçüm: yanlış parola 80 ms,
+  olmayan kullanıcı 79 ms.
+- **Dürüstlük:** "aynı süre" değil "yaklaşık aynı süre"; ve girişte deneme sınırı yok, parola tahmini yavaşlatılıyor ama engellenmiyor.
+
 ## U7: ön testler
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.

@@ -207,4 +207,6 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 
 - **E8 (elle, V5'li kod):** simülatör çalışırken Ctrl+C: alınan 638 / 2000, denge 0, TEMİZ KAPANIŞ. Kalan mesajlar işlendikten
   sonra `readings` = Kafka benzersiz `eventId` = 14525, mükerrer satır 0. Görüntüler: `55-u8-e8-simulator.png`,
-  `56-u8-e8-kafka-eventid.png`; [YAPILACAK: Ctrl+C çıktısının ve veritabanı sorgusunun görüntüsü].
+  `56-u8-e8-kafka-eventid.png`, `57-u8-e8-ctrl-c-temiz-kapanis.png`, `58-u8-e8-veritabani-sorgusu.png`.
+- **Gecikme ölçümü uyarısı:** görüntü 58'de `received_at − measured_at` en büyük fark yaklaşık 21 saat. Bu, servis kapalıyken Kafka'da biriken
+  mesajların sonradan işlenmesinden gelir; **gecikme (N9) olarak raporlanmaz**. N9, 4. raporda servis açıkken yapılan kontrollü bir testte ölçülecek.

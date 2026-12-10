@@ -7,6 +7,7 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 ### Eklendi
 - Sorgulama API'si: JWT girişi, ADMIN/VIEWER rolleri, cihaz, okuma, alarm ve eşik uç noktaları, Swagger UI, CORS (U8); API varsayılan olarak yalnızca 127.0.0.1'i dinler.
 - Veritabanına ulaşılamıyorsa API 500 değil 503 döner.
+- Belirteçsiz açık yollar yalnızca giriş ve Swagger (`/.well-known`, `/error`, `/logout` kapatıldı).
 - Engellenen mükerrerlerin kaydı (`duplicate_events`, V5) ve `GET /api/duplicates`, `/api/stats`, `/api/rejected-messages`.
 - Betikler: `run-query-api.ps1`, `u8-giris.ps1`, `parola-ayarla.ps1`, `u8-api-testleri.ps1`.
 
