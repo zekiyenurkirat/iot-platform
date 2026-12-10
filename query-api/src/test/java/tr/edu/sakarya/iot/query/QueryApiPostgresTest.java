@@ -28,7 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Çalıştırma: {@code scripts/u8-api-testleri.ps1 -Testler Entegrasyon}.
  */
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:postgresql://localhost:${U8_TEST_DB_PORT:5433}/${U8_TEST_DB_NAME}",
+        // Yedek değerler yalnızca test atlanırken bağlamın yüklenebilmesi içindir (port 1: bağlanılacak bir şey yok)
+        "spring.datasource.url=jdbc:postgresql://localhost:${U8_TEST_DB_PORT:1}/${U8_TEST_DB_NAME:yok_test}",
         "spring.datasource.username=${U8_TEST_DB_USER:iot}",
         "spring.datasource.password=${U8_TEST_DB_PASSWORD}",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})

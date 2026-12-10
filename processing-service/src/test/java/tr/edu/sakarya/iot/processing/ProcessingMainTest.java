@@ -11,7 +11,7 @@ class ProcessingMainTest {
 
     @Test
     void offset_otomatik_kaydi_kapali_ve_baslangic_ayari_yapilandirmadan_gelir() {
-        ProcessingConfig c = ProcessingConfig.fromEnv(java.util.Map.of("DB_PASSWORD", "x")).config();
+        ProcessingConfig c = ProcessingConfig.fromEnv(java.util.Map.of("DB_PASSWORD", "x", "DB_PORT", "5499")).config();
 
         Properties p = ProcessingMain.consumerProperties(c);
 

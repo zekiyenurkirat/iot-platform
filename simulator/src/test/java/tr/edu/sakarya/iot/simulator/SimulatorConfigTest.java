@@ -16,11 +16,18 @@ import tr.edu.sakarya.iot.simulator.SimulatorConfig.ParseResult;
 class SimulatorConfigTest {
 
     private static ParseResult parse(Map<String, String> env, String... args) {
-        return SimulatorConfig.parse(args, env);
+        return SimulatorConfig.parse(withPort(args), env);
     }
 
     private static ParseResult parse(String... args) {
         return parse(Map.of(), args);
+    }
+
+    /** --port zorunlu; port ile ilgilenmeyen testler için eklenir. */
+    private static String[] withPort(String[] args) {
+        return java.util.Arrays.stream(args).anyMatch(a -> a.startsWith("--port")) ? args
+                : java.util.stream.Stream.concat(java.util.Arrays.stream(args), java.util.stream.Stream.of("--port=1883"))
+                        .toArray(String[]::new);
     }
 
     private static boolean anyError(ParseResult result, String part) {
@@ -187,5 +194,12 @@ class SimulatorConfigTest {
         assertFalse(c.toString().contains("gizli123"), "toString parolayı göstermemeli");
         assertFalse(c.describe(5).contains("gizli123"), "başlangıç satırı parolayı göstermemeli");
         assertTrue(c.describe(5).contains("seed=5"));
+    }
+
+    @Test
+    void port_verilmezse_hata_doner() {
+        ParseResult r = SimulatorConfig.parse(new String[0], Map.of());
+
+        assertTrue(r.errors().stream().anyMatch(e -> e.contains("--port verilmeli")), r.errors().toString());
     }
 }

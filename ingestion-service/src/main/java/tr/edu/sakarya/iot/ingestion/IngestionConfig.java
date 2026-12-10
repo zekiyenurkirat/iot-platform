@@ -42,7 +42,11 @@ public record IngestionConfig(
         List<String> errors = new ArrayList<>();
 
         String host = text(env, "MQTT_HOST", "localhost");
-        int port = integer(env, "MQTT_PORT", 1883, 1, 65535, errors);
+        // Varsayılan port yoktur: yanlış brokera bağlanmamak için port açıkça verilir (problem notları P10)
+        if (text(env, "MQTT_PORT", null) == null) {
+            errors.add("MQTT_PORT zorunlu (scripts/run-ingestion.ps1 .env'deki MQTT_HOST_PORT'u verir)");
+        }
+        int port = integer(env, "MQTT_PORT", 1, 1, 65535, errors);
         String username = text(env, MqttConnectionSettings.USERNAME_ENV, null);
         String password = text(env, MqttConnectionSettings.PASSWORD_ENV, null);
         MqttConnectionSettings mqtt = null;

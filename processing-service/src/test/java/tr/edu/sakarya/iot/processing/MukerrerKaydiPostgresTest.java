@@ -46,7 +46,7 @@ class MukerrerKaydiPostgresTest {
             throw new IllegalStateException(ENV_NAME + " '_test' ile bitmeli (gerçek veritabanına yazılmaz): " + name);
         }
         return new ProcessingConfig.DbSettings("localhost",
-                Integer.parseInt(System.getenv().getOrDefault("U7_TEST_DB_PORT", "5433")), name,
+                Integer.parseInt(java.util.Objects.requireNonNull(System.getenv("U7_TEST_DB_PORT"), "U7_TEST_DB_PORT verilmedi")), name,
                 System.getenv().getOrDefault("U7_TEST_DB_USER", "iot"), System.getenv("U7_TEST_DB_PASSWORD"));
     }
 

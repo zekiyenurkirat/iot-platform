@@ -10,10 +10,9 @@ services:
     image: eclipse-mosquitto:2
     container_name: iot-mosquitto
     ports:
-      # Host portu .env'deki MQTT_HOST_PORT'tan gelir (varsayılan 1883). Başka bir proje 1883'ü tutuyorsa değiştirin:
-      # bu makinede akilli-ev projesi 1883'ü tutuyor (docs/karsilasilan-problemler-notlari.md P10). Konteynerler birbirine
-      # her zaman iç portla (mosquitto:1883) bağlanır; bu ayar yalnızca bilgisayardan erişimi etkiler.
-      - "${MQTT_HOST_PORT:-1883}:1883"
+      # Bilgisayar portu .env'deki MQTT_HOST_PORT'tur; varsayılanı YOKTUR (eksikse compose hata verir). Bütün portlar
+      # yalnızca 127.0.0.1'e bağlanır: aynı ağdaki başka cihazlar erişemez.
+      - "127.0.0.1:${MQTT_HOST_PORT:?MQTT_HOST_PORT .env dosyasında tanımlı olmalı}:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       # Kalıcılık (oturumlar, kuyruklar): broker yeniden başlayınca kaybolmasın (mosquitto.conf, ADR-0006)
@@ -29,7 +28,7 @@ services:
     image: apache/kafka:3.9.1
     container_name: iot-kafka
     ports:
-      - "9092:9092"   # makineden (IDE'den) bağlanan servisler için
+      - "127.0.0.1:9092:9092"   # bilgisayardaki servisler için; ağdan erişilmez (Kafka'da kimlik doğrulama yok)
     environment:
       KAFKA_NODE_ID: 1
       # Sabit küme kimliği: disk yeniden açılışta tanınsın (farklı kimlik 'Invalid cluster.id' hatası verir).
@@ -78,13 +77,12 @@ services:
           --partitions 3 --replication-factor 1
     restart: "no"
 
-  # Veritabanı. Dışarıya açılan host portu .env'deki POSTGRES_HOST_PORT'tan gelir (varsayılan 5433: bilgisayarda yerel
-  # PostgreSQL 15 5432'yi kullanıyor). Bu makinede 5433'ü de akilli-ev projesi tutuyor; bkz. P10.
+  # Veritabanı. Bilgisayar portu .env'deki POSTGRES_HOST_PORT'tur; varsayılanı YOKTUR. Yalnızca 127.0.0.1'e bağlanır.
   postgres:
     image: postgres:16-alpine
     container_name: iot-postgres
     ports:
-      - "${POSTGRES_HOST_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:?POSTGRES_HOST_PORT .env dosyasında tanımlı olmalı}:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-iotdb}
       POSTGRES_USER: ${POSTGRES_USER:-iot}

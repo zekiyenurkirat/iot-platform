@@ -68,6 +68,9 @@ if ([string]::IsNullOrWhiteSpace($env:MQTT_PORT)) {
         }
     }
 }
+if ([string]::IsNullOrWhiteSpace($env:MQTT_PORT)) {
+    Stop-WithError "MQTT portu belli degil: .env'e MQTT_HOST_PORT yazin ya da MQTT_PORT ortam degiskenini verin"
+}
 
 # Ctrl+C servisi durdurur ama özet yazılıp java bitene kadar beklenir; çıkış kodu finally içinde iletilir
 try {

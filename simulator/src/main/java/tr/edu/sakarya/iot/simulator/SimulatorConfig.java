@@ -35,7 +35,6 @@ public record SimulatorConfig(
     public static final int DEFAULT_DEVICES = 10;
     public static final double DEFAULT_RATE = 10;
     public static final long DEFAULT_COUNT = 100;
-    public static final int DEFAULT_PORT = 1883;
     public static final int DEFAULT_DRAIN_SECONDS = 10;
 
     private static final Set<String> ALLOWED = Set.of("host", "port", "username", "devices", "rate", "count",
@@ -86,7 +85,11 @@ public record SimulatorConfig(
         if (!HOST.matcher(host).matches()) {
             errors.add("--host geçerli bir sunucu adı olmalı");
         }
-        int port = intValue(values, "port", DEFAULT_PORT, 1, 65_535, errors);
+        // Varsayılan port yoktur: yanlış brokera bağlanmamak için port açıkça verilir (problem notları P10)
+        if (!values.containsKey("port")) {
+            errors.add("--port verilmeli (scripts/run-simulator.ps1 .env'deki MQTT_HOST_PORT'u verir)");
+        }
+        int port = intValue(values, "port", 1, 1, 65_535, errors);
         int devices = intValue(values, "devices", DEFAULT_DEVICES, 1, 100_000, errors);
         double rate = doubleValue(values, "rate", DEFAULT_RATE, errors);
         if (values.containsKey("rate") && (rate <= 0 || rate > 1_000_000)) {
@@ -145,7 +148,7 @@ public record SimulatorConfig(
                 Kullanım: java -jar simulator-0.1.0-SNAPSHOT.jar [--ad=değer ...]
 
                   --host=localhost        MQTT sunucusu
-                  --port=1883             MQTT portu
+                  --port=N                MQTT portu (zorunlu; varsayılanı yok)
                   --username=ad           Kullanıcı adı (ya da MQTT_USERNAME ortam değişkeni)
                   --devices=10            Sanal sensör sayısı (tipler sırayla: sıcaklık, nem, titreşim)
                   --rate=10               Saniyedeki TOPLAM mesaj sayısı (mükerrerler dahil)

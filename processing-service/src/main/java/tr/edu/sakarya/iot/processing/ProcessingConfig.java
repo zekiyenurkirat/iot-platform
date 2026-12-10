@@ -60,9 +60,11 @@ public record ProcessingConfig(
         if (!host.matches("[A-Za-z0-9._-]{1,253}")) {
             errors.add("DB_HOST yalnızca harf, rakam, '.', '_' ve '-' içermeli");
         }
-        // Varsayılan 5433, docker-compose'daki varsayılan host portudur. Bu makinede başka bir proje 5433'ü tutabilir;
-        // scripts\run-processing.ps1 doğru portu .env'den (POSTGRES_HOST_PORT) okuyup verir (problem notları P10).
-        int port = integer(env, "DB_PORT", 5433, 1, 65535, errors);
+        // Varsayılan port yoktur: yanlış veritabanına bağlanmamak için port açıkça verilir (problem notları P10)
+        if (text(env, "DB_PORT", null) == null) {
+            errors.add("DB_PORT zorunlu (scripts/run-processing.ps1 .env'deki POSTGRES_HOST_PORT'u verir)");
+        }
+        int port = integer(env, "DB_PORT", 1, 1, 65535, errors);
         String name = text(env, "DB_NAME", "iotdb");
         if (!name.matches("[A-Za-z0-9_.-]{1,63}")) {
             errors.add("DB_NAME yalnızca harf, rakam, '.', '_' ve '-' içermeli");

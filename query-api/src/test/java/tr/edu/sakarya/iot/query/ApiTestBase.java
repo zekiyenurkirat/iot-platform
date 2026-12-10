@@ -27,6 +27,7 @@ import tr.edu.sakarya.iot.query.threshold.ThresholdRepository;
  * gerekmez: bağlantı havuzu ilk sorguya kadar bağlanmaz. Parola ve anahtar yalnızca test değerleridir.
  */
 @SpringBootTest(properties = {
+        "DB_PORT=1",
         "spring.datasource.password=yalnizca-test",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 @AutoConfigureMockMvc

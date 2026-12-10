@@ -16,6 +16,7 @@ class IngestionConfigTest {
 
     private static ParseResult parse(String... keyValues) {
         Map<String, String> env = new HashMap<>();
+        env.put("MQTT_PORT", "1883");   // zorunlu; testlerde açıkça verilir
         for (int i = 0; i < keyValues.length; i += 2) {
             env.put(keyValues[i], keyValues[i + 1]);
         }
@@ -112,5 +113,13 @@ class IngestionConfigTest {
         ParseResult r = parse("MQTT_USERNAME", "alim", "MQTT_PASSWORD", "cok-gizli-parola-987", "MQTT_PORT", "x");
 
         assertFalse(String.join("|", r.errors()).contains("cok-gizli-parola-987"));
+    }
+
+    @Test
+    void mqtt_port_verilmezse_servis_baslamaz() {
+        ParseResult r = IngestionConfig.fromEnv(Map.of());
+
+        assertFalse(r.ok());
+        assertTrue(r.errors().stream().anyMatch(e -> e.contains("MQTT_PORT zorunlu")), r.errors().toString());
     }
 }

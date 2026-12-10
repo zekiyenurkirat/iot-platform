@@ -22,6 +22,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
  * bağlanılamamalı (U9'a kadar trafik şifresiz).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "DB_PORT=1",
         "spring.datasource.password=yalnizca-test",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 class ListenAddressTest {

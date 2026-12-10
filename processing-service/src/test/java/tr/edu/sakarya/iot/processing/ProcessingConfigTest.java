@@ -13,6 +13,7 @@ class ProcessingConfigTest {
     private static Map<String, String> envWithPassword() {
         Map<String, String> env = new HashMap<>();
         env.put("DB_PASSWORD", "test-parolasi-1");
+        env.put("DB_PORT", "5499");
         return env;
     }
 
@@ -23,7 +24,7 @@ class ProcessingConfigTest {
         assertTrue(r.ok(), r.errors().toString());
         ProcessingConfig c = r.config();
         assertEquals("localhost", c.db().host());
-        assertEquals(5433, c.db().port());
+        assertEquals(5499, c.db().port());
         assertEquals("iotdb", c.db().name());
         assertEquals("iot", c.db().user());
         assertEquals("localhost:9092", c.kafkaBootstrapServers());
@@ -31,7 +32,7 @@ class ProcessingConfigTest {
         assertEquals("iot-processing", c.groupId());
         assertEquals("earliest", c.offsetReset());
         assertEquals(500, c.maxPollRecords());
-        assertEquals("jdbc:postgresql://localhost:5433/iotdb", c.db().jdbcUrl());
+        assertEquals("jdbc:postgresql://localhost:5499/iotdb", c.db().jdbcUrl());
     }
 
     @Test
@@ -95,6 +96,14 @@ class ProcessingConfigTest {
         Map<String, String> env = envWithPassword();
         env.put("DB_PORT", "  ");
 
-        assertEquals(5433, ProcessingConfig.fromEnv(env).config().db().port());
+        assertFalse(ProcessingConfig.fromEnv(env).ok(), "boş port verilmemiş sayılır: varsayılan yoktur");
+    }
+
+    @Test
+    void db_port_verilmezse_servis_baslamaz() {
+        ProcessingConfig.ParseResult r = ProcessingConfig.fromEnv(Map.of("DB_PASSWORD", "test-parolasi-1"));
+
+        assertFalse(r.ok());
+        assertTrue(r.errors().stream().anyMatch(e -> e.contains("DB_PORT zorunlu")), r.errors().toString());
     }
 }

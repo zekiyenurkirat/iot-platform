@@ -59,6 +59,9 @@ if (-not ($simulatorArgs | Where-Object { $_ -like '--port=*' })) {
         }
     }
 }
+if (-not ($simulatorArgs | Where-Object { $_ -like '--port=*' })) {
+    Stop-WithError "MQTT portu belli degil: .env'e MQTT_HOST_PORT yazin ya da --port=N verin"
+}
 
 # Ctrl+C betiği durdurur ama java özeti yazıp bitene kadar beklenir; çıkış kodu finally içinde iletilir,
 # yoksa Ctrl+C'de "exit" satırına hiç varılmaz ve kod kaybolur.
