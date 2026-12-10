@@ -14,6 +14,17 @@
   background: var(--page);
 }
 
+/* Geniş ekran ve projeksiyon: yazı büyür, içerik ortada sınırlı genişlikte kalır */
+:root {
+  --content-width: 76rem;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    font-size: 21px;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -37,7 +48,7 @@ header {
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
-  padding: 0.9rem 1.5rem;
+  padding: 0.9rem max(1.5rem, calc((100% - var(--content-width)) / 2 + 1.5rem));
   background: var(--surface);
   border-bottom: 2px solid var(--border);
 }
@@ -51,6 +62,8 @@ header {
 }
 
 main {
+  max-width: var(--content-width);
+  margin: 0 auto;
   padding: 1.25rem 1.5rem 2rem;
 }
 
@@ -119,7 +132,7 @@ main.stale .panel {
 .card-note {
   margin-top: 0.25rem !important;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 
 .filters {
@@ -212,6 +225,7 @@ input {
 table {
   width: 100%;
   border-collapse: collapse;
+  font-size: 1.15rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -227,14 +241,19 @@ th {
   border-bottom: 2px solid #7b828d;
 }
 
+td:first-child {
+  white-space: nowrap; /* tarih ve saat iki satıra bölünmesin */
+}
+
 .mono,
 .payload {
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 
 .payload {
   display: block;
+  min-width: 9rem;
   max-width: 28rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -284,3 +303,55 @@ th {
   border: 1px solid #b7791f;
   border-radius: 6px;
 }
+
+/* Alçak ekran (ör. 1280 x 720 projeksiyon): kartlar sıkışır, tablodan daha çok satır görünür; yazı küçülmez */
+@media (max-height: 820px) {
+  header {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+
+  main {
+    padding-top: 0.6rem;
+  }
+
+  .card {
+    padding-top: 0.4rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .card-value {
+    font-size: 3rem;
+  }
+
+  .card-delta,
+  .card-note {
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+
+  .filters {
+    margin: 0.5rem 0 0.35rem;
+  }
+
+  .tabs button {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .panel {
+    padding-top: 0.2rem;
+  }
+
+  .note {
+    margin: 0.2rem 0;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+}
+
