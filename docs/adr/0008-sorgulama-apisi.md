@@ -47,7 +47,7 @@ tanımlar.
 
 1. U9'a kadar **HTTP**: parola ve belirteç şifresiz taşınır; bu yüzden API yalnızca 127.0.0.1'i dinler. HTTPS U9'da.
 2. `SERVER_ADDRESS` ile ağa açılırsa HTTPS olmadan açılmış olur (betik uyarır).
-3. Girişte deneme sınırı / hesap kilitleme yok.
+3. Girişte deneme sınırı / hesap kilitleme yok. U9'da eklenecek: art arda yanlış girişte geçici engel.
 4. Belirteç iptali ve çıkış yok; süre dolana kadar geçerlidir.
 5. Veritabanı kullanıcısı sahibi `iot`'tur (en az yetkili rol U9'da).
 6. Sayfa numaralı sayfalamada veri akarken sayfalar kayabilir; `totalItems` için her istekte `count(*)` çalışır
