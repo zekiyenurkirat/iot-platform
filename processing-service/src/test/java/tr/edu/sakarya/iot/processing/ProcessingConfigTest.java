@@ -26,7 +26,7 @@ class ProcessingConfigTest {
         assertEquals("localhost", c.db().host());
         assertEquals(5499, c.db().port());
         assertEquals("iotdb", c.db().name());
-        assertEquals("iot", c.db().user());
+        assertEquals("iot_processing", c.db().user());
         assertEquals("localhost:9092", c.kafkaBootstrapServers());
         assertEquals("sensor.readings", c.kafkaTopic());
         assertEquals("iot-processing", c.groupId());

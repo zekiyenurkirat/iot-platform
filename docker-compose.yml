@@ -135,20 +135,41 @@ services:
       timeout: 5s
       retries: 10
 
-  # Tek seferlik iş: db/migration altındaki göçleri (V1 tablolar, V2 eşikler, V3 kullanıcılar, V4 reddedilen mesajlar) uygular, sonra kapanır.
+  # Tek seferlik iş: servis rollerini (en az yetki) oluşturur/parolalarını yeniler ve tablo sahipliğini iot_flyway'e
+  # devreder; göçlerden önce çalışır. Süper kullanıcıyı yalnızca bu iş kullanır (db/roller.sql).
+  db-roles:
+    image: postgres:16-alpine
+    container_name: iot-db-roles
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["psql"]
+    command: ["-q", "-h", "postgres", "-f", "/db/roller.sql"]
+    environment:
+      PGUSER: ${POSTGRES_USER:-iot}
+      PGDATABASE: ${POSTGRES_DB:-iotdb}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlı olmalı}
+      DB_FLYWAY_PASSWORD: ${DB_FLYWAY_PASSWORD:?DB_FLYWAY_PASSWORD .env dosyasında tanımlı olmalı}
+      DB_PROCESSING_PASSWORD: ${DB_PROCESSING_PASSWORD:?DB_PROCESSING_PASSWORD .env dosyasında tanımlı olmalı}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?DB_API_PASSWORD .env dosyasında tanımlı olmalı}
+    volumes:
+      - ./db/roller.sql:/db/roller.sql:ro
+    restart: "no"
+
+  # Tek seferlik iş: db/migration altındaki göçleri (tablolar, eşikler, kullanıcılar, ret, mükerrer, yetkiler) uygular, sonra kapanır.
   # Göçü yalnızca bu iş çalıştırır; servisler çalıştırmaz. Tekrar çalışırsa yapılacak göç olmadığını söyler.
   # Servisler bunu 'depends_on: flyway: condition: service_completed_successfully' ile bekleyecek.
   flyway:
     image: flyway/flyway:12.4.0-alpine
     container_name: iot-flyway
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
     command: migrate
     environment:
       FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-iotdb}
-      FLYWAY_USER: ${POSTGRES_USER:-iot}
-      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlı olmalı}
+      FLYWAY_USER: iot_flyway
+      FLYWAY_PASSWORD: ${DB_FLYWAY_PASSWORD:?DB_FLYWAY_PASSWORD .env dosyasında tanımlı olmalı}
       FLYWAY_LOCATIONS: filesystem:/flyway/sql
       # V3 göçündeki ${admin_password} ve ${viewer_password} yer tutucuları (boşsa compose hata verir)
       FLYWAY_PLACEHOLDERS_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD .env dosyasında tanımlı olmalı}

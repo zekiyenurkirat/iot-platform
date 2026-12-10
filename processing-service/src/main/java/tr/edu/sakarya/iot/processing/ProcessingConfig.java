@@ -69,7 +69,7 @@ public record ProcessingConfig(
         if (!name.matches("[A-Za-z0-9_.-]{1,63}")) {
             errors.add("DB_NAME yalnızca harf, rakam, '.', '_' ve '-' içermeli");
         }
-        String user = text(env, "DB_USER", "iot");
+        String user = text(env, "DB_USER", "iot_processing");   // en az yetkili rol (V6)
         String password = text(env, "DB_PASSWORD", null);
         if (password == null) {
             errors.add("DB_PASSWORD zorunlu (ortam değişkeni olarak verilmeli)");

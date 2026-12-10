@@ -53,7 +53,7 @@ class PostgresEszamanlilikTest {
             throw new IllegalStateException("U7_TEST_DB_PASSWORD verilmedi");
         }
         int port = Integer.parseInt(java.util.Objects.requireNonNull(System.getenv("U7_TEST_DB_PORT"), "U7_TEST_DB_PORT verilmedi"));
-        String user = System.getenv().getOrDefault("U7_TEST_DB_USER", "iot");
+        String user = System.getenv().getOrDefault("U7_TEST_DB_USER", "iot_processing");
         return new ProcessingConfig.DbSettings("localhost", port, name, user, password);
     }
 

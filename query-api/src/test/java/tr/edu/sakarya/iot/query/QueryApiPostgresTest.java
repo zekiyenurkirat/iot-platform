@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(properties = {
         // Yedek değerler yalnızca test atlanırken bağlamın yüklenebilmesi içindir (port 1: bağlanılacak bir şey yok)
         "spring.datasource.url=jdbc:postgresql://localhost:${U8_TEST_DB_PORT:1}/${U8_TEST_DB_NAME:yok_test}",
-        "spring.datasource.username=${U8_TEST_DB_USER:iot}",
+        "spring.datasource.username=${U8_TEST_DB_USER:iot_api}",
         "spring.datasource.password=${U8_TEST_DB_PASSWORD}",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 @AutoConfigureMockMvc
@@ -41,7 +42,6 @@ class QueryApiPostgresTest {
 
     @Autowired
     private MockMvc mvc;
-    @Autowired
     private JdbcClient jdbc;
     @Autowired
     private JsonMapper json;
@@ -55,6 +55,10 @@ class QueryApiPostgresTest {
         if (database == null || !database.endsWith("_test")) {
             throw new IllegalStateException(ENV + " '_test' ile bitmeli (gerçek veritabanına yazılmaz): " + database);
         }
+        // Deneme verisi yönetici bağlantısıyla yazılır; uygulama en az yetkili iot_api ile çalışır (yetkiler de sınanır)
+        jdbc = JdbcClient.create(new DriverManagerDataSource(environment.getProperty("spring.datasource.url"),
+                environment.getRequiredProperty("U8_TEST_DB_ADMIN_USER"),
+                environment.getRequiredProperty("U8_TEST_DB_ADMIN_PASSWORD")));
         String run = UUID.randomUUID().toString().substring(0, 8);
         String password = "Parola" + UUID.randomUUID().toString().replace("-", "");
         String admin = "u8-admin-" + run;

@@ -47,7 +47,7 @@ class MukerrerKaydiPostgresTest {
         }
         return new ProcessingConfig.DbSettings("localhost",
                 Integer.parseInt(java.util.Objects.requireNonNull(System.getenv("U7_TEST_DB_PORT"), "U7_TEST_DB_PORT verilmedi")), name,
-                System.getenv().getOrDefault("U7_TEST_DB_USER", "iot"), System.getenv("U7_TEST_DB_PASSWORD"));
+                System.getenv().getOrDefault("U7_TEST_DB_USER", "iot_processing"), System.getenv("U7_TEST_DB_PASSWORD"));
     }
 
     private SensorReading reading(UUID eventId) {
