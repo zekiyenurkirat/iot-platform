@@ -74,6 +74,11 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <configuration>
                         <argLine>"-Djdk.net.unixdomain.tmpdir=${project.build.directory}"</argLine>
+                        <!-- Testcontainers'ın temizlik yardımcısı Ryuk kapalı: portunu bütün ağ arayüzlerine açıyor ve
+                             kimlik sormuyor (ADR-0012). Test kapsayıcıları JVM kapanırken silinir. -->
+                        <environmentVariables>
+                            <TESTCONTAINERS_RYUK_DISABLED>true</TESTCONTAINERS_RYUK_DISABLED>
+                        </environmentVariables>
                     </configuration>
                 </plugin>
             </plugins>

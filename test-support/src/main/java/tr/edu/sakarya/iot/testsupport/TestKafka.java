@@ -21,6 +21,7 @@ public final class TestKafka {
     private final KafkaContainer container;
 
     private TestKafka() {
+        Containers.requireRyukDisabled();
         container = new KafkaContainer("apache/kafka:3.9.1")
                 .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
                 .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx512m")

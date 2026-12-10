@@ -20,6 +20,7 @@ public final class TestMosquitto {
     private final GenericContainer<?> container;
 
     private TestMosquitto() {
+        Containers.requireRyukDisabled();
         Path root = Containers.projectRoot();
         // docker-compose'daki başlatma komutunun karşılığı; parola dosyası burada üretilir
         String start = "install -d -o mosquitto -g mosquitto -m 700 /mosquitto/run"

@@ -34,6 +34,7 @@ public final class TestPostgres {
     private final PostgreSQLContainer container;
 
     private TestPostgres() {
+        Containers.requireRyukDisabled();
         container = new PostgreSQLContainer("postgres:16-alpine")
                 .withDatabaseName(DATABASE)
                 .withUsername(ADMIN_USER)

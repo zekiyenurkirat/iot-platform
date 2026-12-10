@@ -23,6 +23,17 @@ public final class Containers {
                 new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(containerPort)));
     }
 
+    /**
+     * Kapsayıcı açmadan önce çağrılır. Ryuk açık olsaydı portu bütün ağ arayüzlerinde, kimlik sormadan dinlerdi
+     * (ADR-0012). Maven ayarı kök POM'dadır; testi IDE'den çalıştırırken aynı değişken elle verilmelidir.
+     */
+    static void requireRyukDisabled() {
+        if (!"true".equalsIgnoreCase(System.getenv("TESTCONTAINERS_RYUK_DISABLED"))) {
+            throw new IllegalStateException("Testcontainers Ryuk açık olurdu: TESTCONTAINERS_RYUK_DISABLED=true verin "
+                    + "(mvnw ile çalıştırınca kök POM verir; IDE'de çalıştırma yapılandırmasına ekleyin). ADR-0012");
+        }
+    }
+
     /** Her çalıştırmada yeni parola: depoda ya da ayar dosyasında test parolası tutulmaz. */
     public static String randomPassword() {
         return "T" + UUID.randomUUID().toString().replace("-", "");
