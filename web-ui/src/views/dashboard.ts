@@ -1,0 +1,200 @@
+import { ApiError, type ApiClient } from "../api/client";
+import type { CauseFilter, Device, Stats } from "../api/types";
+import type { Session } from "../auth/session";
+import { startPoller } from "../refresh/poller";
+import { el } from "../ui/dom";
+import { CAUSE_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format";
+import { table } from "../ui/table";
+import { createCards } from "./cards";
+import { PAGE_SIZE, tabsFor, type Tab, type TabData, type TabQuery } from "./tabs";
+
+/** Cihaz listesi her turda değil, bu kadar turda bir yenilenir. */
+const DEVICE_REFRESH_EVERY = 10;
+
+export const MESSAGES = {
+  network: "API'ye ulaşılamıyor, yeniden deneniyor",
+  database: "Veritabanına ulaşılamıyor, yeniden deneniyor",
+  server: "Sunucu hatası, yeniden deneniyor",
+  forbidden: "Bu işlem için yetkiniz yok",
+  expired: "Oturum süresi doldu, yeniden giriş yapın",
+};
+
+export interface DashboardOptions {
+  client: ApiClient;
+  session: Session;
+  intervalMs: number;
+  now: () => number;
+  /** reason: giriş ekranında gösterilecek açıklama (kullanıcı kendisi çıktıysa yok). */
+  onLogout: (reason?: string) => void;
+}
+
+export interface Dashboard {
+  destroy(): void;
+}
+
+export function renderDashboard(root: HTMLElement, options: DashboardOptions): Dashboard {
+  const { client, session, now } = options;
+  const tabs = tabsFor(session.role);
+  const query: TabQuery = { deviceId: "", page: 0, cause: "TEKRAR_GONDERIM" };
+  let active: Tab = tabs[0];
+  let ticks = 0;
+  let destroyed = false;
+
+  const lastRefresh = el("span", { class: "last-refresh" }, "yükleniyor…");
+  const logoutButton = el("button", { type: "button", class: "button" }, "Çıkış");
+  const banner = el("div", { class: "banner", role: "alert" });
+  banner.hidden = true;
+  const cards = createCards();
+
+  const deviceSelect = el("select", { id: "device" }, el("option", { value: "" }, "Tüm cihazlar"));
+  const causeSelect = el(
+    "select",
+    { id: "cause" },
+    ...Object.entries(CAUSE_NAMES).map(([value, name]) => el("option", { value }, name)),
+    el("option", { value: "HEPSI" }, "Hepsi"),
+  );
+  const causeFilter = el("label", { class: "filter" }, "Neden ", causeSelect);
+  const tabButtons = tabs.map((tab) => el("button", { type: "button", role: "tab", "data-tab": tab.id }, tab.label));
+  const note = el("p", { class: "note" });
+  const content = el("div", { class: "tab-content" });
+  const previous = el("button", { type: "button", class: "button" }, "‹ Önceki");
+  const next = el("button", { type: "button", class: "button" }, "Sonraki ›");
+  const pageInfo = el("span", { class: "page-info" });
+  const pager = el("nav", { class: "pager", "aria-label": "Sayfalar" }, previous, pageInfo, next);
+
+  const main = el(
+    "main",
+    {},
+    cards.element,
+    el("div", { class: "filters" }, el("label", { class: "filter" }, "Cihaz ", deviceSelect), causeFilter),
+    el("div", { class: "tabs", role: "tablist" }, ...tabButtons),
+    el("section", { class: "panel", role: "tabpanel" }, note, content, pager),
+  );
+  root.replaceChildren(
+    el(
+      "header",
+      {},
+      el("h1", {}, "IoT İzleme Paneli"),
+      el(
+        "div",
+        { class: "session" },
+        el("span", {}, `${session.username} (${ROLE_NAMES[session.role]})`),
+        lastRefresh,
+        logoutButton,
+      ),
+    ),
+    banner,
+    main,
+  );
+
+  /** Seçili sekmeyi hazırlar; veri gelene kadar eski sekmenin satırları görünmez. */
+  function showActiveTab(): void {
+    for (const button of tabButtons) {
+      button.setAttribute("aria-selected", String(button.dataset.tab === active.id));
+    }
+    causeFilter.hidden = active.id !== "duplicates";
+    note.textContent = active.note ?? "";
+    content.replaceChildren(el("p", { class: "empty" }, "Yükleniyor…"));
+    pager.hidden = true;
+  }
+
+  function renderData(data: TabData): void {
+    content.replaceChildren(table(active.headers, data.rows, active.emptyText));
+    pager.hidden = data.totalItems === null;
+    if (data.totalItems !== null) {
+      const pages = Math.max(1, Math.ceil(data.totalItems / PAGE_SIZE));
+      pageInfo.textContent = `Sayfa ${query.page + 1} / ${formatCount(pages)} (toplam ${formatCount(data.totalItems)})`;
+      previous.disabled = query.page === 0;
+      next.disabled = query.page + 1 >= pages;
+    }
+  }
+
+  function renderDevices(devices: Device[]): void {
+    const selected = deviceSelect.value;
+    deviceSelect.replaceChildren(
+      el("option", { value: "" }, "Tüm cihazlar"),
+      ...devices.map((d) => el("option", { value: d.deviceId }, `${d.deviceId} (${SENSOR_NAMES[d.sensorType]})`)),
+    );
+    deviceSelect.value = selected;
+  }
+
+  function showProblem(message: string): void {
+    banner.textContent = `⚠ ${message}`;
+    banner.hidden = false;
+    main.classList.add("stale"); // eski değerler soluk gösterilir
+  }
+
+  async function refresh(): Promise<void> {
+    if (now() >= session.expiresAt) {
+      options.onLogout(MESSAGES.expired);
+      return;
+    }
+    const requested = JSON.stringify([active.id, query]);
+    try {
+      const [stats, data, devices] = await Promise.all([
+        client.get<Stats>("/api/stats"),
+        active.load(client, query),
+        ticks % DEVICE_REFRESH_EVERY === 0 ? client.get<Device[]>("/api/devices") : Promise.resolve(null),
+      ]);
+      if (destroyed) return;
+      ticks++;
+      cards.update(stats);
+      if (devices) renderDevices(devices);
+      // İstek sürerken sekme ya da filtre değiştiyse eski sonucu yazma
+      if (requested === JSON.stringify([active.id, query])) renderData(data);
+      banner.hidden = true;
+      main.classList.remove("stale");
+      lastRefresh.textContent = `son yenileme ${new Date(now()).toLocaleTimeString("tr-TR")}`;
+    } catch (error) {
+      if (destroyed) return;
+      const kind = error instanceof ApiError ? error.kind : "server";
+      if (kind === "unauthorized") {
+        options.onLogout(MESSAGES.expired);
+        return;
+      }
+      showProblem(MESSAGES[kind]);
+    }
+  }
+
+  showActiveTab();
+  const poller = startPoller(refresh, options.intervalMs);
+
+  function change(): void {
+    showActiveTab();
+    poller.now();
+  }
+
+  tabButtons.forEach((button, i) => {
+    button.addEventListener("click", () => {
+      active = tabs[i];
+      query.page = 0;
+      change();
+    });
+  });
+  deviceSelect.addEventListener("change", () => {
+    query.deviceId = deviceSelect.value;
+    query.page = 0;
+    change();
+  });
+  causeSelect.addEventListener("change", () => {
+    query.cause = causeSelect.value as CauseFilter;
+    query.page = 0;
+    change();
+  });
+  previous.addEventListener("click", () => {
+    query.page--;
+    change();
+  });
+  next.addEventListener("click", () => {
+    query.page++;
+    change();
+  });
+  logoutButton.addEventListener("click", () => options.onLogout());
+
+  return {
+    destroy() {
+      destroyed = true;
+      poller.stop();
+    },
+  };
+}

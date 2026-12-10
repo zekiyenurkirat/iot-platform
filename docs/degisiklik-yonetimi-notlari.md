@@ -242,3 +242,15 @@ Tablo 4.5'te aşağıdaki uç noktalar yok.
 
 **U8b (web arayüzü) için gereksinim:** "reddedilen" sayısı ve listesi ekranda "yalnızca işleme servisinin reddettikleri"
 açıklamasıyla gösterilir.
+
+## DY-13: Web arayüzü için yeni araçlar (U8b)
+
+**Raporda:** teknoloji listesi Java ekosistemidir; 2. rapor "grafik kullanıcı arayüzü bulunmaz" der (DY-10, U8b-1).
+
+| No | Karar | Gerekçe | Alternatif |
+| --- | --- | --- | --- |
+| U8b-2 | Node.js, TypeScript, Vite, Vitest ve jsdom eklendi (yalnızca geliştirme araçları; çalışma anında kütüphane yok) | Küçük, tiplenmiş ve testli bir panel | Çatılı arayüz (React); derlemesiz JavaScript |
+| U8b-3 | Arayüz API'den ayrı sunulur (`localhost:5173`, CORS) | API'de belirteçsiz yeni yol açmamak | API'nin statik dosya sunması |
+
+**3. raporda yapılacaklar:** teknoloji tablosuna araçlar, iş-zaman çizelgesine arayüz iş paketi, use-case diyagramına "paneli
+izle", ekran görüntüleri. 2. rapor tarihçe olarak değiştirilmez.

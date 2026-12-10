@@ -1,0 +1,357 @@
+/* Projeksiyon için: açık zemin, koyu yazı, büyük sayılar; tek vurgu rengi, uyarı için tek kırmızı. */
+:root {
+  --page: #f2f4f7;
+  --surface: #ffffff;
+  --text: #14171c;
+  --text-secondary: #454b55;
+  --border: #c9ced6;
+  --accent: #1a5fb4;
+  --critical: #b3261e;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--page);
+}
+
+/* Geniş ekran ve projeksiyon: yazı büyür, içerik ortada sınırlı genişlikte kalır */
+:root {
+  --content-width: 76rem;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    font-size: 21px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem max(1.5rem, calc((100% - var(--content-width)) / 2 + 1.5rem));
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+}
+
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+main {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.9rem 1.5rem;
+  background: var(--critical);
+  color: #ffffff;
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+main.stale .cards,
+main.stale .panel {
+  opacity: 0.55;
+}
+
+/* Dört kart tek sırada; dar pencerede 2 x 2 (3 + 1 dizilmesin) */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 1000px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 6px solid var(--accent);
+  border-radius: 8px;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.card p {
+  margin: 0;
+}
+
+.card-value {
+  font-size: clamp(2.8rem, 5vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.card-delta {
+  color: var(--text-secondary);
+}
+
+.card-delta.changed {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.card-note {
+  margin-top: 0.25rem !important;
+  color: var(--text-secondary);
+  font-size: 1rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 1.25rem 0 0.75rem;
+}
+
+.filter {
+  font-weight: 600;
+}
+
+select,
+input,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+select,
+input {
+  padding: 0.35rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid #7b828d;
+  border-radius: 6px;
+}
+
+.button {
+  padding: 0.4rem 1rem;
+  background: var(--surface);
+  border: 1px solid #7b828d;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 3px solid var(--accent);
+}
+
+.tabs button {
+  padding: 0.5rem 1.1rem;
+  background: #e3e7ec;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.panel {
+  padding: 0.75rem 1rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 0;
+}
+
+.note,
+.empty {
+  color: var(--text-secondary);
+}
+
+.note:empty {
+  display: none;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  border-bottom: 2px solid #7b828d;
+}
+
+td:first-child {
+  white-space: nowrap; /* tarih ve saat iki satıra bölünmesin */
+}
+
+.mono,
+.payload {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1rem;
+}
+
+.payload {
+  display: block;
+  min-width: 9rem;
+  max-width: 28rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+.login {
+  max-width: 26rem;
+  margin: 12vh auto;
+  padding: 2rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 6px solid var(--accent);
+  border-radius: 8px;
+}
+
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 1.25rem;
+}
+
+.login label {
+  font-weight: 600;
+}
+
+.login button {
+  margin-top: 0.9rem;
+}
+
+.form-error {
+  color: var(--critical);
+  font-weight: 700;
+}
+
+.notice {
+  padding: 0.5rem 0.75rem;
+  background: #fff3d6;
+  border: 1px solid #b7791f;
+  border-radius: 6px;
+}
+
+/* Alçak ekran (ör. 1280 x 720 projeksiyon): kartlar sıkışır, tablodan daha çok satır görünür; yazı küçülmez */
+@media (max-height: 820px) {
+  header {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+
+  main {
+    padding-top: 0.6rem;
+  }
+
+  .card {
+    padding-top: 0.4rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .card-value {
+    font-size: 3rem;
+  }
+
+  .card-delta,
+  .card-note {
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+
+  .filters {
+    margin: 0.5rem 0 0.35rem;
+  }
+
+  .tabs button {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .panel {
+    padding-top: 0.2rem;
+  }
+
+  .note {
+    margin: 0.2rem 0;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+}
+

@@ -2,6 +2,12 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.5
+
+### Eklendi
+- Web izleme paneli (`web-ui/`, sade TypeScript + Vite): giriş, özet kartları, son kaydedilen okumalar, alarmlar, engellenen mükerrerler, reddedilenler (yalnızca ADMIN), otomatik
+  yenileme ve kesinti uyarısı (U8b).
+
 ## v0.4
 
 ### Eklendi
