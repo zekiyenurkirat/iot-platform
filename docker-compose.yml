@@ -154,6 +154,9 @@ services:
       DB_API_PASSWORD: ${DB_API_PASSWORD:?DB_API_PASSWORD .env dosyasında tanımlı olmalı}
     volumes:
       - ./db/roller.sql:/db/roller.sql:ro
+    # postgres imajı veri dizinini VOLUME ilan eder; bu iş veri tutmaz. Bellekte bağlanmazsa adsız disk açılır.
+    tmpfs:
+      - /var/lib/postgresql/data
     restart: "no"
 
   # Tek seferlik iş: db/migration altındaki göçleri (tablolar, eşikler, kullanıcılar, ret, mükerrer, yetkiler) uygular, sonra kapanır.
