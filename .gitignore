@@ -20,6 +20,8 @@ CLAUDE.md
 certs/
 secrets/
 *.pem
+# İstisna: yalnızca testlerde kullanılan AÇIK sertifika (özel anahtarı atılmıştır)
+!**/src/test/resources/test-ca.pem
 *.key
 *.crt
 *.csr
