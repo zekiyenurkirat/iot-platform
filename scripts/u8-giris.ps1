@@ -43,6 +43,7 @@ catch {
     $kod = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { "baglanti yok" }
     Write-Host "Giris basarisiz ($kod)."
     if ($kod -eq 401) { Write-Host ".env'deki parola veritabanindakiyle ayni degil. Yeni parola: .\scripts\parola-ayarla.ps1 -Kullanici $Kullanici" }
+    elseif ($kod -eq 503) { Write-Host "API calisiyor ama veritabanina ulasamiyor. Kapsayicilar acik mi? docker compose up -d" }
     else { Write-Host "API calisiyor mu? .\scripts\run-query-api.ps1" }
     exit 1
 }
