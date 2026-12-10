@@ -2,7 +2,7 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
-## Yayımlanmamış
+## v0.6
 
 ### Eklendi
 - TLS: yerel CA (yalnızca localhost ve 127.0.0.1), MQTT 8883 (kullanıcı adı/parola, konu yetkisi), HTTPS API 8443 (U9).
@@ -12,6 +12,8 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 
 ### Değişti
 - Port varsayılanları kaldırıldı; yayımlanan portlar yalnızca 127.0.0.1. Şifresiz 1883 ve HTTP kapatıldı.
+- Kapsayıcıların boş klasörleri bellekte bağlanır; `down`/`up` artık adsız disk bırakmaz.
+- `u9-guvenlik-testleri.ps1` ve `u8-api-testleri.ps1`: `-IlkKalandaDur`.
 
 ## v0.5
 

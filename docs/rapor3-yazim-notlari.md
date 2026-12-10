@@ -245,4 +245,6 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   engellenen mükerrer 1.208 → 2.103 (+895), alarm 241 → 375 (+134).
 - E8: işleme servisi simülatör çalışırken Ctrl+C ile kapatıldı: alınan 4481 = kaydedilen 3466 + mükerrer 1015, denge 0,
   TEMİZ KAPANIŞ. Yeniden başlatınca LAG 0; veritabanında 25.495 satır (24.295 + 1.200), hepsi benzersiz `event_id`.
-- Görüntü notu: `72` ve `78` rapora girmeden kırpılmalı (yer imi çubuğu, DevTools yan paneli, Windows etkinleştirme yazısı).
+- Görüntü notu: `71`, `72`, `73`, `78` kırpıldı (yer imleri, DevTools yan paneli, Windows etkinleştirme yazısı; `71`'de yazı
+  boş zeminin üstü kapatılarak silindi). `78`'deki 2 konsol hatası tarayıcı eklentisinin mesajlaşma hatasıdır; kodumuzda
+  mesaj dinleyicisi yok.
