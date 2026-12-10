@@ -225,6 +225,24 @@ da veritabanına ulaşılamazsa üstte uyarı çıkar ve bağlantı gelince kalk
 
 Yaklaşık 150 saniye sürer; veritabanına gerçek satır ekler.
 
+## Otomatik testler (U10)
+
+Docker Desktop açık olmalı. Testler kendi tek kullanımlık PostgreSQL, Kafka ve Mosquitto kapsayıcılarını açar
+(Testcontainers); yığındaki veritabanına ve brokera bağlanmaz.
+
+```powershell
+.\mvnw.cmd -B test
+```
+
+Yalnızca birim testler (Docker gerekmez):
+
+```powershell
+.\mvnw.cmd -B test "-DexcludedGroups=entegrasyon"
+```
+
+İlk çalıştırmada `testcontainers/ryuk` imajı iner. Ryuk, testler sürerken portunu bütün ağ arayüzlerine açar (ADR-0012);
+güvenmediğiniz bir ağdayken entegrasyon testlerini çalıştırmayın.
+
 ## Klasörler
 
 `simulator/`, `ingestion-service/`, `processing-service/` ve `query-api/` çalışıyor; `load-tests/` henüz boş (sonraki adım).

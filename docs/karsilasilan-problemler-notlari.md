@@ -288,3 +288,22 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
 - **Belirti:** `u9-guvenlik-testleri.ps1`'in ağ bölümü "You cannot call a method on a null-valued expression" ile kesildi; 38 kontrolden 1'i KALDI, bölümün 3 kontrolü çalışmadı.
 - **Neden:** Yayımlanmamış portta `docker port` hiç çıktı vermez; Windows PowerShell 5.1'de `([string](...)).Trim()` boş değer üzerinde çağrıldı. Güvenlik açığı değil, betik hatası.
 - **Çözüm:** Çıktı `"$(...)".Trim()` ile metne çevrildi. İlk sonuç (`sonuc.txt`) kayıt olarak duruyor, yeniden çalıştırma ayrı dosyada.
+
+## P19. Test brokeri açılır açılmaz kapanıyordu (U10)
+
+- **Belirti:** Testcontainers "Container startup failed"; Mosquitto kapsayıcısı çıkış kodu 1.
+- **Neden:** `withCommand(String)` komutu boşluklardan böler; `sh -c` yalnızca ilk kelimeyi çalıştırdı.
+- **Çözüm:** Komut tek parça dizi olarak verildi.
+
+## P20. Eşzamanlılık testi yarış yapmıyordu (U10)
+
+- **Belirti:** İki servisli testte bütün satırları hep tek servis yazdı (0 + 600).
+- **Neden:** İkinci servis gruba geç katılıp birikimi sonradan okuyordu; sonuç doğruydu ama yarış yoktu.
+- **Çözüm:** İki servis de bölümlerini aldıktan sonra mesaj gönderiliyor; üç denemede yaklaşık yarı yarıya paylaşıldı.
+
+## P21. Ryuk portu ağa açık ve kimlik sormuyor (U10)
+
+- **Belirti:** Test sırasında `testcontainers/ryuk` `0.0.0.0` ve `[::]` üzerinde yayımlanıyor.
+- **Etkisi:** Aynı ağdan erişebilen biri kendi süzgecini göndererek kapsayıcı ya da disk sildirebilir (denenmedi; yalnızca
+  bağlantının kimliksiz kabul edildiği, hiçbir şeye uymayan süzgeçle görüldü).
+- **Durum:** Karar bekliyor (Ryuk'u kapatmak ya da sınırlama olarak yazmak).

@@ -253,3 +253,11 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   sütun `timestamptz`'dir ve servisler UTC çalışır.
 - Dikkat: `86`'daki klasör boyutları mesaj hacmi **değildir**. Kafka etkin parçanın dizin dosyalarını önceden ayırır (tek
   mesajlık `test.bozuk-*` klasörleri de yaklaşık 20 MB görünür). Raporda "21 MB veri tutuluyor" denmemeli.
+
+## U10: otomatik testler (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0012-otomatik-testler.md`; farklar: DY-15; bozma denemeleri: `test-results/12-u10-mutasyon-denemeleri.md`.
+- Sayılar: 463 test, 0 hata, 0 atlanan; 26'sı kapsayıcılı entegrasyon testi. Süre 56 sn → 128 sn (tek ölçüm).
+- T-D'nin eksikleri kapandı: gecikmeli mükerrer (Y3) ve tam yolda iki servis yarışı (Y4) artık otomatik.
+- Dikkat: "Docker kapalıyken testler kalır" denenmedi; "Testcontainers hiçbir port açmaz" yazılmamalı (Ryuk).
+- Kanıt: [YAPILACAK] `mvn test` özeti ekran görüntüsü (öğrenci çalıştıracak).
