@@ -53,3 +53,7 @@ tanımlar.
 6. Sayfa numaralı sayfalamada veri akarken sayfalar kayabilir; `totalItems` için her istekte `count(*)` çalışır
    (büyük tabloda maliyeti ölçülmedi).
 7. Swagger UI varsayılan olarak açıktır; gerçek kurulumda kapatılmalıdır.
+8. Spring Security 7, `GET /.well-known/oauth-protected-resource` adresini (RFC 9728 koruma bilgisi) **belirteçsiz** olarak
+   kendiliğinden yayımlar; bu, "geri kalan her yol kapalı" kuralının dışındadır. Dönen bilgi API'nin adresi ve belirtecin
+   başlıkta taşındığıdır; varsayılan `tls_client_certificate_bound_access_tokens: true` alanı bu projede **doğru değildir**
+   (sertifikaya bağlı belirteç kullanılmıyor). U9'da (güvenlik adımı) ele alınacak.
