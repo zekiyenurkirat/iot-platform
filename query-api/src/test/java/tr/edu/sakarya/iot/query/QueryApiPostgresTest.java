@@ -87,6 +87,33 @@ class QueryApiPostgresTest {
         assertEquals(first.toString(), alarms.get("items").get(0).get("eventId").stringValue());
         assertEquals(true, read("/api/devices", bearer).toString().contains(device));
 
+        // V5: engellenen mükerrerler, sayılar ve reddedilenler (gerçek SQL)
+        JsonNode before = read("/api/stats", bearer);
+        String topic = "u8-" + run;
+        for (String cause : new String[] {"TEKRAR_GONDERIM", "YENIDEN_OKUMA"}) {
+            jdbc.sql("INSERT INTO duplicate_events (event_id, device_id, cause, topic, kafka_partition, kafka_offset, "
+                            + "kafka_timestamp) VALUES (:e, :d, :c, :t, 0, :o, now())")
+                    .param("e", first).param("d", device).param("c", cause).param("t", topic)
+                    .param("o", cause.length()).update();
+        }
+        jdbc.sql("INSERT INTO rejected_messages (topic, kafka_partition, kafka_offset, reason, payload, kafka_timestamp) "
+                        + "VALUES (:t, 0, 1, 'deneme nedeni', '{bozuk', now())")
+                .param("t", topic).update();
+        JsonNode duplicates = read("/api/duplicates?deviceId=" + device, bearer);
+        assertEquals(1, duplicates.get("totalItems").longValue(), "varsayılan yalnızca TEKRAR_GONDERIM");
+        assertEquals("TEKRAR_GONDERIM", duplicates.get("items").get(0).get("cause").stringValue());
+        assertEquals(90, duplicates.get("items").get(0).get("value").doubleValue(), "asıl okumanın değeri");
+        assertEquals(2, read("/api/duplicates?cause=HEPSI&deviceId=" + device, bearer).get("totalItems").longValue());
+        JsonNode after = read("/api/stats", bearer);
+        assertEquals(before.get("blockedDuplicates").longValue() + 1, after.get("blockedDuplicates").longValue());
+        assertEquals(before.get("duplicatesByCause").get("YENIDEN_OKUMA").longValue() + 1,
+                after.get("duplicatesByCause").get("YENIDEN_OKUMA").longValue());
+        assertEquals(before.get("rejectedByProcessingService").longValue() + 1,
+                after.get("rejectedByProcessingService").longValue());
+        JsonNode rejected = read("/api/rejected-messages?size=1", bearer).get("items").get(0);
+        assertEquals(topic, rejected.get("topic").stringValue());
+        assertEquals("deneme nedeni", rejected.get("reason").stringValue());
+
         JsonNode thresholds = read("/api/thresholds", bearer);
         assertEquals(3, thresholds.size());
         // Mevcut değerleri geri yazar: davranış değişmez
@@ -101,7 +128,7 @@ class QueryApiPostgresTest {
                         .content("{\"minValue\":" + temperature.get("minValue").doubleValue() + ",\"maxValue\":"
                                 + temperature.get("maxValue").doubleValue() + "}"))
                 .andExpect(status().isOk());
-        System.out.println("U8-DB | giris (pgcrypto ozeti + Spring BCrypt), son deger, son kaydedilen, sayfa, alarm, esik: tamam");
+        System.out.println("U8-DB | giris (pgcrypto ozeti + Spring BCrypt), son deger, son kaydedilen, sayfa, alarm, mukerrer, sayilar, ret, esik: tamam");
     }
 
     private JsonNode read(String path, String bearer) throws Exception {

@@ -57,6 +57,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/thresholds/**").hasRole("ADMIN")
+                        .requestMatchers("/api/rejected-messages/**").hasRole("ADMIN")   // ham mesaj gövdesi içerir
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "VIEWER")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server

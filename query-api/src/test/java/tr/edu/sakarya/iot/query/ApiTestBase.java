@@ -16,7 +16,10 @@ import tr.edu.sakarya.iot.query.auth.TokenService;
 import tr.edu.sakarya.iot.query.auth.UserRepository;
 import tr.edu.sakarya.iot.query.config.JwtConfig;
 import tr.edu.sakarya.iot.query.device.DeviceRepository;
+import tr.edu.sakarya.iot.query.duplicate.DuplicateRepository;
 import tr.edu.sakarya.iot.query.reading.ReadingRepository;
+import tr.edu.sakarya.iot.query.rejected.RejectedMessageRepository;
+import tr.edu.sakarya.iot.query.stats.StatsRepository;
 import tr.edu.sakarya.iot.query.threshold.ThresholdRepository;
 
 /**
@@ -46,6 +49,12 @@ public abstract class ApiTestBase {
     protected AlarmRepository alarms;
     @MockitoBean
     protected ThresholdRepository thresholds;
+    @MockitoBean
+    protected DuplicateRepository duplicates;
+    @MockitoBean
+    protected StatsRepository stats;
+    @MockitoBean
+    protected RejectedMessageRepository rejectedMessages;
 
     protected String viewer() {
         return "Bearer " + tokens.issue("viewer", "VIEWER");
