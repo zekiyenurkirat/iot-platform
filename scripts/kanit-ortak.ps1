@@ -269,8 +269,8 @@ function Baslat-Isleme([string]$logAdi, [string]$konu = $ANA_KONU, [string]$grup
     $jvm = @("-Xmx256m", "-Duser.timezone=UTC", "-Dstderr.encoding=UTF-8", "-Djdk.net.unixdomain.tmpdir=$($script:soketKlasoru)",
         "-Dorg.slf4j.simpleLogger.logFile=$log", "-Dorg.slf4j.simpleLogger.log.org.apache.kafka=info")
     $ortam = @{
-        DB_HOST = "localhost"; DB_PORT = $script:pgPort; DB_NAME = $script:pgAdi; DB_USER = $script:pgKullanici
-        DB_PASSWORD = $script:pgParola; KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"; KAFKA_TOPIC = $konu
+        DB_HOST = "localhost"; DB_PORT = $script:pgPort; DB_NAME = $script:pgAdi; DB_USER = "iot_processing"
+        DB_PASSWORD = $script:islemeParola; KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"; KAFKA_TOPIC = $konu
         PROCESSING_GROUP_ID = $grup; PROCESSING_OFFSET_RESET = "earliest"; PROCESSING_STATS_INTERVAL_SECONDS = "1"
     }
     $c = Baslat-Java $jvm $script:islemeJar @() $ortam
@@ -298,13 +298,14 @@ function Ana-Servis([string]$logAdi = "ana-servis.log") {
 
 function Baslat-Simulator([string[]]$argumanlar, [string]$ozetAdi, [switch]$Tani) {
     $ozet = Join-Path $logKlasoru $ozetAdi
-    $tum = @("--host=localhost", "--port=$($script:mqttPort)", "--devices=10", "--summary-file=$ozet") + $argumanlar
+    $tum = @("--host=localhost", "--port=$($script:mqttPort)", "--username=simulator", "--cafile=$($script:caDosyasi)",
+        "--devices=10", "--summary-file=$ozet") + $argumanlar
     Yaz ("  simülatör: " + ($argumanlar -join " "))
     $jvm = @("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
     # Tanı: Paho'nun kendi günlüğü stderr'e açılır; bağlantı hatasının ALTINDAKİ Java istisnası görünür (yalnızca az mesajlı çalıştırmada)
     if ($Tani) { $jvm += "-Djava.util.logging.config.file=$($script:soketKlasoru)\paho-gunluk.properties" }
     $baslama = (Get-Date).ToUniversalTime()
-    $c = Baslat-Java $jvm $script:simulatorJar $tum @{}
+    $c = Baslat-Java $jvm $script:simulatorJar $tum @{ MQTT_PASSWORD = $script:simParola }
     $c.Log = $ozet
     $c | Add-Member -NotePropertyName Basladi -NotePropertyValue $baslama
     return $c
@@ -404,8 +405,16 @@ function On-Kontrol {
     $script:pgAdi = Oku-Env "POSTGRES_DB"
     $script:pgKullanici = Oku-Env "POSTGRES_USER"
     $script:pgParola = Oku-Env "POSTGRES_PASSWORD"
+    $script:simParola = Oku-Env "MQTT_SIMULATOR_PASSWORD"
+    $script:islemeParola = Oku-Env "DB_PROCESSING_PASSWORD"
+    $script:caDosyasi = Join-Path $kok "certs\ca.crt"
+    if (-not (Test-Path -LiteralPath $script:caDosyasi)) { throw "certs\ca.crt yok. Önce: .\scripts\generate-certs.ps1" }
+    # Sızıntı denetimi: .env'deki bütün parola ve anahtarlar
+    $script:gizliler = @(Get-Content -LiteralPath (Join-Path $kok ".env") -Encoding UTF8 | Where-Object { $_ -cmatch '^[A-Z0-9_]*(PASSWORD|SECRET)=' } |
+            ForEach-Object { ($_ -split '=', 2)[1].Trim().Trim('"').Trim("'") } | Where-Object { $_ })
     foreach ($x in @(@("MQTT_HOST_PORT", $script:mqttPort), @("POSTGRES_HOST_PORT", $script:pgPort), @("POSTGRES_DB", $script:pgAdi),
-            @("POSTGRES_USER", $script:pgKullanici), @("POSTGRES_PASSWORD", $script:pgParola))) {
+            @("POSTGRES_USER", $script:pgKullanici), @("POSTGRES_PASSWORD", $script:pgParola),
+            @("MQTT_SIMULATOR_PASSWORD", $script:simParola), @("DB_PROCESSING_PASSWORD", $script:islemeParola))) {
         if ([string]::IsNullOrWhiteSpace($x[1])) { throw ".env içinde $($x[0]) yok ya da boş." }
     }
     Yaz "  .env okundu (parola gösterilmez). MQTT portu $($script:mqttPort), PostgreSQL portu $($script:pgPort)"
@@ -413,13 +422,13 @@ function On-Kontrol {
     foreach ($k in @("iot-mosquitto", "iot-kafka", "iot-postgres")) {
         if (-not (Saglikli $k)) { throw "$k çalışmıyor ya da sağlıklı değil. Önce: docker compose up -d" }
     }
-    if (-not ((docker port iot-mosquitto 1883/tcp 2>$null) -match ":$($script:mqttPort)$")) { throw "iot-mosquitto $($script:mqttPort) portunda yayımlanmamış." }
+    if (-not ((docker port iot-mosquitto 8883/tcp 2>$null) -match ":$($script:mqttPort)$")) { throw "iot-mosquitto $($script:mqttPort) portunda yayımlanmamış." }
     if (-not ((docker port iot-postgres 5432/tcp 2>$null) -match ":$($script:pgPort)$")) { throw "iot-postgres $($script:pgPort) portunda yayımlanmamış." }
     Yaz "  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı"
 
     $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
-    if ($surum -lt 5) { throw "V5 göçü uygulanmamış (şema sürümü $surum). İşleme servisi V5 ister: docker compose up -d" }
-    Yaz "  veritabanı şeması sürüm $surum (V5 uygulanmış)"
+    if ($surum -lt 6) { throw "V6 göçü uygulanmamış (şema sürümü $surum). İşleme servisi V6 ister: docker compose up -d" }
+    Yaz "  veritabanı şeması sürüm $surum (V6 uygulanmış)"
 
     if ($script:alimGerekli) {
         $alim = @(Surecler 'ingestion-service-[^\\/" ]*\.jar')

@@ -21,12 +21,15 @@
 .EXAMPLE
   .\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
 #>
-param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "http://127.0.0.1:8080",
+param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "https://127.0.0.1:8443",
     [string]$Veritabani = "",   # yalnızca deneme için: API başka bir veritabanına bağlıysa karşılaştırma da ondan yapılır
     [string]$Kapsayici = "")    # yalnızca deneme için: -Veritabani'nin bulunduğu PostgreSQL kapsayıcısı
 
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
-$logKlasoru = Join-Path $kok "docs\test-results\u8-loglar"
+# U9 (HTTPS) sonrası sonuçlar ayrı klasöre; eski U8 kanıtlarının üzerine yazılmaz
+$logKlasoru = Join-Path $kok "docs\test-results\u8-loglar\v9-sonrasi"
+# PowerShell 5.1 eski TLS sürümleriyle başlayabilir. Sertifika doğrulaması KAPATILMAZ: CA Windows güven deposunda olmalı.
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $TEST_VERITABANI = "iotdb_test"
 
 # ------------------------------------------------------------------ HTTP
@@ -45,7 +48,7 @@ function Istek([string]$yontem, [string]$yol, [string]$belirtec = "", [string]$g
     }
     try { $y = $r.GetResponse() }
     catch [System.Net.WebException] {
-        if ($null -eq $_.Exception.Response) { throw "API'ye ulaşılamadı ($Adres): $($_.Exception.Message)" }
+        if ($null -eq $_.Exception.Response) { throw "API'ye ulaşılamadı ($Adres): $($_.Exception.Message) (güven hatasıysa: README, CA ekleme)" }
         $y = $_.Exception.Response
     }
     $okuyucu = New-Object System.IO.StreamReader($y.GetResponseStream(), [System.Text.Encoding]::UTF8)
@@ -76,9 +79,13 @@ function Suresi-Dolmus-Belirtec([string]$anahtar) {
     return $metin + "." + (Base64Url ($hmac.ComputeHash([System.Text.Encoding]::ASCII.GetBytes($metin))))
 }
 
-function Medyan-Ms([string]$govde) {
+# Deneme sınırı (5 yanlış) ölçümü bozmasın: $sifirla verilirse her 3 ölçümden önce doğru parolayla girilir;
+# olmayan kullanıcı için her ölçümde yeni ad kullanılır.
+function Medyan-Ms([scriptblock]$govdeUret, [string]$sifirla = "") {
     $sureler = @()
     for ($i = 0; $i -lt 7; $i++) {
+        if ($sifirla -and $i % 3 -eq 0) { [void](Istek "POST" "/api/auth/login" "" $sifirla) }
+        $govde = & $govdeUret $i
         $saat = [System.Diagnostics.Stopwatch]::StartNew()
         [void](Istek "POST" "/api/auth/login" "" $govde)
         $sureler += $saat.Elapsed.TotalMilliseconds
@@ -93,29 +100,36 @@ function Test-Entegrasyon {
     $var = docker exec iot-postgres psql -U $script:pgKullanici -d postgres -tAc "select 1 from pg_database where datname='$TEST_VERITABANI'"
     if (([string]$var).Trim() -ne "1") { Yaz "  $TEST_VERITABANI yok: test ÇALIŞTIRILMADI (betik veritabanı oluşturmaz)." "Yellow"; return $false }
     $parola = Oku-Env "POSTGRES_PASSWORD"
+    $apiParola = Oku-Env "DB_API_PASSWORD"
+    $islemeParola = Oku-Env "DB_PROCESSING_PASSWORD"
     $env:U8_TEST_DB_NAME = $TEST_VERITABANI
     $env:U8_TEST_DB_PORT = Oku-Env "POSTGRES_HOST_PORT"
-    $env:U8_TEST_DB_USER = $script:pgKullanici
-    $env:U8_TEST_DB_PASSWORD = $parola
+    $env:U8_TEST_DB_USER = "iot_api"
+    $env:U8_TEST_DB_PASSWORD = $apiParola
+    $env:U8_TEST_DB_ADMIN_USER = $script:pgKullanici
+    $env:U8_TEST_DB_ADMIN_PASSWORD = $parola
+    $env:U9_TEST_DB_NAME = $TEST_VERITABANI
+    $env:U9_TEST_DB_PORT = $env:U8_TEST_DB_PORT
+    $env:U9_TEST_API_PASSWORD = $apiParola
+    $env:U9_TEST_PROCESSING_PASSWORD = $islemeParola
     $env:U7_TEST_DB_NAME = $TEST_VERITABANI
     $env:U7_TEST_DB_PORT = $env:U8_TEST_DB_PORT
-    $env:U7_TEST_DB_USER = $script:pgKullanici
-    $env:U7_TEST_DB_PASSWORD = $parola
+    $env:U7_TEST_DB_USER = "iot_processing"
+    $env:U7_TEST_DB_PASSWORD = $islemeParola
     try {
         Yaz "  > mvnw -B -pl processing-service,query-api -am test -Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest"
         Push-Location $kok
-        $satirlar = @(& .\mvnw.cmd -B -pl processing-service,query-api -am test "-Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
+        $satirlar = @(& .\mvnw.cmd -B -pl processing-service,query-api -am test "-Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest,DatabaseRolesPostgresTest" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
         $kod = $LASTEXITCODE
         Pop-Location
     }
     finally {
-        Remove-Item Env:U8_TEST_DB_NAME, Env:U8_TEST_DB_PORT, Env:U8_TEST_DB_USER, Env:U8_TEST_DB_PASSWORD, Env:U7_TEST_DB_NAME,
-            Env:U7_TEST_DB_PORT, Env:U7_TEST_DB_USER, Env:U7_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+        Remove-Item Env:U7_TEST_*, Env:U8_TEST_*, Env:U9_TEST_* -ErrorAction SilentlyContinue
     }
     $satirlar | Where-Object { $_ -cmatch "Tests run:.*PostgresTest|^U8-DB|^V5-DB|BUILD|<<< (FAIL|ERR)|AssertionFailedError" } |
         Select-Object -First 16 | ForEach-Object { Yaz ("    " + $_.Substring(0, [Math]::Min(200, $_.Length))) }
     Yaz "    çıkış kodu: $kod"
-    foreach ($x in @(@("QueryApiPostgresTest", 1), @("MukerrerKaydiPostgresTest", 4))) {
+    foreach ($x in @(@("QueryApiPostgresTest", 1), @("MukerrerKaydiPostgresTest", 4), @("DatabaseRolesPostgresTest", 2))) {
         $m = [regex]::Match(($satirlar -join "`n"), "Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+), Time elapsed[^\n]*" + $x[0])
         if (-not $m.Success) { Kontrol "DB" "$($x[0]) çalıştı" "Tests run satırı" "yok" $false; continue }
         $calisan = [int]$m.Groups[1].Value - [int]$m.Groups[4].Value
@@ -182,8 +196,8 @@ function Test-Api {
     Kod-Kontrol "G" "yanlış parola" 401 $yanlis
     Kod-Kontrol "G" "olmayan kullanıcı" 401 $yok
     Kontrol "G" "iki 401 gövdesi aynı" "aynı" ($(if ($yanlis.Govde -ceq $yok.Govde) { "aynı" } else { "farklı" })) ($yanlis.Govde -ceq $yok.Govde)
-    $mYanlis = Medyan-Ms $yanlisGovde
-    $mYok = Medyan-Ms $yokGovde
+    $mYanlis = Medyan-Ms { param($i) $yanlisGovde } (Giris-Govdesi "viewer" $viewerParola)
+    $mYok = Medyan-Ms { param($i) Giris-Govdesi "boyle-biri-yok-$i-$([guid]::NewGuid().ToString('N').Substring(0,6))" "yanlis-parola-123" }
     Yaz "  7 istek medyanı: yanlış parola $mYanlis ms, olmayan kullanıcı $mYok ms"
     Kontrol "G" "yanıt süreleri birbirine yakın (hiçbiri diğerinin yarısından kısa değil)" "yakın" "$mYanlis / $mYok ms" ($mYok * 2 -gt $mYanlis -and $mYanlis * 2 -gt $mYok)
     Test-Sonucu "G"
@@ -301,8 +315,8 @@ function Test-Api {
 $script:pgKullanici = Oku-Env "POSTGRES_USER"
 $script:pgAdi = Oku-Env "POSTGRES_DB"
 New-Item -ItemType Directory -Force -Path $logKlasoru | Out-Null
-$rapor = Join-Path $logKlasoru "sonuc.txt"
-if ($Testler -eq "Entegrasyon") { $rapor = Join-Path $logKlasoru "sonuc-entegrasyon.txt" }
+$rapor = Yeni-Sonuc-Yolu $logKlasoru   # var olan sonuç dosyasının üzerine yazılmaz
+if ($Testler -eq "Entegrasyon") { $rapor = Join-Path $logKlasoru ("entegrasyon-" + (Split-Path $rapor -Leaf)) }
 if ($Kapsayici) { $script:pgKapsayici = $Kapsayici }
 if ($Veritabani) {
     $script:pgAdi = $Veritabani
