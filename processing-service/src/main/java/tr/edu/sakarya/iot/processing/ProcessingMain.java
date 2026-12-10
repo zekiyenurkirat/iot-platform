@@ -22,8 +22,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class ProcessingMain {
 
-    /** Beklenen en düşük Flyway sürümü (V4: rejected_messages). Yanlış/eski veritabanına bağlanmayı önler. */
-    static final int REQUIRED_SCHEMA_VERSION = 4;
+    /** Beklenen en düşük Flyway sürümü (V5: duplicate_events). Yanlış/eski veritabanına bağlanmayı önler. */
+    static final int REQUIRED_SCHEMA_VERSION = 5;
 
     private ProcessingMain() {
     }

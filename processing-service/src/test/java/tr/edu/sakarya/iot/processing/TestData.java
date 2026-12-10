@@ -14,6 +14,7 @@ import tr.edu.sakarya.iot.common.model.SensorType;
 final class TestData {
 
     static final Instant MEASURED = Instant.parse("2000-01-01T00:00:00Z");
+    static final Instant KAFKA_TIME = Instant.parse("2000-01-01T00:00:05Z");
     private static final ReadingJson JSON = new ReadingJson();
     private static final String TOPIC = "sensor.readings";
 
@@ -35,11 +36,15 @@ final class TestData {
     }
 
     static InboundRecord record(long offset, SensorReading r) {
-        return new InboundRecord(TOPIC, 0, offset, JSON.toJson(r).getBytes(StandardCharsets.UTF_8));
+        return record(offset, KAFKA_TIME, r);
+    }
+
+    static InboundRecord record(long offset, Instant kafkaTime, SensorReading r) {
+        return new InboundRecord(TOPIC, 0, offset, kafkaTime, JSON.toJson(r).getBytes(StandardCharsets.UTF_8));
     }
 
     static InboundRecord rawRecord(long offset, String body) {
-        return new InboundRecord(TOPIC, 0, offset, body.getBytes(StandardCharsets.UTF_8));
+        return new InboundRecord(TOPIC, 0, offset, KAFKA_TIME, body.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Her instant() çağrısında 1 ms ilerleyen saat: "her satır kendi anını alır" testi için. */

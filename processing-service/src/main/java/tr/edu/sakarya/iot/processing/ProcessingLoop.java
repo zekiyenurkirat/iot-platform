@@ -1,5 +1,6 @@
 package tr.edu.sakarya.iot.processing;
 
+import java.time.Instant;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -81,7 +82,8 @@ public final class ProcessingLoop {
                 }
                 List<InboundRecord> batch = new ArrayList<>(polled.count());
                 for (ConsumerRecord<String, byte[]> r : polled) {
-                    batch.add(new InboundRecord(r.topic(), r.partition(), r.offset(), r.value()));
+                    batch.add(new InboundRecord(r.topic(), r.partition(), r.offset(), Instant.ofEpochMilli(r.timestamp()),
+                            r.value()));
                 }
                 if (!processWithRetry(batch)) {
                     break;   // durdurma istendi; grup işlenmedi, offset ilerletilmeyecek (yeniden okunacak)

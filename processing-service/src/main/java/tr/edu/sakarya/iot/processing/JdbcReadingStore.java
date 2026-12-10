@@ -35,13 +35,23 @@ public final class JdbcReadingStore implements ReadingStore {
             "INSERT INTO devices (device_id, sensor_type, unit) VALUES (?, ?, ?) ON CONFLICT (device_id) DO NOTHING";
     static final String SELECT_DEVICE_TYPE = "SELECT sensor_type FROM devices WHERE device_id = ?";
     static final String INSERT_READING =
-            "INSERT INTO readings (event_id, device_id, value, measured_at, received_at) VALUES (?, ?, ?, ?, ?) "
+            "INSERT INTO readings (event_id, device_id, value, measured_at, received_at, "
+                    + "kafka_topic, kafka_partition, kafka_offset, kafka_timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     + "ON CONFLICT (event_id) DO NOTHING RETURNING id";
+    /** Neden, satırın geldiği Kafka konumuyla karşılaştırılarak veritabanında belirlenir (V5). */
+    static final String INSERT_DUPLICATE =
+            "INSERT INTO duplicate_events (event_id, device_id, cause, topic, kafka_partition, kafka_offset, "
+                    + "kafka_timestamp, detected_at) "
+                    + "SELECT r.event_id, ?, CASE WHEN r.kafka_offset IS NULL THEN 'BILINMIYOR' "
+                    + "WHEN r.kafka_topic = ? AND r.kafka_partition = ? AND r.kafka_offset = ? AND r.kafka_timestamp = ? "
+                    + "THEN 'YENIDEN_OKUMA' ELSE 'TEKRAR_GONDERIM' END, ?, ?, ?, ?, ? "
+                    + "FROM readings r WHERE r.event_id = ? "
+                    + "ON CONFLICT (topic, kafka_partition, kafka_offset, kafka_timestamp) DO NOTHING";
     static final String INSERT_ALARM =
             "INSERT INTO alarms (reading_id, message, created_at) VALUES (?, ?, ?) ON CONFLICT (reading_id) DO NOTHING";
     static final String INSERT_REJECTED =
-            "INSERT INTO rejected_messages (topic, kafka_partition, kafka_offset, reason, payload) VALUES (?, ?, ?, ?, ?) "
-                    + "ON CONFLICT (topic, kafka_partition, kafka_offset) DO NOTHING";
+            "INSERT INTO rejected_messages (topic, kafka_partition, kafka_offset, reason, payload, kafka_timestamp) "
+                    + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (topic, kafka_partition, kafka_offset, kafka_timestamp) DO NOTHING";
     static final String SELECT_SCHEMA_VERSION =
             "SELECT coalesce(max(CAST(version AS integer)), 0) FROM flyway_schema_history "
                     + "WHERE success AND version IS NOT NULL";
@@ -55,6 +65,7 @@ public final class JdbcReadingStore implements ReadingStore {
     private PreparedStatement insertReading;
     private PreparedStatement insertAlarm;
     private PreparedStatement insertRejected;
+    private PreparedStatement insertDuplicate;
 
     public JdbcReadingStore(ProcessingConfig.DbSettings settings) {
         this.settings = settings;
@@ -135,6 +146,7 @@ public final class JdbcReadingStore implements ReadingStore {
             insertReading = c.prepareStatement(INSERT_READING);
             insertAlarm = c.prepareStatement(INSERT_ALARM);
             insertRejected = c.prepareStatement(INSERT_REJECTED);
+            insertDuplicate = c.prepareStatement(INSERT_DUPLICATE);
         } catch (SQLException e) {
             try {
                 c.close();
@@ -162,7 +174,7 @@ public final class JdbcReadingStore implements ReadingStore {
     private void closeQuietly() {
         Connection c = connection;
         connection = null;
-        insertDevice = selectDeviceType = insertReading = insertAlarm = insertRejected = null;
+        insertDevice = selectDeviceType = insertReading = insertAlarm = insertRejected = insertDuplicate = null;
         if (c != null) {
             try {
                 c.close();
@@ -237,18 +249,42 @@ public final class JdbcReadingStore implements ReadingStore {
         }
 
         @Override
-        public OptionalLong insertReading(SensorReading reading, Instant receivedAt) throws StoreException {
+        public OptionalLong insertReading(SensorReading reading, InboundRecord source, Instant receivedAt)
+                throws StoreException {
             try {
                 insertReading.setObject(1, reading.eventId());
                 insertReading.setString(2, reading.deviceId());
                 insertReading.setDouble(3, reading.value());
                 insertReading.setObject(4, toUtc(reading.timestamp()));
                 insertReading.setObject(5, toUtc(receivedAt));
+                insertReading.setString(6, source.topic());
+                insertReading.setInt(7, source.partition());
+                insertReading.setLong(8, source.offset());
+                insertReading.setObject(9, toUtc(source.timestamp()));
                 try (ResultSet rs = insertReading.executeQuery()) {
                     return rs.next() ? OptionalLong.of(rs.getLong(1)) : OptionalLong.empty();
                 }
             } catch (SQLException e) {
                 throw classify(e, "Okuma yazılamadı");
+            }
+        }
+
+        @Override
+        public boolean insertDuplicate(SensorReading reading, InboundRecord source, Instant detectedAt)
+                throws StoreException {
+            try {
+                insertDuplicate.setString(1, reading.deviceId());
+                for (int first : new int[] {2, 6}) {   // karşılaştırmada ve yazılan sütunlarda aynı Kafka konumu
+                    insertDuplicate.setString(first, source.topic());
+                    insertDuplicate.setInt(first + 1, source.partition());
+                    insertDuplicate.setLong(first + 2, source.offset());
+                    insertDuplicate.setObject(first + 3, toUtc(source.timestamp()));
+                }
+                insertDuplicate.setObject(10, toUtc(detectedAt));
+                insertDuplicate.setObject(11, reading.eventId());
+                return insertDuplicate.executeUpdate() == 1;
+            } catch (SQLException e) {
+                throw classify(e, "Mükerrer kaydı yazılamadı");
             }
         }
 
@@ -274,6 +310,7 @@ public final class JdbcReadingStore implements ReadingStore {
                 String body = record.value() == null ? "" : new String(record.value(), StandardCharsets.UTF_8);
                 // NUL ve diğer kontrol karakterleri temizlenir: PostgreSQL text sütunu NUL (\u0000) kabul etmez
                 insertRejected.setString(5, LogSanitizer.clean(body, MAX_PAYLOAD_CHARS));
+                insertRejected.setObject(6, toUtc(record.timestamp()));
                 return insertRejected.executeUpdate() == 1;
             } catch (SQLException e) {
                 throw classify(e, "Reddedilen mesaj yazılamadı");

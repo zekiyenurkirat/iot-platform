@@ -81,15 +81,27 @@ class JdbcReadingStoreTest {
     @Test
     void alarm_ve_reddedilen_ve_cihaz_sql_leri_cakisma_durumunda_hata_vermez() {
         assertTrue(JdbcReadingStore.INSERT_ALARM.contains("ON CONFLICT (reading_id) DO NOTHING"));
-        assertTrue(JdbcReadingStore.INSERT_REJECTED.contains("ON CONFLICT (topic, kafka_partition, kafka_offset) DO NOTHING"));
+        assertTrue(JdbcReadingStore.INSERT_REJECTED
+                .contains("ON CONFLICT (topic, kafka_partition, kafka_offset, kafka_timestamp) DO NOTHING"));
+        assertTrue(JdbcReadingStore.INSERT_DUPLICATE
+                .contains("ON CONFLICT (topic, kafka_partition, kafka_offset, kafka_timestamp) DO NOTHING"));
         assertTrue(JdbcReadingStore.INSERT_DEVICE.contains("ON CONFLICT (device_id) DO NOTHING"));
+    }
+
+    @Test
+    void mukerrer_sql_i_uc_nedeni_satirin_kafka_konumundan_belirler() {
+        String sql = JdbcReadingStore.INSERT_DUPLICATE;
+
+        assertTrue(sql.contains("'BILINMIYOR'") && sql.contains("'YENIDEN_OKUMA'") && sql.contains("'TEKRAR_GONDERIM'"), sql);
+        assertTrue(sql.contains("r.kafka_timestamp = ?"), "konu yeniden yaratılırsa aynı konum yeniden okuma sayılmaz");
+        assertEquals(11, sql.chars().filter(c -> c == '?').count());
     }
 
     @Test
     void okuma_sql_i_her_satira_kendi_received_at_degerini_parametre_olarak_verir() {
         // received_at DEFAULT now()'a bırakılmaz (now() işlem boyunca sabittir); uygulama saati parametreyle yazılır
         assertTrue(JdbcReadingStore.INSERT_READING.contains("received_at"));
-        assertEquals(5, JdbcReadingStore.INSERT_READING.chars().filter(c -> c == '?').count());
+        assertEquals(9, JdbcReadingStore.INSERT_READING.chars().filter(c -> c == '?').count());
         assertFalse(JdbcReadingStore.INSERT_READING.contains("now()"));
     }
 }
