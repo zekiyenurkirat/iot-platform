@@ -306,4 +306,4 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
 - **Belirti:** Test sırasında `testcontainers/ryuk` `0.0.0.0` ve `[::]` üzerinde yayımlanıyor.
 - **Etkisi:** Aynı ağdan erişebilen biri kendi süzgecini göndererek kapsayıcı ya da disk sildirebilir (denenmedi; yalnızca
   bağlantının kimliksiz kabul edildiği, hiçbir şeye uymayan süzgeçle görüldü).
-- **Durum:** Karar bekliyor (Ryuk'u kapatmak ya da sınırlama olarak yazmak).
+- **Çözüm:** Ryuk kapatıldı (kök POM); kesilen testten kalan kapsayıcılar etiket komutuyla silinir (README, ADR-0012).

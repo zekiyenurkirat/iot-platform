@@ -1,6 +1,6 @@
 # ADR-0012: Otomatik testler: Testcontainers ile entegrasyon (U10)
 
-- Durum: Kabul edildi (Ryuk portu için karar açık, aşağıda)
+- Durum: Kabul edildi
 
 ## Bağlam
 
@@ -28,15 +28,24 @@ geçiyordu (ADR-0006).
   toplam disk sayısı ve `iotdb` satır sayıları aynı; test kapsayıcısı kalmadı.
 - Bozma denemeleri: `docs/test-results/12-u10-mutasyon-denemeleri.md`.
 
-## Ryuk (temizlik yardımcısı)
+## Ryuk (temizlik yardımcısı): kapalı
 
-- Java kütüphanesinin Ryuk'a gönderdiği süzgeç yalnızca kendi oturumunun etiketidir (`org.testcontainers.sessionId`);
-  Ryuk'un logunda görüldü.
-- **Ryuk'un portu testler sürerken bütün ağ arayüzlerinde açıktır ve kimlik sormaz:** bilgisayarın ağ adresinden
-  bağlanıp hiçbir şeye uymayan bir süzgeç gönderildi, `ACK` alındı. Aynı yoldan başka bir süzgeç gönderen, o süzgece uyan
-  kapsayıcı ve diskleri sildirebilir. Başka bir cihazdan erişim (Windows güvenlik duvarı etkisi) denenmedi.
-- `TESTCONTAINERS_RYUK_DISABLED=true` ile bir test sınıfı çalıştırıldı: kapsayıcılar JVM kapanırken silindi, kalan yok.
-  JVM zorla öldürülürse silinmeyeceği için bu yol denenmiş sayılmaz. **Karar açık.**
+**Karar:** `TESTCONTAINERS_RYUK_DISABLED=true`, kök `pom.xml`'deki surefire ayarında; her `mvn test` aynı davranır.
+`test-support` bu değişken yoksa kapsayıcı açmadan durur (IDE'den çalıştırma için koruma).
+
+**Gerekçe:** Ryuk testler sürerken portunu bütün ağ arayüzlerine açar ve kimlik sormaz. Bilgisayarın ağ adresinden
+bağlanıp hiçbir şeye uymayan bir süzgeç gönderildi, `ACK` alındı. Ryuk aldığı süzgece uyan kapsayıcı ve diskleri siler;
+aynı yoldan gönderilen başka bir süzgeç bu bilgisayardaki başka projelerin verisini hedefleyebilirdi (silme denenmedi,
+başka bir cihazdan erişim de denenmedi).
+
+**Alternatifler:** Açık bırakmak (risk); Docker'ın varsayılan yayın adresini `127.0.0.1` yapmak (bütün projeleri etkiler).
+
+**Bedeli:** Temizliği Ryuk yerine JVM'in kapanış kancası yapar. JVM zorla öldürülürse test kapsayıcıları kalır; README'deki
+etiket süzgeçli komutla silinir.
+
+**Doğrulama:** Ryuk kapalı tam `mvn test`: 463 test, 0 atlanan, 134 sn; Ryuk kapsayıcısı açılmadı, test kapsayıcısı
+kalmadı, `akilli-ev` ve `iot-platform` kapsayıcıları ile adlı diskler aynı. Maven süreci zorla kesildiğinde iki test
+kapsayıcısı kaldı; etiket komutu yalnızca onları sildi. Değişken `false` yapıldığında test, kapsayıcı açmadan durdu.
 
 ## Bilinen sınırlamalar
 
