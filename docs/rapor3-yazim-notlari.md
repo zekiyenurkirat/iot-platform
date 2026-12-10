@@ -237,4 +237,7 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Karar kaydı: `docs/adr/0011-guvenlik-altyapisi.md`; farklar: DY-14.
 - Anlatılacak: yerel CA ve ad kısıtlaması, MQTT TLS + ACL, HTTPS, deneme sınırı, veritabanı rolleri.
 - ACL notu: MQTT 3.1.1'de yetkisiz yayına broker hata döndürmeyebilir; doğrulama "mesaj aboneye ulaşmadı" diye yapılır.
-- Kanıt: [YAPILACAK: öğrenci çalıştıracak] `u9-guvenlik-testleri.ps1` ve U6/U7/U8 betikleri; ekran görüntüleri.
+- Test sonuçları (TLS'li kurulumda): U9 40/40 (`u9-loglar/sonuc-2.txt`; ilk çalıştırma `sonuc.txt` betik hatası, P18),
+  U6 78/78, U7 50/50, U8 entegrasyon 7/7, U8 API 63/63 (`v9-sonrasi` klasörleri). Toplam 238/238.
+- Kanıt: [YAPILACAK] ekran görüntüleri; E8 (işleme servisinin Ctrl+C ile temiz kapanışı) ve web arayüzünün HTTPS API ile
+  tarayıcıda denenmesi.

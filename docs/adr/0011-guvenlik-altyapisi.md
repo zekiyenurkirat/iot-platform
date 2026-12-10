@@ -30,7 +30,8 @@ portlar ağa açıktı.
   bilerek silme yetkisi verilince yetki testi kaldı.
 - Deneme brokeri: anonim, yanlış parola, TLS'siz, yanlış CA, yanlış sunucu adı ve ACL dışı yayın/abonelik reddedildi.
 - OpenSSL: `example.com` ya da başka IP içeren sertifika "permitted subtree violation" ile reddedildi.
-- Windows güven deposu ve tarayıcı davranışı: `u9-guvenlik-testleri.ps1` (CA eklendikten sonra).
+- Windows güven deposu (CA eklenmişken `X509Chain`): başka ad ya da IP içeren sertifika reddedildi; gerçek kurulumda
+  `u9-guvenlik-testleri.ps1` 40/40 geçti. Tarayıcıda kötü sertifikayla ayrıca elle deneme yapılmadı.
 
 ## Bilinen sınırlamalar
 

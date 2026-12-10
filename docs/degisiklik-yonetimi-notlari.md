@@ -272,4 +272,4 @@ Raporda olmayan ya da farklı olanlar:
 
 **3. raporda sınırlama olarak:** Kafka ve PostgreSQL bağlantıları şifresizdir ve Kafka'da kimlik doğrulama yoktur; bu
 bilgisayardaki bir süreç Kafka'ya yazabilir. Java istemcileri CA'nın ad kısıtlamasını denetlemez (denenmedi; JDK güven
-çapasındaki kısıtları uygulamayabilir); kısıtlama tarayıcı/Windows ve OpenSSL doğrulamasında sınandı.
+çapasındaki kısıtları uygulamayabilir); kısıtlama Windows zincir doğrulamasında ve OpenSSL'de sınandı.

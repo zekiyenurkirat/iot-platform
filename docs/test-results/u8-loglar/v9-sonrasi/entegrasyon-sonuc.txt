@@ -1,0 +1,24 @@
+﻿
+=== Entegrasyon: QueryApiPostgresTest, MukerrerKaydiPostgresTest (iotdb_test) ===
+  > mvnw -B -pl processing-service,query-api -am test -Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest
+    V5-DB | V5 oncesi satirin mukerreri: [BILINMIYOR:0]
+    V5-DB | P13: ayni konum + ayni zaman 1 satir, farkli zaman 2. satir
+    V5-DB | tekrar gonderim, yeniden okuma, yeniden yaratilan konu: [TEKRAR_GONDERIM:1, YENIDEN_OKUMA:0, TEKRAR_GONDERIM:0]
+    V5-DB | eszamanli 100 mesaj, iki konum: 100 okuma, 100 TEKRAR_GONDERIM
+    [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.327 s -- in tr.edu.sakarya.iot.processing.MukerrerKaydiPostgresTest
+    [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.453 s -- in tr.edu.sakarya.iot.query.DatabaseRolesPostgresTest
+    U8-DB | giris (pgcrypto ozeti + Spring BCrypt), son deger, son kaydedilen, sayfa, alarm, mukerrer, sayilar, ret, esik: tamam
+    [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.159 s -- in tr.edu.sakarya.iot.query.QueryApiPostgresTest
+    [INFO] BUILD SUCCESS
+    çıkış kodu: 0
+  [GEÇTİ] QueryApiPostgresTest: gerçekten çalışan test (Skipped sayılmaz) | beklenen: 1 | gerçek: 1
+  [GEÇTİ] QueryApiPostgresTest: hata/başarısızlık | beklenen: 0 | gerçek: 0
+  [GEÇTİ] MukerrerKaydiPostgresTest: gerçekten çalışan test (Skipped sayılmaz) | beklenen: 4 | gerçek: 4
+  [GEÇTİ] MukerrerKaydiPostgresTest: hata/başarısızlık | beklenen: 0 | gerçek: 0
+  [GEÇTİ] DatabaseRolesPostgresTest: gerçekten çalışan test (Skipped sayılmaz) | beklenen: 2 | gerçek: 2
+  [GEÇTİ] DatabaseRolesPostgresTest: hata/başarısızlık | beklenen: 0 | gerçek: 0
+  [GEÇTİ] Maven çıkış kodu | beklenen: 0 | gerçek: 0
+DB SONUÇ: GEÇTİ (7 kontrol)
+
+=== ÖZET ===
+  kontrol: 7, geçen: 7, kalan: 0
