@@ -187,7 +187,7 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Mutasyon denemeleri: 6 kural bilerek bozuldu, 6'sında test kaldı (ADR-0008 "Doğrulama").
 - Mühendislik standartları adayları: RFC 7519 (JWT), RFC 6750 (Bearer), RFC 9457 (problem+json), OpenAPI 3.
   Kaynakçaya eklemeden önce bağlantılar açılıp doğrulanacak.
-- Kanıt ve ekran görüntüleri: [YAPILACAK: öğrenci çalıştıracak] `u8-api-testleri.ps1` çıktısı, Swagger'da 200 / 401 / 403.
+- Kanıt: `docs/screenshots/51-u8-401.png`, `52-u8-200.png`, `53-u8-403.png`, `54-u8-api-testleri.png`.
 
 ## Mükerrer görünürlüğü (V5; 3. rapor için notlar)
 
@@ -195,4 +195,16 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Raporda ve arayüzde "reddedilen" yazılan her yerde: **yalnızca işleme servisinin reddettikleri**; veri alım servisinin
   reddettiği geçersiz MQTT mesajları veritabanında yoktur, yalnızca onun logundadır.
 - `TEKRAR_GONDERIM` "sensör yeniden gönderdi" diye tek nedene indirgenmez: MQTT yeniden teslimi de bu sınıfa girer.
-- Kanıt: [YAPILACAK: öğrenci çalıştıracak] U6/U7 betikleri (`v5-sonrasi` klasörleri), `u8-api-testleri.ps1`, ekran görüntüleri.
+
+### V5 sonrası sonuçlar (betiklerle)
+
+| Test | Kontrol / geçen / kalan | Dosya |
+| --- | --- | --- |
+| U6 (E0-E7, gizlilik) | 78 / 78 / 0 | `docs/test-results/u6-loglar/v5-sonrasi/sonuc.txt` |
+| U7 (TA, TB, TC, TD1, TD2, gizlilik) | 50 / 50 / 0 | `docs/test-results/u7-loglar/v5-sonrasi/sonuc.txt` |
+| Entegrasyon (`iotdb_test`) | 5 / 5 / 0 | `docs/test-results/u8-loglar/sonuc-entegrasyon.txt` |
+| API (çalışan sunucu) | 63 / 63 / 0 | `docs/test-results/u8-loglar/sonuc.txt` |
+
+- **E8 (elle, V5'li kod):** simülatör çalışırken Ctrl+C: alınan 638 / 2000, denge 0, TEMİZ KAPANIŞ. Kalan mesajlar işlendikten
+  sonra `readings` = Kafka benzersiz `eventId` = 14525, mükerrer satır 0. Görüntüler: `55-u8-e8-simulator.png`,
+  `56-u8-e8-kafka-eventid.png`; [YAPILACAK: Ctrl+C çıktısının ve veritabanı sorgusunun görüntüsü].

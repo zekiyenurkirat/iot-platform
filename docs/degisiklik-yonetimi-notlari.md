@@ -222,6 +222,7 @@ eklenir. 2. rapor tarihçe olarak değiştirilmez.
 | U8-3 | Yeni uç nokta `GET /api/readings?deviceId=&limit=`: **son kaydedilen** okumalar (tüm cihazlar ya da biri) | Tablo 4.5'te yok | Arayüzdeki "son okumalar" tablosu cihaz cihaz istek atmadan dolsun | Her cihaz için `latest` çağırmak |
 | U8-4 | `GET /api/alarms` cihaz filtresi (`deviceId`) ve sayfalama alır | Tablo 4.5: "zaman aralığına göre alarmlar" | Arayüz ve büyük sonuçlar için | Tüm alarmları tek yanıtta dönmek |
 | U8-5 | Yanıtlarda ek alanlar: girişte `tokenType` ve `role`; okumada `deviceId`, `sensorType`, `unit`, `receivedAt`; sayfada `size` | Tablo 4.6 örnekleri daha az alanlı | Arayüz rol ve birim bilgisine ihtiyaç duyar | Ek istek yapmak |
+| U8-7 | Veritabanına ulaşılamıyorsa **503** ve anlaşılır ileti | Tablo 4.5 yalnızca 400/401/403/404 sayar | Kapsayıcılar kapalıyken giriş 500 dönüyordu (P14) | 500 bırakmak |
 | U8-6 | Sayfa boyutu ya da `limit` sınırı aşılırsa **400** | T4: "Boyut üst sınıra indirilir veya istek reddedilir"; reddetme seçildi (sapma değildir) | İstemci eksik veriyi fark etsin | Sessizce üst sınıra indirmek |
 
 ## DY-12: Engellenen mükerrerlerin kaydı (veri modeli değişikliği, V5)

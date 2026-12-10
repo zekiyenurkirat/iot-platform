@@ -110,6 +110,8 @@ hangi programın tuttuğunu söyler ve başlamaz; `$env:SERVER_PORT = '8081'` ve
 | `GET /api/stats` | VIEWER, ADMIN | Toplam sayılar; `blockedDuplicates` yalnızca `TEKRAR_GONDERIM` |
 | `GET /api/rejected-messages` | ADMIN | İşleme servisinin reddettiği mesajlar |
 
+Veritabanına ulaşılamıyorsa (ör. kapsayıcılar kapalı) API **503** döner; `docker compose up -d` ile yığını açın.
+
 **"Reddedilen" yalnızca işleme servisinin reddettikleridir** (`rejectedByProcessingService` ve `/api/rejected-messages`).
 Veri alım servisinin reddettiği geçersiz MQTT mesajları veritabanına yazılmaz; yalnızca onun logundadır.
 

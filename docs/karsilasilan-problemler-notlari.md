@@ -255,3 +255,12 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 
 **P13 eki (V5):** Teklik anahtarına Kafka kayıt zamanı eklendi (`duplicate_events` ve `rejected_messages`); konu yeniden
 yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
+
+## P14. Veritabanı kapalıyken API 500 dönüyordu (U8)
+
+- **Belirti:** Docker kapsayıcıları kapalıyken giriş isteği 500 döndü; logda `CannotGetJdbcConnectionException`.
+- **Neden:** Bağlantı hatası için özel bir işleyici yoktu; Spring yakalanmayan her hatayı 500 yapar.
+- **Çözüm:** `DatabaseUnavailableHandler`: bağlantı kurulamaması ya da kopması 503 ve "Veritabanına ulaşılamıyor" iletisi; iç
+  ayrıntı yalnızca sunucu logunda. SQL ve veri hataları 500 kalır.
+- **Doğrulama:** `DatabaseDownTest` (kimsenin dinlemediği porta gerçek bağlantı denemesi), `DatabaseErrorTest`; işleyici
+  devre dışı bırakılınca 4 test kaldı. Paketlenen jar kapalı porta yönlendirilince giriş 503 döndü.

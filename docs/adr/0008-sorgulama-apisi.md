@@ -26,6 +26,7 @@ tanımlar.
 | İki "son" kavramı | `/api/readings`: **son kaydedilen** okumalar (`id` sırası). `/api/devices/{id}/latest` ve sayfalı liste: **ölçüm zamanı** sırası | Tek sıralama | `id` birincil anahtardır, sıralaması ucuzdur ve arayüzde "yeni ne geldi" sorusunu yanıtlar; geç gelen bir okuma ölçüm zamanında eski olabilir, bu yüzden ikisi ayrı adlandırıldı |
 | Hata biçimi | `application/problem+json` (RFC 9457); iç hata ayrıntısı dönmez | Özel JSON | Standart biçim, Spring'de hazır |
 | Dinlenen adres | `server.address` varsayılanı **127.0.0.1**; `SERVER_ADDRESS` ile değiştirilir | Spring Boot varsayılanı (bütün arayüzler) | U9'a kadar trafik şifresiz; ortak ağda parola ve belirteç başkalarının erişimine açılmamalı. U11'de konteyner içinde `0.0.0.0` verilecek |
+| Veritabanı yok | Bağlantı kurulamaması ya da kopması **503** (`DatabaseUnavailableHandler`); SQL ve veri hataları 500 kalır | Varsayılan 500 | Sorun istekte ya da kodda değil, bağımlı serviste; istemci "sonra yeniden dene" bilgisini alır |
 | API belgesi | springdoc (Swagger UI), `Authorize` ile belirteç; `SWAGGER_ENABLED=false` ile kapanır | Yalnızca README | Uç noktaları tarayıcıdan denemek ve göstermek için |
 | Eşik güncelleme | Veritabanına yazılır; işleme servisi bir sonraki toplu işlemde okur (ADR-0007) | İşleme servisine bildirim | Ek haberleşme gerekmez. Eski alarmlar yeniden hesaplanmaz |
 
