@@ -12,7 +12,8 @@
   Ön koşullar: yığın açık, işleme servisi ve simülatör KAPALI, JAVA_HOME tanımlı, jar'lar güncel. T-A, T-B ve T-D1 için
   ALIM SERVİSİ sizin terminalinizde açık olmalı (T-C ve T-D2 için gerekmez).
 
-  Sonuçlar docs\test-results\u7-loglar\sonuc.txt (seçmeli çalıştırmada alt klasöre) yazılır. Parola ekrana, loga ve
+  Sonuçlar docs\test-results\u7-loglar\v5-sonrasi\sonuc.txt (seçmeli çalıştırmada alt klasöre) yazılır; var olan
+  sonuç dosyasının üzerine yazılmaz (sonuc-2.txt, ...). Parola ekrana, loga ve
   komut satırına yazılmaz; MQTT_USERNAME / MQTT_PASSWORD tanımlanmaz.
 
   Not: Dosya BOM'lu UTF-8'dir (Windows PowerShell 5.1 için).
@@ -30,7 +31,8 @@ param([switch]$SadeceOnKontrol, [string[]]$Testler)
 
 # Ortak işlevler (yazdırma, veritabanı/Kafka sayımları, süreçler, ön kontrol): kanit-ortak.ps1
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
-$logKlasoru = Join-Path $kok "docs\test-results\u7-loglar"
+# V5 sonrası sonuçlar ayrı klasöre: u7-loglar altındaki eski dosyalar U7'nin kanıtıdır, üzerine yazılmaz
+$logKlasoru = Join-Path $kok "docs\test-results\u7-loglar\v5-sonrasi"
 $TEST_VERITABANI = "iotdb_test"
 $script:calistirilmayan = New-Object System.Collections.Generic.List[string]
 
@@ -87,6 +89,7 @@ function Test-TB {
     $mukerrer = $r.SSonra["mükerrer"] - $r.SOnce["mükerrer"]
     Kontrol "TB" "simülatör mükerrer gönderdi (test anlamlı)" "> 0" $r.Ozet.duplicateSent ($r.Ozet.duplicateSent -gt 0)
     Kontrol "TB" "servis mükerrer sayacı = gönderilen mükerrer" $r.Ozet.duplicateSent $mukerrer ($mukerrer -eq $r.Ozet.duplicateSent)
+    Mukerrer-Kaydi-Kontrol "TB" $r.Once $r.Sonra $r.Ozet.duplicateSent 0
     $kafkaFark = $r.Sonra.KafkaMesaj - $r.Once.KafkaMesaj
     Kontrol "TB" "mükerrerler Kafka'ya da gitti (mesaj artışı = toplam gönderilen)" $r.Ozet.totalSent $kafkaFark ($kafkaFark -eq $r.Ozet.totalSent)
     Ortak-Kontroller "TB" $r.Sonra
@@ -119,6 +122,14 @@ function Test-TC {
     Kontrol "TC" "alarms değişmedi (mükerrer alarm üretmez)" $once.Alarms $sonra.Alarms ($sonra.Alarms -eq $once.Alarms)
     Kontrol "TC" "rejected_messages değişmedi" $once.Rejected $sonra.Rejected ($sonra.Rejected -eq $once.Rejected)
     Kontrol "TC" "iot-processing kayıtlı offset'leri aynı" $offsetOnce $offsetSonra ($offsetOnce -eq $offsetSonra)
+    Kontrol "TC" "duplicate_events: TEKRAR_GONDERIM değişmedi (yeniden okuma tekrar gönderim sayılmaz)" $once.DupTekrar $sonra.DupTekrar ($sonra.DupTekrar -eq $once.DupTekrar)
+    $bas = Konu-Konumlari $ANA_KONU "earliest"
+    if (@($bas.Values | Where-Object { $_ -gt 0 }).Count -eq 0) {
+        $konum = DbSayi "select count(*) from duplicate_events where topic='$ANA_KONU'"
+        Kontrol "TC" "duplicate_events: her Kafka konumu için tek kayıt" $toplam $konum ($konum -eq $toplam)
+    } else {
+        Yaz "  not: Kafka saklama süresi eski mesajları sildiği için konum sayısı eşitliği aranmadı." "Yellow"
+    }
     Ortak-Kontroller "TC" $sonra
 }
 
@@ -174,6 +185,7 @@ function Test-TD1 {
     Kontrol "TD1" "1. bölüm: kaydedilen 6, mükerrer 2" "6 / 2" "$k1 / $m1" ($k1 -eq 6 -and $m1 -eq 2)
     Kontrol "TD1" "2. bölüm (yeniden başlatma sonrası): kaydedilen 4, mükerrer 2" "4 / 2" "$k2 / $m2" ($k2 -eq 4 -and $m2 -eq 2)
     Kontrol "TD1" "3 kez gelen eşik dışı mesaj (A) için tek alarm" 1 $alarmA ($alarmA -eq 1)
+    Mukerrer-Kaydi-Kontrol "TD1" $once $sonra 4 0
     Ortak-Kontroller "TD1" $sonra
 }
 
@@ -187,7 +199,7 @@ function Test-TD2 {
     }
     $surum = (docker exec iot-postgres psql -U $script:pgKullanici -d $TEST_VERITABANI -tAc "select coalesce(max(version::int),0) from flyway_schema_history where success" 2>$null)
     $surum = [int]("0$surum".Trim())   # çıktı yoksa 0
-    Kontrol "TD2" "$TEST_VERITABANI şeması Flyway ile kurulu" ">= 4" $surum ($surum -ge 4)
+    Kontrol "TD2" "$TEST_VERITABANI şeması Flyway ile kurulu (V5)" ">= 5" $surum ($surum -ge 5)
     $gercekOnce = DbSayi "select count(*) from readings"
 
     $komut = '.\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"'
@@ -305,7 +317,7 @@ try {
 finally {
     foreach ($c in $script:cocuklar) { Durdur $c }
     if (-not $SadeceOnKontrol -and (Test-Path -LiteralPath $logKlasoru) -and $script:sonuclar.Count -gt 0) {
-        $script:cikti | Set-Content -LiteralPath (Join-Path $logKlasoru "sonuc.txt") -Encoding UTF8
+        $script:cikti | Set-Content -LiteralPath (Yeni-Sonuc-Yolu $logKlasoru) -Encoding UTF8
     }
     Pop-Location
 }

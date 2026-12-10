@@ -13,8 +13,8 @@
   Ön koşullar: yığın açık (docker compose up -d), ALIM SERVİSİ sizin terminalinizde açık (scripts\run-ingestion.ps1),
   işleme servisi ve simülatör KAPALI, JAVA_HOME tanımlı, jar'lar üretilmiş (.\mvnw.cmd -B verify).
 
-  İşleme servisi bu betiğin ayrı alt süreci olarak başlatılır; logları docs\test-results\u6-loglar\ altına yazılır ve
-  kontroller o loglardan yapılır. Veritabanı parolası .env'den okunur, yalnızca alt sürecin ortam değişkenine verilir;
+  İşleme servisi bu betiğin ayrı alt süreci olarak başlatılır; logları docs\test-results\u6-loglar\v5-sonrasi\ altına
+  yazılır ve kontroller o loglardan yapılır. Var olan sonuc.txt dosyalarının üzerine yazılmaz (sonuc-2.txt, ...). Veritabanı parolası .env'den okunur, yalnızca alt sürecin ortam değişkenine verilir;
   ekrana, loga ve komut satırına yazılmaz. Sizin oturumunuzda hiçbir ortam değişkeni ayarlanmaz.
   MQTT_USERNAME / MQTT_PASSWORD tanımlanmaz. Portlar .env'den okunur.
 
@@ -27,7 +27,7 @@
 
 .PARAMETER Testler
   Yalnızca verilen testleri çalıştırır (örn. -Testler E5,E7). Sıra her zaman E0..E7'dir. Kısmi çalıştırmanın log ve
-  sonuç dosyaları u6-loglar altında ayrı bir klasöre (örn. E5-E7) yazılır; tam çalıştırmanın dosyaları ezilmez.
+  sonuç dosyaları u6-loglar\v5-sonrasi altında ayrı bir klasöre (örn. E5-E7) yazılır.
 
 .EXAMPLE
   .\scripts\u6-kanit-testleri.ps1 -SadeceOnKontrol
@@ -38,7 +38,8 @@ param([switch]$SadeceOnKontrol, [string[]]$Testler)
 
 # Ortak işlevler (yazdırma, veritabanı/Kafka sayımları, süreçler, ön kontrol): kanit-ortak.ps1
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
-$logKlasoru = Join-Path $kok "docs\test-results\u6-loglar"
+# V5 sonrası sonuçlar ayrı klasöre: u6-loglar altındaki eski dosyalar U6'nın kanıtıdır, üzerine yazılmaz
+$logKlasoru = Join-Path $kok "docs\test-results\u6-loglar\v5-sonrasi"
 # Her çalıştırmada YENİ konu: rejected_messages (konu, bölüm, offset) üzerinde tekildir. Aynı adlı konu silinip yeniden
 # yaratılırsa offset 0'dan başlar, eski satırla çakışır ve yeni bozuk mesaj tabloya eklenmez (problem notları P13).
 $BOZUK_KONU = "test.bozuk-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -46,11 +47,11 @@ $BOZUK_GRUP = "iot-processing-test"
 
 # ------------------------------------------------------------------ testler
 function Test-E0 {
-    Baslik "E0: V4 göçü uygulanmış ve tüm testler geçiyor"
+    Baslik "E0: V5 göçü uygulanmış ve tüm testler geçiyor"
     Db "select version || ' | ' || description || ' | success=' || success from flyway_schema_history order by installed_rank" |
         ForEach-Object { Yaz "    $_" }
     $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
-    Kontrol "E0" "Flyway sürümü (V4 uygulandı)" ">= 4" $surum ($surum -ge 4)
+    Kontrol "E0" "Flyway sürümü (V5 uygulandı)" ">= 5" $surum ($surum -ge 5)
     $tablo = @(Db "select coalesce(to_regclass('public.rejected_messages')::text,'yok')")[0]
     Kontrol "E0" "rejected_messages tablosu var" "rejected_messages" $tablo ($tablo -eq "rejected_messages")
     Yaz "  testler çalışıyor: .\mvnw.cmd -B test (jar'lara dokunmaz; yaklaşık 1 dakika) ..."
@@ -64,7 +65,7 @@ function Test-E0 {
         Yaz "    $t"
     }
     $basarili = (@($cikti | Where-Object { $_ -match "BUILD SUCCESS" }).Count -gt 0)
-    Kontrol "E0" "mvn test: BUILD SUCCESS, başarısız/hatalı 0" "4 modül, 0 hata" "$($toplamlar.Count) modül, $($calisan - $atlanan) test çalıştı, $atlanan atlandı (geçmiş sayılmaz), $kotu hata" ($basarili -and $kotu -eq 0 -and $toplamlar.Count -eq 4)
+    Kontrol "E0" "mvn test: BUILD SUCCESS, başarısız/hatalı 0" "5 modül, 0 hata" "$($toplamlar.Count) modül, $($calisan - $atlanan) test çalıştı, $atlanan atlandı (geçmiş sayılmaz), $kotu hata" ($basarili -and $kotu -eq 0 -and $toplamlar.Count -eq 5)
 }
 
 function Test-E1 {
@@ -85,6 +86,7 @@ function Test-E2 {
     Kontrol "E2" "servis mükerrer sayacı = simülatörün gönderdiği mükerrer" $r.Ozet.duplicateSent $mukerrer ($mukerrer -eq $r.Ozet.duplicateSent)
     $kafkaFark = $r.Sonra.KafkaMesaj - $r.Once.KafkaMesaj
     Kontrol "E2" "mükerrerler Kafka'ya da gitti (mesaj artışı = toplam gönderilen)" $r.Ozet.totalSent $kafkaFark ($kafkaFark -eq $r.Ozet.totalSent)
+    Mukerrer-Kaydi-Kontrol "E2" $r.Once $r.Sonra $r.Ozet.duplicateSent 0
     Ortak-Kontroller "E2" $r.Sonra
 }
 
@@ -100,6 +102,7 @@ function Test-E3 {
     Kontrol "E3" "servis logu: alarm artışı" $alarm $sayac ($sayac -eq $alarm)
     $coklu = DbSayi "select count(*) from (select reading_id from alarms group by reading_id having count(*) > 1) x"
     Kontrol "E3" "bir okumaya birden fazla alarm yok" 0 $coklu ($coklu -eq 0)
+    Mukerrer-Kaydi-Kontrol "E3" $r.Once $r.Sonra $r.Ozet.duplicateSent 0
     Yaz "  son 3 alarm:"
     Db "select r.device_id || '  ' || a.message from alarms a join readings r on r.id=a.reading_id order by a.id desc limit 3" | ForEach-Object { Yaz "    $_" }
     Ortak-Kontroller "E3" $r.Sonra
@@ -143,6 +146,8 @@ function Test-E4 {
     } else {
         Yaz "  BİLGİ: yeniden başlatmada mükerrer=0. Bu çalıştırmada 'COMMIT yapıldı, offset kaydedilmedi' anı denk gelmedi." "Yellow"
     }
+    # Simülatör mükerrer göndermedi: engellenenlerin hepsi yeniden okuma olmalı
+    Mukerrer-Kaydi-Kontrol "E4" $once $sonra 0 $s["mükerrer"]
     Ortak-Kontroller "E4" $sonra
 }
 
@@ -280,7 +285,7 @@ function Test-E7 {
 
 # ------------------------------------------------------------------ ana akış
 $testAdlari = [ordered]@{
-    "E0" = "V4 göçü ve birim testler"; "E1" = "uçtan uca akış"; "E2" = "mükerrer mesaj"; "E3" = "eşik aşımı ve alarm"
+    "E0" = "V5 göçü ve birim testler"; "E1" = "uçtan uca akış"; "E2" = "mükerrer mesaj"; "E3" = "eşik aşımı ve alarm"
     "E4" = "çökme (sert öldürme)"; "E5" = "veritabanı kesintisi"; "E6" = "bozuk mesaj"; "E7" = "offset kalıcılığı (down/up)"
 }
 $cikisKodu = 0
@@ -376,7 +381,7 @@ finally {
         [void](Compose @("start", "postgres"))
     }
     if (-not $SadeceOnKontrol -and (Test-Path -LiteralPath $logKlasoru) -and $script:sonuclar.Count -gt 0) {
-        $script:cikti | Set-Content -LiteralPath (Join-Path $logKlasoru "sonuc.txt") -Encoding UTF8
+        $script:cikti | Set-Content -LiteralPath (Yeni-Sonuc-Yolu $logKlasoru) -Encoding UTF8
     }
     Pop-Location
 }

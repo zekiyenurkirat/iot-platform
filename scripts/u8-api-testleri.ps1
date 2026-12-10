@@ -4,12 +4,14 @@
 
 .DESCRIPTION
   API'yi önce ayrı bir pencerede başlatın: .\scripts\run-query-api.ps1
+  V5 göçü uygulanmış olmalı (docker compose up -d). V5 uç noktalarında "reddedilen" yalnızca İŞLEME SERVİSİNİN
+  reddettikleridir; veri alım servisinin reddettiği geçersiz mesajlar veritabanında yoktur.
   Parolalar ve JWT anahtarı .env'den yalnızca bellekte okunur; parola, anahtar ve belirteç ekrana ya da dosyaya
   yazılmaz. Veri SİLMEZ, satır EKLEMEZ. Tek yazma işlemi: ADMIN ile TEMPERATURE eşiğine MEVCUT değerler geri yazılır
   (değerler değişmez, yalnızca updated_at güncellenir). Sayım karşılaştırmaları için simülatör kapalı olmalı.
 
-  -Testler Entegrasyon: API gerektirmez; QueryApiPostgresTest'i yalnızca "iotdb_test" veritabanında çalıştırır
-  (her çalıştırmada 1 kullanıcı, 1 cihaz, 3 okuma, 1 alarm EKLER; veritabanı yoksa oluşturmaz, çalıştırmaz).
+  -Testler Entegrasyon: API gerektirmez; QueryApiPostgresTest ve MukerrerKaydiPostgresTest'i yalnızca "iotdb_test"
+  veritabanında çalıştırır (her çalıştırmada birkaç yüz deneme satırı EKLER, silmez; veritabanı yoksa oluşturmaz).
 
   Sonuçlar docs\test-results\u8-loglar\sonuc.txt (entegrasyon: sonuc-entegrasyon.txt) dosyasına yazılır.
   Dosya BOM'lu UTF-8'dir (Windows PowerShell 5.1 için).
@@ -20,7 +22,8 @@
   .\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
 #>
 param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "http://127.0.0.1:8080",
-    [string]$Veritabani = "")   # yalnızca deneme için: API başka bir veritabanına bağlıysa karşılaştırma da ondan yapılır
+    [string]$Veritabani = "",   # yalnızca deneme için: API başka bir veritabanına bağlıysa karşılaştırma da ondan yapılır
+    [string]$Kapsayici = "")    # yalnızca deneme için: -Veritabani'nin bulunduğu PostgreSQL kapsayıcısı
 
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
 $logKlasoru = Join-Path $kok "docs\test-results\u8-loglar"
@@ -85,7 +88,7 @@ function Medyan-Ms([string]$govde) {
 
 # ------------------------------------------------------------------ entegrasyon testi
 function Test-Entegrasyon {
-    Baslik "Entegrasyon: QueryApiPostgresTest ($TEST_VERITABANI)"
+    Baslik "Entegrasyon: QueryApiPostgresTest, MukerrerKaydiPostgresTest ($TEST_VERITABANI)"
     if (-not (Saglikli "iot-postgres")) { throw "iot-postgres çalışmıyor. Önce: docker compose up -d postgres" }
     $var = docker exec iot-postgres psql -U $script:pgKullanici -d postgres -tAc "select 1 from pg_database where datname='$TEST_VERITABANI'"
     if (([string]$var).Trim() -ne "1") { Yaz "  $TEST_VERITABANI yok: test ÇALIŞTIRILMADI (betik veritabanı oluşturmaz)." "Yellow"; return $false }
@@ -94,25 +97,33 @@ function Test-Entegrasyon {
     $env:U8_TEST_DB_PORT = Oku-Env "POSTGRES_HOST_PORT"
     $env:U8_TEST_DB_USER = $script:pgKullanici
     $env:U8_TEST_DB_PASSWORD = $parola
+    $env:U7_TEST_DB_NAME = $TEST_VERITABANI
+    $env:U7_TEST_DB_PORT = $env:U8_TEST_DB_PORT
+    $env:U7_TEST_DB_USER = $script:pgKullanici
+    $env:U7_TEST_DB_PASSWORD = $parola
     try {
-        Yaz "  > mvnw -B -pl query-api -am test -Dtest=QueryApiPostgresTest"
+        Yaz "  > mvnw -B -pl processing-service,query-api -am test -Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest"
         Push-Location $kok
-        $satirlar = @(& .\mvnw.cmd -B -pl query-api -am test "-Dtest=QueryApiPostgresTest" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
+        $satirlar = @(& .\mvnw.cmd -B -pl processing-service,query-api -am test "-Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
         $kod = $LASTEXITCODE
         Pop-Location
     }
     finally {
-        Remove-Item Env:U8_TEST_DB_NAME, Env:U8_TEST_DB_PORT, Env:U8_TEST_DB_USER, Env:U8_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+        Remove-Item Env:U8_TEST_DB_NAME, Env:U8_TEST_DB_PORT, Env:U8_TEST_DB_USER, Env:U8_TEST_DB_PASSWORD, Env:U7_TEST_DB_NAME,
+            Env:U7_TEST_DB_PORT, Env:U7_TEST_DB_USER, Env:U7_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
     }
-    $satirlar | Where-Object { $_ -cmatch "Tests run:.*QueryApiPostgresTest|^U8-DB|BUILD|<<< (FAIL|ERR)|AssertionFailedError" } |
-        Select-Object -First 12 | ForEach-Object { Yaz ("    " + $_.Substring(0, [Math]::Min(200, $_.Length))) }
+    $satirlar | Where-Object { $_ -cmatch "Tests run:.*PostgresTest|^U8-DB|^V5-DB|BUILD|<<< (FAIL|ERR)|AssertionFailedError" } |
+        Select-Object -First 16 | ForEach-Object { Yaz ("    " + $_.Substring(0, [Math]::Min(200, $_.Length))) }
     Yaz "    çıkış kodu: $kod"
-    $m = [regex]::Match(($satirlar -join "`n"), "Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+), Time elapsed[^\n]*QueryApiPostgresTest")
-    if (-not $m.Success) { Kontrol "DB" "test çalıştı" "Tests run satırı" "yok" $false; return $true }
-    $calisan = [int]$m.Groups[1].Value - [int]$m.Groups[4].Value
-    $hatali = [int]$m.Groups[2].Value + [int]$m.Groups[3].Value
-    Kontrol "DB" "test gerçekten çalıştı (Skipped sayılmaz)" 1 $calisan ($calisan -eq 1)
-    Kontrol "DB" "hata/başarısızlık" 0 $hatali ($hatali -eq 0 -and $kod -eq 0)
+    foreach ($x in @(@("QueryApiPostgresTest", 1), @("MukerrerKaydiPostgresTest", 4))) {
+        $m = [regex]::Match(($satirlar -join "`n"), "Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+), Time elapsed[^\n]*" + $x[0])
+        if (-not $m.Success) { Kontrol "DB" "$($x[0]) çalıştı" "Tests run satırı" "yok" $false; continue }
+        $calisan = [int]$m.Groups[1].Value - [int]$m.Groups[4].Value
+        $hatali = [int]$m.Groups[2].Value + [int]$m.Groups[3].Value
+        Kontrol "DB" "$($x[0]): gerçekten çalışan test (Skipped sayılmaz)" $x[1] $calisan ($calisan -eq $x[1])
+        Kontrol "DB" "$($x[0]): hata/başarısızlık" 0 $hatali ($hatali -eq 0)
+    }
+    Kontrol "DB" "Maven çıkış kodu" 0 $kod ($kod -eq 0)
     Test-Sonucu "DB"
     return $true
 }
@@ -146,7 +157,8 @@ function Test-Api {
     Test-Sonucu "S"
 
     Baslik "T1: belirteçsiz istek"
-    foreach ($yol in @("/api/devices", "/api/readings", "/api/alarms", "/api/thresholds")) { Kod-Kontrol "T1" "GET $yol" 401 (Istek "GET" $yol) }
+    foreach ($yol in @("/api/devices", "/api/readings", "/api/alarms", "/api/thresholds", "/api/duplicates", "/api/stats",
+            "/api/rejected-messages")) { Kod-Kontrol "T1" "GET $yol" 401 (Istek "GET" $yol) }
     Test-Sonucu "T1"
 
     Baslik "Giriş"
@@ -245,6 +257,35 @@ function Test-Api {
     Kontrol "T3" "eşik değerleri değişmedi" $dbOnce $dbSonra ($dbOnce -eq $dbSonra)
     Test-Sonucu "T3"
 
+    Baslik "V5: engellenen mükerrerler, sayılar, reddedilenler — veritabanıyla karşılaştırma"
+    $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
+    Kontrol "V5" "şema sürümü" ">= 5" $surum ($surum -ge 5)
+    $tekrar = DbSayi "select count(*) from duplicate_events where cause='TEKRAR_GONDERIM'"
+    $hepsi = DbSayi "select count(*) from duplicate_events"
+    $red = DbSayi "select count(*) from rejected_messages"
+    $m = Istek "GET" "/api/duplicates?size=5" $viewer
+    Kod-Kontrol "V5" "GET /api/duplicates (varsayılan)" 200 $m
+    $mj = $m.Govde | ConvertFrom-Json
+    Kontrol "V5" "varsayılan liste yalnızca TEKRAR_GONDERIM sayısı kadar" $tekrar $mj.totalItems ($mj.totalItems -eq $tekrar)
+    $baska = @(@($mj.items) | Where-Object { $_ -and $_.cause -ne "TEKRAR_GONDERIM" }).Count
+    Kontrol "V5" "varsayılan listede başka neden yok" 0 $baska ($baska -eq 0)
+    $mh = (Istek "GET" "/api/duplicates?cause=HEPSI&size=1" $viewer).Govde | ConvertFrom-Json
+    Kontrol "V5" "cause=HEPSI = bütün mükerrer kayıtları" $hepsi $mh.totalItems ($mh.totalItems -eq $hepsi)
+    $st = Istek "GET" "/api/stats" $viewer
+    Kod-Kontrol "V5" "GET /api/stats" 200 $st
+    $sj = $st.Govde | ConvertFrom-Json
+    Kontrol "V5" "stats.readings = veritabanı" (DbSayi "select count(*) from readings") $sj.readings ($sj.readings -eq (DbSayi "select count(*) from readings"))
+    Kontrol "V5" "stats.blockedDuplicates = yalnızca TEKRAR_GONDERIM" $tekrar $sj.blockedDuplicates ($sj.blockedDuplicates -eq $tekrar)
+    $toplam = $sj.duplicatesByCause.TEKRAR_GONDERIM + $sj.duplicatesByCause.YENIDEN_OKUMA + $sj.duplicatesByCause.BILINMIYOR
+    Kontrol "V5" "nedene göre sayıların toplamı = bütün kayıtlar" $hepsi $toplam ($toplam -eq $hepsi)
+    Kontrol "V5" "stats.rejectedByProcessingService = rejected_messages (yalnızca işleme servisi)" $red $sj.rejectedByProcessingService ($sj.rejectedByProcessingService -eq $red)
+    Kod-Kontrol "V5" "VIEWER ile GET /api/rejected-messages" 403 (Istek "GET" "/api/rejected-messages" $viewer)
+    $rm = Istek "GET" "/api/rejected-messages?size=1" $admin
+    Kod-Kontrol "V5" "ADMIN ile GET /api/rejected-messages" 200 $rm
+    Kontrol "V5" "reddedilen listesi toplamı = veritabanı" $red ($rm.Govde | ConvertFrom-Json).totalItems (($rm.Govde | ConvertFrom-Json).totalItems -eq $red)
+    Kod-Kontrol "V5" "GET /api/duplicates?cause=HATA" 400 (Istek "GET" "/api/duplicates?cause=HATA" $viewer)
+    Test-Sonucu "V5"
+
     Baslik "CORS (tarayıcı arayüzü için)"
     $onDenetim = @{ "Origin" = "http://localhost:5173"; "Access-Control-Request-Method" = "GET"; "Access-Control-Request-Headers" = "authorization" }
     $c = Istek "OPTIONS" "/api/readings" "" "" $onDenetim
@@ -262,6 +303,7 @@ $script:pgAdi = Oku-Env "POSTGRES_DB"
 New-Item -ItemType Directory -Force -Path $logKlasoru | Out-Null
 $rapor = Join-Path $logKlasoru "sonuc.txt"
 if ($Testler -eq "Entegrasyon") { $rapor = Join-Path $logKlasoru "sonuc-entegrasyon.txt" }
+if ($Kapsayici) { $script:pgKapsayici = $Kapsayici }
 if ($Veritabani) {
     $script:pgAdi = $Veritabani
     $rapor = Join-Path $logKlasoru "sonuc-deneme.txt"   # deneme çıktısı kanıt sayılmaz, depoya girmez
