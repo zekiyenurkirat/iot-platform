@@ -1,0 +1,13 @@
+# Konu bazlı yetki: her kullanıcı yalnızca işi için gerekeni yapar; yazılmayan her şey yasaktır.
+
+# Sensör simülatörü yalnızca yayımlar
+user simulator
+topic write sensors/#
+
+# Veri alım servisi yalnızca okur
+user ingestion
+topic read sensors/#
+
+# Kapsayıcı sağlık denetimi
+user saglik
+topic read $SYS/broker/uptime

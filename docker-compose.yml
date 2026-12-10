@@ -5,20 +5,58 @@
 #                  docker compose down -v     (Kafka, PostgreSQL ve Mosquitto verisini de SİLER)
 
 services:
-  # MQTT broker: sensörler buraya mesaj yollar
+  # MQTT broker: sensörler buraya mesaj yollar. Yalnızca TLS (8883), parola ve konu yetkisi.
+  # Önce scripts/generate-certs.ps1 çalışmış olmalı; sertifika yoksa konteyner açık hatayla başlamaz.
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: iot-mosquitto
     ports:
       # Bilgisayar portu .env'deki MQTT_HOST_PORT'tur; varsayılanı YOKTUR (eksikse compose hata verir). Bütün portlar
       # yalnızca 127.0.0.1'e bağlanır: aynı ağdaki başka cihazlar erişemez.
-      - "127.0.0.1:${MQTT_HOST_PORT:?MQTT_HOST_PORT .env dosyasında tanımlı olmalı}:1883"
+      - "127.0.0.1:${MQTT_HOST_PORT:?MQTT_HOST_PORT .env dosyasında tanımlı olmalı}:8883"
+    # Windows'tan bağlanan dosyalar herkese açık izinli görünür; Mosquitto ileride bunları reddedeceğini söylüyor.
+    # Parola ve ACL dosyaları doğru sahiplik ve izinle kopyalanıp öyle okunur.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        install -d -o mosquitto -g mosquitto -m 700 /mosquitto/run &&
+        install -o mosquitto -g mosquitto -m 600 /mosquitto/certs/mosquitto-passwd /mosquitto/config/acl /mosquitto/run/ &&
+        exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+    environment:
+      # Yalnızca sağlık denetimi için
+      MQTT_HEALTH_PASSWORD: ${MQTT_HEALTH_PASSWORD:?MQTT_HEALTH_PASSWORD .env dosyasında tanımlı olmalı}
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      # Dosyalar tek tek bağlanır: CA özel anahtarı (ca.key) brokera VERİLMEZ
+      - type: bind
+        source: ./certs/ca.crt
+        target: /mosquitto/certs/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/mosquitto.crt
+        target: /mosquitto/certs/mosquitto.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/mosquitto.key
+        target: /mosquitto/certs/mosquitto.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/mosquitto-passwd
+        target: /mosquitto/certs/mosquitto-passwd
+        read_only: true
+        bind:
+          create_host_path: false
       # Kalıcılık (oturumlar, kuyruklar): broker yeniden başlayınca kaybolmasın (mosquitto.conf, ADR-0006)
       - mosquittodata:/mosquitto/data
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -t '$$SYS/broker/uptime' -C 1 -W 3 || exit 1"]
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 8883 --cafile /mosquitto/certs/ca.crt -u saglik -P \"$$MQTT_HEALTH_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 3 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
