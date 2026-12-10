@@ -61,3 +61,5 @@ docs/test-results/u6-loglar/**/*.hata.txt
 docs/test-results/u7-loglar/**/*.log
 docs/test-results/u7-loglar/**/*.json
 docs/test-results/u7-loglar/**/*.hata.txt
+# Betik denemesi (kanıt sayılmaz)
+docs/test-results/u8-loglar/sonuc-deneme.txt

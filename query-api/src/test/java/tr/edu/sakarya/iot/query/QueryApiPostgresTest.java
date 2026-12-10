@@ -101,7 +101,7 @@ class QueryApiPostgresTest {
                         .content("{\"minValue\":" + temperature.get("minValue").doubleValue() + ",\"maxValue\":"
                                 + temperature.get("maxValue").doubleValue() + "}"))
                 .andExpect(status().isOk());
-        System.out.println("U8-DB | giriş (pgcrypto özeti + Spring BCrypt), son değer, son kaydedilen, sayfa, alarm, eşik: tamam");
+        System.out.println("U8-DB | giris (pgcrypto ozeti + Spring BCrypt), son deger, son kaydedilen, sayfa, alarm, esik: tamam");
     }
 
     private JsonNode read(String path, String bearer) throws Exception {
