@@ -2,7 +2,7 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
-## Yayımlanmamış
+## v0.4
 
 ### Eklendi
 - Sorgulama API'si: JWT girişi, ADMIN/VIEWER rolleri, cihaz, okuma, alarm ve eşik uç noktaları, Swagger UI, CORS (U8); API varsayılan olarak yalnızca 127.0.0.1'i dinler.
