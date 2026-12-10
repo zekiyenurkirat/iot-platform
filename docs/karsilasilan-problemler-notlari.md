@@ -282,3 +282,9 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
 
 - **Belirti:** Testlerin kullandığı açık sertifika commit'e girmedi; temiz bir klonda testler kalırdı.
 - **Çözüm:** Yalnızca `**/src/test/resources/test-ca.pem` için istisna. Özel anahtar içermez (atılmıştır).
+
+## P18. Güvenlik testinde "null-valued expression" hatası (U9)
+
+- **Belirti:** `u9-guvenlik-testleri.ps1`'in ağ bölümü "You cannot call a method on a null-valued expression" ile kesildi; 38 kontrolden 1'i KALDI, bölümün 3 kontrolü çalışmadı.
+- **Neden:** Yayımlanmamış portta `docker port` hiç çıktı vermez; Windows PowerShell 5.1'de `([string](...)).Trim()` boş değer üzerinde çağrıldı. Güvenlik açığı değil, betik hatası.
+- **Çözüm:** Çıktı `"$(...)".Trim()` ile metne çevrildi. İlk sonuç (`sonuc.txt`) kayıt olarak duruyor, yeniden çalıştırma ayrı dosyada.

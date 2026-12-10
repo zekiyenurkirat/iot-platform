@@ -12,10 +12,13 @@
   Parolalar .env'den yalnızca bellekte okunur; ekrana ve dosyaya yazılmaz. Sonuç:
   docs\test-results\u9-loglar\sonuc.txt (var olanın üzerine yazılmaz).
 
+.PARAMETER IlkKalandaDur
+  Bir bölümde KALDI olursa sonraki bölümler çalıştırılmaz (gizlilik denetimi ve özet yine yazılır).
+
 .EXAMPLE
   .\scripts\u9-guvenlik-testleri.ps1
 #>
-param([int]$ApiPortu = 8443)
+param([int]$ApiPortu = 8443, [switch]$IlkKalandaDur)
 
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
 . (Join-Path $PSScriptRoot "ortak.ps1")
@@ -73,10 +76,11 @@ function Giris([string]$kullanici, [string]$parola) {
 function Test-N {
     Baslik "N: yayımlanan portlar yalnızca 127.0.0.1"
     foreach ($x in @(@("iot-mosquitto", "8883/tcp", $script:mqttPort), @("iot-postgres", "5432/tcp", $script:pgPort), @("iot-kafka", "9092/tcp", "9092"))) {
-        $y = ([string](docker port $x[0] $x[1] 2>$null)).Trim()
+        $y = "$(docker port $x[0] $x[1] 2>$null)".Trim()
         Kontrol "N" "$($x[0]) $($x[1])" "127.0.0.1:$($x[2])" $y ($y -eq "127.0.0.1:$($x[2])")
     }
-    $eski = ([string](docker port iot-mosquitto 1883/tcp 2>$null)).Trim()
+    # Yayımlanmamış portta komut hiç çıktı vermez; PowerShell 5.1'de [string] dönüşümü boş değer bırakabiliyor
+    $eski = "$(docker port iot-mosquitto 1883/tcp 2>$null)".Trim()
     Kontrol "N" "şifresiz 1883 yayımlanmıyor" "yok" $(if ($eski) { $eski } else { "yok" }) (-not $eski)
     $r = Mqtt "mosquitto_pub -h localhost -p 1883 -t sensors/u9-deneme/TEMPERATURE -m x"
     Kontrol "N" "broker içinde 1883 dinlemiyor" "bağlantı reddi" ($r.Cikti.Trim() -replace '\s+', ' ') ($r.Kod -ne 0)
@@ -241,6 +245,10 @@ try {
     $script:caDosyasi = Join-Path $kok "certs\ca.crt"
     $script:mqttOrtam = @{ S = (Oku-Env "MQTT_SIMULATOR_PASSWORD"); I = (Oku-Env "MQTT_INGESTION_PASSWORD"); H = (Oku-Env "MQTT_HEALTH_PASSWORD") }
     foreach ($ad in @("N", "M", "T", "S", "L", "D", "K")) {
+        if ($IlkKalandaDur -and @($script:sonuclar | Where-Object { -not $_.Gecti }).Count -gt 0) {
+            Yaz "$ad ÇALIŞTIRILMADI: önceki bir bölüm KALDI (-IlkKalandaDur)" "Yellow"
+            continue
+        }
         try { & "Test-$ad" }
         catch { Kontrol $ad "test beklenmeyen hatayla kesildi" "hatasız" $_.Exception.Message $false; Test-Sonucu $ad }
     }

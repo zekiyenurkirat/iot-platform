@@ -16,6 +16,9 @@
   Sonuçlar docs\test-results\u8-loglar\sonuc.txt (entegrasyon: sonuc-entegrasyon.txt) dosyasına yazılır.
   Dosya BOM'lu UTF-8'dir (Windows PowerShell 5.1 için).
 
+.PARAMETER IlkKalandaDur
+  Bir bölümde KALDI olursa sonraki bölümler çalıştırılmaz (özet yine yazılır).
+
 .EXAMPLE
   .\scripts\u8-api-testleri.ps1
 .EXAMPLE
@@ -23,7 +26,8 @@
 #>
 param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adres = "https://127.0.0.1:8443",
     [string]$Veritabani = "",   # yalnızca deneme için: API başka bir veritabanına bağlıysa karşılaştırma da ondan yapılır
-    [string]$Kapsayici = "")    # yalnızca deneme için: -Veritabani'nin bulunduğu PostgreSQL kapsayıcısı
+    [string]$Kapsayici = "",    # yalnızca deneme için: -Veritabani'nin bulunduğu PostgreSQL kapsayıcısı
+    [switch]$IlkKalandaDur)
 
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
 # U9 (HTTPS) sonrası sonuçlar ayrı klasöre; eski U8 kanıtlarının üzerine yazılmaz
@@ -91,6 +95,13 @@ function Medyan-Ms([scriptblock]$govdeUret, [string]$sifirla = "") {
         $sureler += $saat.Elapsed.TotalMilliseconds
     }
     return [Math]::Round((@($sureler | Sort-Object)[3]), 0)
+}
+
+# Bölüm sonu: sonucu yazar; -IlkKalandaDur verildiyse ve bir kontrol kaldıysa sonraki bölümlere geçilmez
+$ILK_KALDI = "ILK_KALDI"
+function Bolum-Bitti([string]$test) {
+    Test-Sonucu $test
+    if ($IlkKalandaDur -and @($script:sonuclar | Where-Object { -not $_.Gecti }).Count -gt 0) { throw $ILK_KALDI }
 }
 
 # ------------------------------------------------------------------ entegrasyon testi
@@ -162,18 +173,18 @@ function Test-Api {
         $kabul = @($agAdresleri | Where-Object { (Port-Dene $_.IPAddress $port) -eq "kabul edildi" }).Count
         Kontrol "A" "ağ adresinden bağlantı kabul eden adres sayısı" 0 $kabul ($kabul -eq 0)
     }
-    Test-Sonucu "A"
+    Bolum-Bitti "A"
 
     $r = Istek "GET" "/v3/api-docs"
     Kod-Kontrol "S" "API tanımı belirteçsiz açık" 200 $r
     Kontrol "S" "API tanımında bearer şeması (Swagger Authorize)" "var" "bearerAuth" ($r.Govde.Contains("bearerAuth"))
     Kod-Kontrol "S" "Swagger UI sayfası" 200 (Istek "GET" "/swagger-ui/index.html")
-    Test-Sonucu "S"
+    Bolum-Bitti "S"
 
     Baslik "T1: belirteçsiz istek"
     foreach ($yol in @("/api/devices", "/api/readings", "/api/alarms", "/api/thresholds", "/api/duplicates", "/api/stats",
             "/api/rejected-messages")) { Kod-Kontrol "T1" "GET $yol" 401 (Istek "GET" $yol) }
-    Test-Sonucu "T1"
+    Bolum-Bitti "T1"
 
     Baslik "Giriş"
     $adminParola = Oku-Env "ADMIN_PASSWORD"
@@ -200,7 +211,7 @@ function Test-Api {
     $mYok = Medyan-Ms { param($i) Giris-Govdesi "boyle-biri-yok-$i-$([guid]::NewGuid().ToString('N').Substring(0,6))" "yanlis-parola-123" }
     Yaz "  7 istek medyanı: yanlış parola $mYanlis ms, olmayan kullanıcı $mYok ms"
     Kontrol "G" "yanıt süreleri birbirine yakın (hiçbiri diğerinin yarısından kısa değil)" "yakın" "$mYanlis / $mYok ms" ($mYok * 2 -gt $mYanlis -and $mYanlis * 2 -gt $mYok)
-    Test-Sonucu "G"
+    Bolum-Bitti "G"
 
     Baslik "T2: süresi dolmuş / değiştirilmiş belirteç"
     $i = $viewer.LastIndexOf('.') + 5
@@ -209,7 +220,7 @@ function Test-Api {
     $anahtar = Oku-Env "JWT_SECRET"
     Kod-Kontrol "T2" "süresi 1 saat önce dolmuş belirteç" 401 (Istek "GET" "/api/devices" (Suresi-Dolmus-Belirtec $anahtar))
     $anahtar = $null
-    Test-Sonucu "T2"
+    Bolum-Bitti "T2"
 
     Baslik "Okuma (VIEWER) — veritabanıyla karşılaştırma"
     $once = DbSayi "select coalesce(max(id),0) from readings"
@@ -248,7 +259,7 @@ function Test-Api {
     Kontrol "O" "cihaz filtreli alarm sayısı = veritabanı" $sayi ($al.Govde | ConvertFrom-Json).totalItems (($al.Govde | ConvertFrom-Json).totalItems -eq $sayi)
     $sonra = DbSayi "select coalesce(max(id),0) from readings"
     if ($sonra -ne $once) { Yaz "  UYARI: test sırasında yeni okuma yazıldı (simülatör açık mı?); sayım farkları bundan olabilir." "Yellow" }
-    Test-Sonucu "O"
+    Bolum-Bitti "O"
 
     Baslik "T4 ve girdi denetimi (VIEWER): sınır aşımı 400, olmayan kayıt 404"
     foreach ($yol in @("/api/devices/$cihaz/readings?size=101", "/api/readings?limit=201", "/api/alarms?size=101",
@@ -256,7 +267,7 @@ function Test-Api {
     foreach ($yol in @("/api/devices/boyle-cihaz-yok/latest", "/api/readings?deviceId=boyle-cihaz-yok", "/api/yok")) {
         Kod-Kontrol "T4" "GET $yol" 404 (Istek "GET" $yol $viewer)
     }
-    Test-Sonucu "T4"
+    Bolum-Bitti "T4"
 
     Baslik "T3: eşik güncelleme yetkisi"
     $t = (Istek "GET" "/api/thresholds" $viewer).Govde | ConvertFrom-Json
@@ -269,7 +280,7 @@ function Test-Api {
     Kod-Kontrol "T3" "ADMIN ile min >= max" 400 (Istek "PUT" "/api/thresholds/TEMPERATURE" $admin '{"minValue":5,"maxValue":5}')
     $dbSonra = @(Db "select min_value||'/'||max_value from thresholds where sensor_type='TEMPERATURE'")[0].Trim()
     Kontrol "T3" "eşik değerleri değişmedi" $dbOnce $dbSonra ($dbOnce -eq $dbSonra)
-    Test-Sonucu "T3"
+    Bolum-Bitti "T3"
 
     Baslik "V5: engellenen mükerrerler, sayılar, reddedilenler — veritabanıyla karşılaştırma"
     $surum = DbSayi "select coalesce(max(version::int),0) from flyway_schema_history where success"
@@ -298,7 +309,7 @@ function Test-Api {
     Kod-Kontrol "V5" "ADMIN ile GET /api/rejected-messages" 200 $rm
     Kontrol "V5" "reddedilen listesi toplamı = veritabanı" $red ($rm.Govde | ConvertFrom-Json).totalItems (($rm.Govde | ConvertFrom-Json).totalItems -eq $red)
     Kod-Kontrol "V5" "GET /api/duplicates?cause=HATA" 400 (Istek "GET" "/api/duplicates?cause=HATA" $viewer)
-    Test-Sonucu "V5"
+    Bolum-Bitti "V5"
 
     Baslik "CORS (tarayıcı arayüzü için)"
     $onDenetim = @{ "Origin" = "http://localhost:5173"; "Access-Control-Request-Method" = "GET"; "Access-Control-Request-Headers" = "authorization" }
@@ -308,7 +319,7 @@ function Test-Api {
     $onDenetim["Origin"] = "http://kotu.example"
     $c = Istek "OPTIONS" "/api/readings" "" "" $onDenetim
     Kod-Kontrol "C" "başka kaynak (kotu.example) reddedilir" 403 $c
-    Test-Sonucu "C"
+    Bolum-Bitti "C"
 }
 
 # ------------------------------------------------------------------ çalıştır
@@ -332,8 +343,13 @@ try {
     else { Test-Api }
 }
 catch {
-    Yaz ("HATA: " + $_.Exception.Message) "Red"
-    $cikisKodu = 2
+    if ($_.Exception.Message -eq $ILK_KALDI) {
+        Yaz "Sonraki bölümler ÇALIŞTIRILMADI: bir kontrol KALDI (-IlkKalandaDur)" "Yellow"
+    }
+    else {
+        Yaz ("HATA: " + $_.Exception.Message) "Red"
+        $cikisKodu = 2
+    }
 }
 finally {
     $kalan = @($script:sonuclar | Where-Object { -not $_.Gecti }).Count
