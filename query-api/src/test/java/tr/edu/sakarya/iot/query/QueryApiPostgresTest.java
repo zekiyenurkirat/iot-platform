@@ -9,57 +9,50 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tr.edu.sakarya.iot.testsupport.TestPostgres;
 
 /**
  * Gerçek PostgreSQL ile uçtan uca (U8): gerçek SQL, gerçek giriş (parola özeti veritabanının pgcrypto'su ile üretilir,
- * Spring'in BCrypt'i ile doğrulanır). Yalnızca {@code U8_TEST_DB_NAME} verildiğinde çalışır (aksi halde Skipped);
- * veritabanı adı {@code _test} ile bitmek zorundadır. Her çalıştırma yeni kullanıcı, cihaz ve okuma adları kullanır.
- * Çalıştırma: {@code scripts/u8-api-testleri.ps1 -Testler Entegrasyon}.
+ * Spring'in BCrypt'i ile doğrulanır). Uygulama en az yetkili {@code iot_api} ile bağlanır; deneme verisi yönetici
+ * bağlantısıyla yazılır. Veritabanı Testcontainers'ındır.
  */
+@Tag("entegrasyon")
 @SpringBootTest(properties = {
-        // Yedek değerler yalnızca test atlanırken bağlamın yüklenebilmesi içindir (port 1: bağlanılacak bir şey yok)
-        "spring.datasource.url=jdbc:postgresql://localhost:${U8_TEST_DB_PORT:1}/${U8_TEST_DB_NAME:yok_test}",
-        "spring.datasource.username=${U8_TEST_DB_USER:iot_api}",
-        "spring.datasource.password=${U8_TEST_DB_PASSWORD}",
         "server.ssl.enabled=false",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 @AutoConfigureMockMvc
 class QueryApiPostgresTest {
 
-    private static final String ENV = "U8_TEST_DB_NAME";
-    private static final String SKIP = "Gerçek veritabanı testi çalıştırılmadı: U8_TEST_DB_NAME verilmedi";
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        TestDatabase.register(registry);
+    }
 
     @Autowired
     private MockMvc mvc;
     private JdbcClient jdbc;
     @Autowired
     private JsonMapper json;
-    @Autowired
-    private Environment environment;
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV, matches = ".+", disabledReason = SKIP)
     void gercek_veritabaniyla_giris_okuma_alarm_ve_esik() throws Exception {
-        String database = environment.getProperty(ENV);
-        if (database == null || !database.endsWith("_test")) {
-            throw new IllegalStateException(ENV + " '_test' ile bitmeli (gerçek veritabanına yazılmaz): " + database);
-        }
         // Deneme verisi yönetici bağlantısıyla yazılır; uygulama en az yetkili iot_api ile çalışır (yetkiler de sınanır)
-        jdbc = JdbcClient.create(new DriverManagerDataSource(environment.getProperty("spring.datasource.url"),
-                environment.getRequiredProperty("U8_TEST_DB_ADMIN_USER"),
-                environment.getRequiredProperty("U8_TEST_DB_ADMIN_PASSWORD")));
+        TestPostgres db = TestPostgres.get();
+        jdbc = JdbcClient.create(new DriverManagerDataSource(db.jdbcUrl(TestPostgres.DATABASE), TestPostgres.ADMIN_USER,
+                db.adminPassword()));
         String run = UUID.randomUUID().toString().substring(0, 8);
         String password = "Parola" + UUID.randomUUID().toString().replace("-", "");
         String admin = "u8-admin-" + run;
