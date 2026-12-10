@@ -46,8 +46,9 @@ Gereksinim: `JAVA_HOME` (JDK 21). Ayarlar ortam değişkenleridir (tümü isteğ
 
 ## İşleme servisi (Kafka → PostgreSQL)
 
-İşleme servisi, veritabanında V4 göçü (`rejected_messages` tablosu) uygulanmadan **başlamaz** (başlangıçta şema sürümünü denetler).
-Yığın açıkken `docker compose up -d` Flyway işini yeniden çalıştırır ve V4'ü uygular (yalnızca tablo ekler; veri silmez, `-v` yok).
+İşleme servisi, veritabanında V5 göçü uygulanmadan **başlamaz** (başlangıçta şema sürümünü denetler).
+Yığın açıkken `docker compose up -d` Flyway işini yeniden çalıştırır ve eksik göçleri uygular (V5: sütun ve tablo ekler,
+`rejected_messages` teklik kısıtını yeniler; veri silmez, `-v` yok).
 Sonra:
 
 ```powershell
@@ -105,6 +106,15 @@ hangi programın tuttuğunu söyler ve başlamaz; `$env:SERVER_PORT = '8081'` ve
 | `GET /api/alarms` | VIEWER, ADMIN | `deviceId`, `from`, `to`, `page`, `size` |
 | `GET /api/thresholds` | VIEWER, ADMIN | Eşikler |
 | `PUT /api/thresholds/{sensorType}` | ADMIN | `{"minValue":10,"maxValue":50}` |
+| `GET /api/duplicates` | VIEWER, ADMIN | Engellenen mükerrerler: `cause` (varsayılan `TEKRAR_GONDERIM`; `HEPSI`), `deviceId`, `page`, `size` |
+| `GET /api/stats` | VIEWER, ADMIN | Toplam sayılar; `blockedDuplicates` yalnızca `TEKRAR_GONDERIM` |
+| `GET /api/rejected-messages` | ADMIN | İşleme servisinin reddettiği mesajlar |
+
+**"Reddedilen" yalnızca işleme servisinin reddettikleridir** (`rejectedByProcessingService` ve `/api/rejected-messages`).
+Veri alım servisinin reddettiği geçersiz MQTT mesajları veritabanına yazılmaz; yalnızca onun logundadır.
+
+Mükerrer nedenleri: `TEKRAR_GONDERIM` aynı `eventId` Kafka'ya ikinci kez yazılmış (sensör yeniden göndermiş ya da MQTT
+yeniden teslim etmiş); `YENIDEN_OKUMA` aynı Kafka konumu yeniden işlenmiş; `BILINMIYOR` asıl satır V5'ten önce yazılmış.
 
 ### Giriş ve parolalar
 
@@ -130,7 +140,8 @@ yukarıdaki betiği kullanın. Pano ve Swagger'ın gösterdiği `curl` satırı 
 
 ### API testleri
 
-API açıkken, simülatör kapalıyken (veri silmez, satır eklemez; yalnızca TEMPERATURE eşiğine mevcut değerleri geri yazar):
+API açıkken, simülatör kapalıyken (V5 uygulanmış olmalı; veri silmez, satır eklemez; yalnızca TEMPERATURE eşiğine mevcut
+değerleri geri yazar):
 
 ```powershell
 .\scripts\u8-api-testleri.ps1
@@ -141,6 +152,12 @@ Gerçek PostgreSQL ile uçtan uca test (API gerekmez; yalnızca `iotdb_test` ver
 ```powershell
 .\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
 ```
+
+## Kanıt betiklerinin sonuç klasörleri
+
+`u6-kanit-testleri.ps1` ve `u7-on-testler.ps1` sonuçlarını `docs/test-results/u6-loglar/v5-sonrasi` ve
+`u7-loglar/v5-sonrasi` klasörlerine yazar; var olan `sonuc.txt` dosyasının üzerine yazmaz (`sonuc-2.txt`, ...). Üst
+klasördeki eski dosyalar U6 ve U7 adımlarının kanıtıdır.
 
 ## Klasörler
 

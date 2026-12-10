@@ -252,3 +252,6 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Sonraki adımda servis tarafında yapılan (U7):** ekleme satır etkilemezse log artık "yazıldı" demez; "zaten kayıtlıydı, EKLENMEDİ" der (WARN, konum ve gövdeyle) ve
   mesaj ayrı bir sayaçta (`reddedilen_zaten_kayıtlı`) görünür. `reddedilen` yalnızca tabloya eklenen satırları sayar. Birim testi ve altı mutasyon denemesiyle sabitlendi
   (`docs/test-results/10-u7-p13-mutasyon-denemeleri.md`). **Şema değişmedi:** konu yeniden yaratılırsa o mesaj yine tabloya girmez; tek kaydı WARN log satırıdır.
+
+**P13 eki (V5):** Teklik anahtarına Kafka kayıt zamanı eklendi (`duplicate_events` ve `rejected_messages`); konu yeniden
+yaratılınca aynı konum artık ayrı satır olur (ADR-0009).

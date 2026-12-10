@@ -188,3 +188,11 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Mühendislik standartları adayları: RFC 7519 (JWT), RFC 6750 (Bearer), RFC 9457 (problem+json), OpenAPI 3.
   Kaynakçaya eklemeden önce bağlantılar açılıp doğrulanacak.
 - Kanıt ve ekran görüntüleri: [YAPILACAK: öğrenci çalıştıracak] `u8-api-testleri.ps1` çıktısı, Swagger'da 200 / 401 / 403.
+
+## Mükerrer görünürlüğü (V5; 3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0009-mukerrer-gorunurlugu.md`, DY-12. ER diyagramında 7 tablo.
+- Raporda ve arayüzde "reddedilen" yazılan her yerde: **yalnızca işleme servisinin reddettikleri**; veri alım servisinin
+  reddettiği geçersiz MQTT mesajları veritabanında yoktur, yalnızca onun logundadır.
+- `TEKRAR_GONDERIM` "sensör yeniden gönderdi" diye tek nedene indirgenmez: MQTT yeniden teslimi de bu sınıfa girer.
+- Kanıt: [YAPILACAK: öğrenci çalıştıracak] U6/U7 betikleri (`v5-sonrasi` klasörleri), `u8-api-testleri.ps1`, ekran görüntüleri.

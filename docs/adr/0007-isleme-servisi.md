@@ -67,3 +67,5 @@ arındırılmış gövde), `created_at`; `UNIQUE(topic, kafka_partition, kafka_o
    kullanılır ve yeni reddedilen mesaj tabloya girmez
    (log "zaten kayıtlıydı, EKLENMEDİ" der ve ayrı sayaçta görünür). Ayrıntı: problem notları P13.
 
+
+> **Not:** 7. sınırlama V5 ile giderildi; engellenen mükerrerler ayrıca kaydediliyor (ADR-0009).

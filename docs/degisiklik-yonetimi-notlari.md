@@ -223,3 +223,21 @@ eklenir. 2. rapor tarihçe olarak değiştirilmez.
 | U8-4 | `GET /api/alarms` cihaz filtresi (`deviceId`) ve sayfalama alır | Tablo 4.5: "zaman aralığına göre alarmlar" | Arayüz ve büyük sonuçlar için | Tüm alarmları tek yanıtta dönmek |
 | U8-5 | Yanıtlarda ek alanlar: girişte `tokenType` ve `role`; okumada `deviceId`, `sensorType`, `unit`, `receivedAt`; sayfada `size` | Tablo 4.6 örnekleri daha az alanlı | Arayüz rol ve birim bilgisine ihtiyaç duyar | Ek istek yapmak |
 | U8-6 | Sayfa boyutu ya da `limit` sınırı aşılırsa **400** | T4: "Boyut üst sınıra indirilir veya istek reddedilir"; reddetme seçildi (sapma değildir) | İstemci eksik veriyi fark etsin | Sessizce üst sınıra indirmek |
+
+## DY-12: Engellenen mükerrerlerin kaydı (veri modeli değişikliği, V5)
+
+**Raporda:** ER modelinde 5 tablo (V4 ile `rejected_messages` eklenmişti, DY-8); mükerrer yalnızca engellenir, kaydı tutulmaz;
+Tablo 4.5'te aşağıdaki uç noktalar yok.
+
+| No | Karar | Gerekçe | Alternatif |
+| --- | --- | --- | --- |
+| V5-1 | Yeni tablo `duplicate_events` (7. tablo); `readings`'e Kafka kaynak konumu sütunları | Engellenen mükerrer arayüzde gösterilebilsin; yeniden okuma ile tekrar gönderim ayrılabilsin | Yalnızca sayaç ve log |
+| V5-2 | `cause` ayrımı; liste ve ana sayı yalnızca `TEKRAR_GONDERIM` | Kafka'dan yeniden okuma gönderenin tekrarı değildir | Hepsini tek sayı yapmak |
+| V5-3 | Teklik anahtarına Kafka kayıt zamanı (`duplicate_events` ve `rejected_messages`) | P13: konu yeniden yaratılınca yeni satır yutuluyordu | Sınırlama olarak bırakmak |
+| V5-4 | `GET /api/duplicates`, `GET /api/stats`, `GET /api/rejected-messages` (sonuncusu yalnızca ADMIN) | Demo ve izlenebilirlik; ham gövde yalnızca yöneticiye | Veritabanına elle sorgu |
+| V5-5 | "Reddedilen" her yerde **yalnızca işleme servisinin reddettikleri** olarak adlandırılır | Veri alım servisinin reddettikleri veritabanında yok | Genel "reddedilen" sayısı (yanıltıcı) |
+
+**3. raporda yapılacaklar:** ER diyagramı 7 tabloyla güncellenir; uç nokta tablosuna üç satır eklenir.
+
+**U8b (web arayüzü) için gereksinim:** "reddedilen" sayısı ve listesi ekranda "yalnızca işleme servisinin reddettikleri"
+açıklamasıyla gösterilir.
