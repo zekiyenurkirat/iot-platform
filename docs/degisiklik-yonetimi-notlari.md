@@ -285,3 +285,25 @@ bilgisayardaki bir süreç Kafka'ya yazabilir. Java istemcileri CA'nın ad kıs�
 | U10-5 | Testcontainers'ın temizlik yardımcısı Ryuk kapalı | Planda açık kalacaktı | Portu ağa açık ve kimlik sormuyor | Açık bırakmak |
 
 `iotdb_test` veritabanı silinmedi, artık kullanılmıyor.
+
+## DY-16: Yük testinde mesaj yükü proje simülatörüyle (U11b planı)
+
+| No | Karar | Raporlarda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U11b-1 | MQTT mesaj yükünde k6 yerine projenin simülatörü | 1. rapor: "k6 ile yük testi" (Tablo 1.1, 3.2). 2. rapor aynı kararı vermiş: "Simülatör (MQTT), k6 (API)" (Giriş; Tablo 4.3) | k6 MQTT'yi eklentisiz konuşmuyor; simülatör gerçek mesaj biçimini ve mükerrerleri üretiyor, hızı ayarlanabiliyor | `xk6-mqtt` eklentisi derlemek |
+
+2. raporda API yükünün k6 ile test edileceği belirtilmişti. Projenin performans kriteri (K4, N1) veri hattına ilişkin olduğu ve API izleme amaçlı, az kullanıcılı olduğu için, süre kısıtı nedeniyle yük testi veri hattına odaklandı; API yük testi kapsam dışı bırakıldı.
+
+## DY-17: 2. rapordan, ayrıca kaydedilmemiş farklar
+
+Web arayüzü (DY-10, DY-13), `rejected_messages` ve `duplicate_events` tabloları (DY-8 U6-2, DY-12), ek uç noktalar
+(DY-11, DY-12), güvenlik ekleri (DY-14) ve yük testi (DY-16) zaten kayıtlıdır. Aşağıdakiler eksikti.
+
+| No | 2. raporda | Uygulamada | Gerekçe |
+| --- | --- | --- | --- |
+| U17-1 | "Tasarımın Sınırlamaları": okunamayan mesajlar loglanıp atlanır, **ayrı bir hatalı mesaj kuyruğu yoktur** | İşleme servisinin reddettikleri `rejected_messages` tablosunda nedeniyle saklanır (Kafka kuyruğu değil, tablo). Veri alım servisinin reddettikleri hâlâ yalnızca loglanır | Kayıp sessiz kalmasın, sayılabilsin |
+| U17-2 | "Sistem Mimarisi": **dört** uygulama ve üç altyapı servisi, hepsi Docker Compose ağında (Şekil 4.1) | **Beş** uygulama (web arayüzü eklendi); uygulamalar U11'e kadar bilgisayarda çalışıyor, Compose ağında değil | Arayüz kararı; adım sırası |
+| U17-3 | Veri akışı: işleme servisi **mesajı** tek bir veritabanı işleminde yazar (Şekil 4.4) | Her `poll()` grubu (en çok 500 mesaj) tek işlemde yazılır; hata olursa mesaj mesaj ayrıştırılır (DY-8 U6-3) | Mesaj başına COMMIT hedef hız için pahalı |
+
+3. raporda: Şekil 4.1, 4.2 (7 tablo) ve 4.4 güncellenir; "hatalı mesaj kuyruğu yoktur" cümlesi yeni durumla değiştirilir.
+
