@@ -250,13 +250,7 @@ Geliştirirken `npm run dev`. Adres her ikisinde de **http://localhost:5173** (A
 Giriş `admin` ya da `viewer` ile; "Reddedilenler" sekmesi yalnızca `admin`'de görünür. Panel 3 saniyede bir yenilenir; API ya
 da veritabanına ulaşılamazsa üstte uyarı çıkar ve bağlantı gelince kalkar.
 
-**Demo (canlı sayılar):** veri alım servisi, işleme servisi, API ve arayüz açıkken:
-
-```powershell
-.\scripts\run-simulator.ps1 --count=3000 --rate=20 --duplicate-rate=0.3 --anomaly-rate=0.05
-```
-
-Yaklaşık 150 saniye sürer; veritabanına gerçek satır ekler.
+**Demo (canlı sayılar):** adımlar ve komutlar `docs/demo-kontrol-listesi.md` dosyasında.
 
 ## Otomatik testler (U10)
 

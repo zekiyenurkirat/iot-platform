@@ -1,0 +1,18 @@
+﻿U11 demo koşusu (öğrenci çalıştırdı; görüntüler 89-95)
+
+Komut: docker compose run --rm simulator --count=600 --rate=20 --duplicate-rate=0.2
+
+Simülatör özeti (görüntü 94):
+  benzersiz gönderilen 600, mükerrer gönderilen 126, toplam 726, broker onayı (PUBACK) 726
+  hata 0, onaysız 0, süre 37,30 sn, ortalama 19,5 mesaj/sn, sonuç TAMAM; anomali oranı 0.00
+
+Panel, koşu öncesi -> sonrası (görüntü 92 -> 95):
+  Kaydedilen okuma     25495 -> 26095   (+600 = benzersiz gönderilen)
+  Engellenen mükerrer   2450 ->  2576   (+126 = mükerrer gönderilen)
+  Alarm                  375 ->   375   (anomali oranı 0 olduğu için)
+  Reddedilen               4 ->     4
+
+Veritabanından ayrıca doğrulandı: readings 26095, duplicate_events TEKRAR_GONDERIM 2576, alarms 375,
+rejected_messages 4.
+
+Bellek (görüntü 91, boşta): 7 kapsayıcı toplam yaklaşık 774 MiB.

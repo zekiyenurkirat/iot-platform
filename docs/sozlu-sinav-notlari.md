@@ -3,6 +3,27 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U11: panelde görülebilecek iki soru
+
+### 1. "Yeniden okuma 12.530, nedeni bilinmiyor 8.942" nedir, neden bu kadar yüksek?
+
+- İkisi de **engellenmiş** (ikinci satır olmamış) mesajlardır; büyük sayı hata değil, testlerin izidir.
+- `YENIDEN_OKUMA`: satırın geldiği Kafka konumu (bölüm, offset) yeniden okunmuş. `BILINMIYOR`: asıl satır V5 göçünden
+  önce yazıldığı için Kafka konumu kayıtlı değil; tekrar gönderim mi yeniden okuma mı ayırt edilemiyor. Boş kurulumda 0'dır.
+- Kaynak: U7'nin T-C testi (yeni bir tüketici grubuyla konuyu **baştan** okur). İki kez koştu: ilkinde 12.866 mesaj
+  yeniden okundu (8.942 bilinmiyor + 3.760 yeniden okuma), ikincisinde 22.676 mesaj (8.770 yeni yeniden okuma kaydı).
+  İkisinde de yeni satır 0. Aynı konum ikinci kez kaydedilmez, bu yüzden sayı her okumada katlanmaz.
+- Ana sayı (2.576) yalnızca `TEKRAR_GONDERIM`'dir: gönderenin gerçekten iki kez yolladıkları.
+
+### 2. Ölçüm 17:52:47, kaydedilme 17:53:05: kayıt neden 18 saniye geç, `received_at` nasıl yazılıyor?
+
+- `received_at` veritabanının `now()`'u **değil**; işleme servisinin saatinden, her satır için INSERT'ten hemen önce
+  yazılır (`BatchProcessor.java:152`). O saniyedeki 237 satırın 229 farklı `received_at` değeri var; arayüz yalnızca
+  saniyeyi gösterdiği için aynı görünüyor.
+- 18 saniye işleme yavaşlığı değil, **birikim**: E8 testinde işleme servisi Ctrl+C ile durdurulmuş, mesajlar Kafka'da
+  beklemiş, yeniden başlatılınca 734 satır 3 saniyede yazılmıştı (en uzun bekleme 62 sn).
+- `received_at` COMMIT'i içermez: satır, grubun COMMIT'inden sonra görünür.
+
 ## U10: otomatik testler
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme**
