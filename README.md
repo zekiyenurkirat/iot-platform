@@ -2,9 +2,12 @@
 
 BSM401 Bilgisayar Mühendisliği Tasarımı projesi. Ayrıntılı bilgi için `docs/` klasörüne bakın.
 
-## Altyapıyı başlatma
+## Başlatma
 
-Gereksinim: Docker Desktop, Git for Windows (openssl için), JDK 21 (`JAVA_HOME`).
+Gereksinim: Docker Desktop ve Git for Windows (openssl için). Servisleri bilgisayarda ayrıca çalıştırmak ya da testler
+için JDK 21 (`JAVA_HOME`) de gerekir.
+
+### Bir kereye özgü hazırlık
 
 **1. Ayar dosyası** (`.env`, depoya girmez):
 
@@ -21,8 +24,12 @@ rastgele üretip eklemek için: `.\scripts\env-u9-ekle.ps1` (değerleri ekrana y
 .\scripts\generate-certs.ps1
 ```
 
-**3. CA'yı Windows güven deposuna ekleyin** (tarayıcının HTTPS API'ye bağlanması için). Windows onay penceresi açar.
-CA, ad kısıtlamasıyla **yalnızca `localhost` ve `127.0.0.1`** için sertifika verebilir:
+Yenilemek için önce brokeri durdurun (`docker compose stop mosquitto`), sonra `-Yenile` verin; eski dosyalar silinmez,
+`certs\eski-<sıra>\` altına taşınır.
+
+**3. CA'yı Windows güven deposuna ekleyin** (tarayıcının HTTPS API'ye bağlanması için). Windows onay penceresi açar;
+parmak izini `certs\ca.crt` ile karşılaştırın. CA, ad kısıtlamasıyla **yalnızca `localhost`, `mosquitto` ve `127.0.0.1`**
+için sertifika verebilir:
 
 ```powershell
 certutil -user -addstore Root certs\ca.crt
@@ -31,27 +38,53 @@ certutil -user -addstore Root certs\ca.crt
 Proje bitince **kaldırın**:
 
 ```powershell
-certutil -user -delstore Root "IoT Platform Yerel CA"
+certutil -user -delstore Root "IoT Platform Yerel CA 2"
 ```
 
-**4. Yığını başlatın:**
+### Tek komutla ayağa kaldırma
 
 ```powershell
 docker compose up -d
 ```
 
+İlk çalıştırmada imajlar derlenir (birkaç dakika; temel imajlar ve paketler iner). Kod değişince `--build` ekleyin.
+
 | Servis | Bağlantı (yalnızca bu bilgisayardan) |
 | --- | --- |
+| Web arayüzü | `http://localhost:<WEB_HOST_PORT>` (örnek 5173) |
+| Sorgulama API'si (**HTTPS**) | `https://127.0.0.1:<API_HOST_PORT>` (örnek 8443); Swagger: `/swagger-ui/index.html` |
 | Mosquitto (MQTT, **TLS**) | `localhost:<MQTT_HOST_PORT>` (örnek 8883); kullanıcı adı ve parola zorunlu |
 | Kafka | `localhost:9092` (Docker ağı içinden `kafka:19092`); şifresiz |
 | PostgreSQL | `localhost:<POSTGRES_HOST_PORT>` (örnek 5435); parola zorunlu, bağlantı şifresiz |
+| Veri alım ve işleme servisleri | port yayımlamaz |
 
-Portların varsayılanı **yoktur**: `.env`'de eksikse compose ve servisler açık bir hatayla durur. Bütün portlar
-`127.0.0.1`'e bağlıdır; aynı ağdaki başka cihazlar erişemez.
+Portların varsayılanı **yoktur**: `.env`'de eksikse compose açık bir hatayla durur. Bütün portlar `127.0.0.1`'e bağlıdır.
 
-Bir kez çalışıp kapanan işler (`Exited (0)` normaldir): `kafka-init` (konuyu oluşturur), `db-roles` (veritabanı
-rollerini oluşturur), `flyway` (göçler). Durdurmak için `docker compose down` (veri korunur). `docker compose down -v`
-bütün verileri **siler**.
+Bir kez çalışıp kapanan işler (`Exited (0)` normaldir): `kafka-init`, `db-roles`, `flyway`. Durdurmak için
+`docker compose down` (veri korunur). `docker compose down -v` bütün verileri **siler**.
+
+**Sanal sensör verisi** (simülatör compose'da, istenince çalışır; veritabanına gerçek satır ekler):
+
+```powershell
+docker compose run --rm simulator --count=1000 --rate=20 --duplicate-rate=0.1
+```
+
+İşleme servisini çoğaltmak: `docker compose up -d --scale processing=3`.
+
+**Kabul testi** (yığın açıkken; uçtan uca bölümü 500 satır ekler, `-SatirEklemeden` ile atlanır):
+
+```powershell
+.\scripts\u11-compose-testleri.ps1
+```
+
+### Servisleri bilgisayarda çalıştırmak (geliştirme ve U6-U8 betikleri)
+
+Compose'daki kopyalar açıkken ikinci bir kopya başlatılamaz (aynı MQTT kimliği, aynı tüketici grubu); betikler bunu
+söyleyip durur. Önce ilgili servisi durdurun:
+
+```powershell
+docker compose stop ingestion processing query-api
+```
 
 ## Veri alım servisi (MQTT → Kafka)
 

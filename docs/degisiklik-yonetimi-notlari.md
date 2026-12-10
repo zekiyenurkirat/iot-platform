@@ -307,3 +307,12 @@ Web arayüzü (DY-10, DY-13), `rejected_messages` ve `duplicate_events` tablolar
 
 3. raporda: Şekil 4.1, 4.2 (7 tablo) ve 4.4 güncellenir; "hatalı mesaj kuyruğu yoktur" cümlesi yeni durumla değiştirilir.
 
+## DY-18: Her şey Compose'da (U11)
+
+| No | Karar | Raporda / plan | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U11-1 | Web arayüzü ve simülatör de compose servisi (simülatör istenince) | 2. rapor: dört uygulama; simülatör ayrı | Tek komut; U11b'de tek saat | Bilgisayarda çalıştırmak |
+| U11-2 | Yeni CA, ad kısıtına `mosquitto` | U9: yalnızca localhost ve 127.0.0.1 | Kapsayıcılar brokera adla bağlanır | Ağ ad alanı paylaşımı |
+| U11-3 | Kapsayıcı bellek sınırları | N6 yalnızca JVM sınırını sayıyor | Toplamın 7,6 GiB altında kalması | Yalnızca JVM sınırı |
+
+N7 notu: "tek komut" bir kereye özgü hazırlığı (`.env`, sertifikalar, CA) içermez; raporda böyle yazılır.

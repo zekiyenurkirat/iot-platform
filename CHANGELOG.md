@@ -2,6 +2,16 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## Yayımlanmamış
+
+### Eklendi
+- Bütün uygulama compose'da: alım, işleme, API, web arayüzü (nginx) ve simülatör; tek komutla başlatma (U11).
+- Kapsayıcı bellek sınırları; `u11-compose-testleri.ps1`; `API_HOST_PORT`, `WEB_HOST_PORT`.
+
+### Değişti
+- Yeni CA `IoT Platform Yerel CA 2` (ad kısıtında `mosquitto`); eskisi güven deposundan kaldırılmalı.
+- Betikler compose'daki uygulama servisleri çalışırken ikinci kopya başlatmaz.
+
 ## v0.7
 
 ### Eklendi

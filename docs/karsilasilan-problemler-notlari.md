@@ -307,3 +307,11 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
 - **Etkisi:** Aynı ağdan erişebilen biri kendi süzgecini göndererek kapsayıcı ya da disk sildirebilir (denenmedi; yalnızca
   bağlantının kimliksiz kabul edildiği, hiçbir şeye uymayan süzgeçle görüldü).
 - **Çözüm:** Ryuk kapatıldı (kök POM); kesilen testten kalan kapsayıcılar etiket komutuyla silinir (README, ADR-0012).
+
+## P22. Sertifika yenilenirken MQTT parola dosyası yazılamadı (U11)
+
+- **Belirti:** `generate-certs.ps1 -Yenile`: "can't create /cikti/mosquitto-passwd: nonexistent directory".
+- **Neden:** Çalışan `iot-mosquitto`, `certs/mosquitto-passwd` dosyasını tek dosya olarak bağlı tutuyordu; dosya altından
+  taşınınca aynı yolda yenisi oluşturulamadı (Docker Desktop'ta Windows bağlaması). Broker durdurulunca yazıldı.
+- **Çözüm:** Betik, `iot-mosquitto` çalışıyorsa hiçbir dosyaya dokunmadan durup `docker compose stop mosquitto` komutunu
+  söylüyor.
