@@ -86,9 +86,14 @@ Yığın açıkken (`docker compose up -d`):
 .\scripts\run-query-api.ps1
 ```
 
-API `http://localhost:8080`, Swagger UI `http://localhost:8080/swagger-ui/index.html`. Betik veritabanı ayarlarını ve
+API `http://127.0.0.1:8080`, Swagger UI `http://127.0.0.1:8080/swagger-ui/index.html`. Betik veritabanı ayarlarını ve
 `JWT_SECRET`'ı `.env`'den okur, yalnızca java sürecine verir, yazdırmaz. `JWT_SECRET` en az 32 karakter olmalı (bkz.
 `.env.example`). Swagger'ı kapatmak için `SWAGGER_ENABLED=false`.
+
+API varsayılan olarak **yalnızca 127.0.0.1**'i dinler: aynı ağdaki başka cihazlar erişemez (U9'a kadar trafik şifresiz).
+Ağdan erişim bilerek istenirse `SERVER_ADDRESS` ortam değişkeni verilir (ör. `0.0.0.0`). 8080 başka bir programdaysa betik
+hangi programın tuttuğunu söyler ve başlamaz; `$env:SERVER_PORT = '8081'` verip diğer betiklere
+`-Adres http://127.0.0.1:8081` ekleyin.
 
 | Uç nokta | Yetki | Açıklama |
 | --- | --- | --- |

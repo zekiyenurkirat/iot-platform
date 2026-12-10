@@ -122,6 +122,8 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Çözüm:** `scripts/run-ingestion.ps1` Java'ya `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` verir (`.tmp/` `.gitignore`'da).
   Servis bu ayarla çalıştı (ADR-0006). **Sonraki adımlar için risk:** Kafka tüketicisi (U6), Spring Boot ve Testcontainers (U10)
   Windows'ta aynı `Selector`'ı kullanır; IDE ve Maven çalıştırmalarına aynı özellik verilmelidir.
+- **U8 eki (web sunucusunda ölçüldü):** Gerçek sunucu açan `ListenAddressTest`, bayraksız `mvn test` çalıştırmasında aynı
+  `SocketException: Invalid argument: connect` ile kaldı; `query-api/pom.xml`'de surefire'a bayrak verilince geçti.
 - **U6 eki (tüketicide ölçüldü):** Gerçek bir `KafkaConsumer` (kafka-clients 4.2.2) bayraksız oluşturulunca aynı hata çıktı
   (`KafkaException`, kök neden `SocketException: Invalid argument: connect`); `-Djdk.net.unixdomain.tmpdir=C:	mp` ile başarılı oldu.
   `scripts/run-processing.ps1` aynı bayrağı verir. Birim testler sahte nesnelerle çalıştığı için `Selector` açmaz, `mvn test`

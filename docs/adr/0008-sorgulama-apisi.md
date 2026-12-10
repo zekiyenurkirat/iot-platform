@@ -25,25 +25,27 @@ tanımlar.
 | Sayfalama | `page` / `size` (varsayılan 20, en çok 100); "son N" için `limit` (varsayılan 50, en çok 200); sınır aşımı **400** | Sessizce üst sınıra indirmek | İstemci, istediğinden az veri aldığını fark etmeyebilir. Üst sınır olmazsa tek istek bütün tabloyu belleğe alırdı |
 | İki "son" kavramı | `/api/readings`: **son kaydedilen** okumalar (`id` sırası). `/api/devices/{id}/latest` ve sayfalı liste: **ölçüm zamanı** sırası | Tek sıralama | `id` birincil anahtardır, sıralaması ucuzdur ve arayüzde "yeni ne geldi" sorusunu yanıtlar; geç gelen bir okuma ölçüm zamanında eski olabilir, bu yüzden ikisi ayrı adlandırıldı |
 | Hata biçimi | `application/problem+json` (RFC 9457); iç hata ayrıntısı dönmez | Özel JSON | Standart biçim, Spring'de hazır |
+| Dinlenen adres | `server.address` varsayılanı **127.0.0.1**; `SERVER_ADDRESS` ile değiştirilir | Spring Boot varsayılanı (bütün arayüzler) | U9'a kadar trafik şifresiz; ortak ağda parola ve belirteç başkalarının erişimine açılmamalı. U11'de konteyner içinde `0.0.0.0` verilecek |
 | API belgesi | springdoc (Swagger UI), `Authorize` ile belirteç; `SWAGGER_ENABLED=false` ile kapanır | Yalnızca README | Uç noktaları tarayıcıdan denemek ve göstermek için |
 | Eşik güncelleme | Veritabanına yazılır; işleme servisi bir sonraki toplu işlemde okur (ADR-0007) | İşleme servisine bildirim | Ek haberleşme gerekmez. Eski alarmlar yeniden hesaplanmaz |
 
 ## Doğrulama
 
 - Birim / web katmanı testleri (veritabanı sahte): belirteçsiz, imzası bozuk, süresi dolmuş, başka anahtarlı ve başka yayıncılı
-  belirteç 401; `VIEWER` ile eşik güncelleme 403; sınır aşımı ve geçersiz girdi 400; olmayan kayıt 404; olmayan kullanıcıda
+  belirteç 401; dinlenen adresin yalnızca 127.0.0.1 olması (gerçek sunucu, ağ adresinden bağlantı reddi); `VIEWER` ile eşik güncelleme 403; sınır aşımı ve geçersiz girdi 400; olmayan kayıt 404; olmayan kullanıcıda
   BCrypt karşılaştırması ve yanıt süresi; CORS; Swagger'ın kapatılması.
 - Mutasyon denemeleri (kural bilerek bozuldu, test yakaladı): sahte karşılaştırmanın kaldırılması, sahte özetin maliyetinin
   düşürülmesi, `ADMIN` kuralının kaldırılması, yayıncı denetiminin kaldırılması, sayfa üst sınırının kaldırılması,
-  `min >= max` denetiminin kaldırılması (6/6 yakalandı).
+  `min >= max` denetiminin kaldırılması (6/6 yakalandı). Ayrıca `server.address` satırının silinmesi
+  `ListenAddressTest` ve `ListenAddressOverrideTest` tarafından yakalandı.
 - Gerçek PostgreSQL ile uçtan uca test (`QueryApiPostgresTest`, yalnızca `iotdb_test`): pgcrypto özeti ile Spring BCrypt uyumu,
   gerçek SQL sorguları.
 - Çalışan API'ye karşı betik: `scripts/u8-api-testleri.ps1` (sonuç: `docs/test-results/u8-loglar/sonuc.txt`).
 
 ## Bilinen sınırlamalar
 
-1. U9'a kadar **HTTP**: parola ve belirteç şifresiz taşınır; API'yi yalnızca bu bilgisayardan kullanın. HTTPS U9'da.
-2. API bütün ağ arayüzlerinde dinler (Spring Boot varsayılanı).
+1. U9'a kadar **HTTP**: parola ve belirteç şifresiz taşınır; bu yüzden API yalnızca 127.0.0.1'i dinler. HTTPS U9'da.
+2. `SERVER_ADDRESS` ile ağa açılırsa HTTPS olmadan açılmış olur (betik uyarır).
 3. Girişte deneme sınırı / hesap kilitleme yok.
 4. Belirteç iptali ve çıkış yok; süre dolana kadar geçerlidir.
 5. Veritabanı kullanıcısı sahibi `iot`'tur (en az yetkili rol U9'da).
