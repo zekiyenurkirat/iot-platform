@@ -248,3 +248,8 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Görüntü notu: `71`, `72`, `73`, `78` kırpıldı (yer imleri, DevTools yan paneli, Windows etkinleştirme yazısı; `71`'de yazı
   boş zeminin üstü kapatılarak silindi). `78`'deki 2 konsol hatası tarayıcı eklentisinin mesajlaşma hatasıdır; kodumuzda
   mesaj dinleyicisi yok.
+- Veritabanı ve Kafka görüntüleri: `84` `readings` verisi, `85` kısıtlar (`pk_readings`, `uq_readings_event_id`), `86` Kafka
+  diskinde `sensor.readings-0/1/2`, `87` `readings` sütunları. `84`'te saatler DBeaver'ın yerel saatiyle (+03:00) görünür;
+  sütun `timestamptz`'dir ve servisler UTC çalışır.
+- Dikkat: `86`'daki klasör boyutları mesaj hacmi **değildir**. Kafka etkin parçanın dizin dosyalarını önceden ayırır (tek
+  mesajlık `test.bozuk-*` klasörleri de yaklaşık 20 MB görünür). Raporda "21 MB veri tutuluyor" denmemeli.
