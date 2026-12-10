@@ -67,3 +67,6 @@ docs/test-results/u8-loglar/sonuc-deneme.txt
 # Web arayüzü (Node)
 web-ui/node_modules/
 web-ui/dist/
+
+# Geliştirme aracının yerel sunucu ayarı
+.claude/launch.json

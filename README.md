@@ -161,8 +161,45 @@ Gerçek PostgreSQL ile uçtan uca test (API gerekmez; yalnızca `iotdb_test` ver
 `u7-loglar/v5-sonrasi` klasörlerine yazar; var olan `sonuc.txt` dosyasının üzerine yazmaz (`sonuc-2.txt`, ...). Üst
 klasördeki eski dosyalar U6 ve U7 adımlarının kanıtıdır.
 
+## Web arayüzü (izleme paneli)
+
+Gereksinim: Node.js 24 (ya da 22.22+). Yığın, işleme servisi ve API açıkken:
+
+```powershell
+cd web-ui
+```
+
+```powershell
+npm ci
+```
+
+Sunum (derlenmiş sürüm, CSP başlığıyla):
+
+```powershell
+npm run build
+```
+
+```powershell
+npm run preview
+```
+
+Geliştirirken `npm run dev`. Adres her ikisinde de **http://localhost:5173** (API yalnızca bu kaynağa CORS izni verir;
+`127.0.0.1:5173` ile açılmaz). API başka bir adresteyse derlemeden önce `$env:VITE_API_URL`. Testler: `npm test`.
+
+Giriş `admin` ya da `viewer` ile; "Reddedilenler" sekmesi yalnızca `admin`'de görünür. Panel 3 saniyede bir yenilenir; API ya
+da veritabanına ulaşılamazsa üstte uyarı çıkar ve bağlantı gelince kalkar.
+
+**Demo (canlı sayılar):** veri alım servisi, işleme servisi, API ve arayüz açıkken:
+
+```powershell
+.\scripts\run-simulator.ps1 --count=3000 --rate=20 --duplicate-rate=0.3 --anomaly-rate=0.05
+```
+
+Yaklaşık 150 saniye sürer; veritabanına gerçek satır ekler.
+
 ## Klasörler
 
 `simulator/`, `ingestion-service/`, `processing-service/` ve `query-api/` çalışıyor; `load-tests/` henüz boş (sonraki adım).
 `docs/adr/` mimari karar kayıtları, `docs/test-results/` rapora girecek test çıktıları.
+`web-ui/` izleme paneli (TypeScript + Vite).
 `db/migration/` Flyway göçleri (veritabanı şeması), `scripts/` yardımcı betikler ve kanıt komutları.

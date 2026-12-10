@@ -210,3 +210,12 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   `56-u8-e8-kafka-eventid.png`, `57-u8-e8-ctrl-c-temiz-kapanis.png`, `58-u8-e8-veritabani-sorgusu.png`.
 - **Gecikme ölçümü uyarısı:** görüntü 58'de `received_at − measured_at` en büyük fark yaklaşık 21 saat. Bu, servis kapalıyken Kafka'da biriken
   mesajların sonradan işlenmesinden gelir; **gecikme (N9) olarak raporlanmaz**. N9, 4. raporda servis açıkken yapılan kontrollü bir testte ölçülecek.
+
+## U8b: web arayüzü (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0010-web-arayuzu.md`; farklar: DY-10, DY-13.
+- Kod yapısı: `web-ui/src` altında `api`, `auth`, `views`, `ui`, `refresh`.
+- Güvenlikte anlatılacak: metin düğümü ile XSS önleme (`ui/dom.ts`), belirtecin `sessionStorage`'da tutulması ve süre / 401
+  davranışı (`auth/session.ts`, `views/dashboard.ts`), role göre sekme (asıl engel API'de).
+- Kullanılabilirlik: projeksiyon için büyük sayılar, tek vurgu rengi, kesinti uyarısı.
+- Kanıt: [YAPILACAK: öğrenci demoyu çalıştıracak] görüntüler 59-64.
