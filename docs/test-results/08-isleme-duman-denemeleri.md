@@ -15,7 +15,7 @@ Bu dosya, işleme servisinin **gerçek Kafka ve gerçek PostgreSQL ile** gelişt
   (grup listesinde yalnızca deneme grupları vardı).
 - Servis, `scripts/run-processing.ps1` betiğiyle, `-Xmx256m` ile, jar olarak çalıştırıldı. Mesajlar `scripts`'te olmayan, deneme için
   yazılmış bir üretici betiğiyle (sabit tohumlu, belirli sayıda benzersiz/mükerrer/eşik dışı) ve `kafka-console-producer` ile gönderildi.
-- Denemeler Claude'un komut ortamında yapıldı; öğrencinin terminalinde ayrıca tekrarlanmadı.
+- Denemeler geliştirme sırasındaki komut ortamında yapıldı; öğrencinin terminalinde ayrıca tekrarlanmadı.
 - **Yapılamayanlar:** servis yalnızca **sert** durduruldu (süreç sonlandırma); gerçek Ctrl+C ile temiz kapanışın özet çıktısı bu
   denemelerde alınmadı (öğrenci alacak). Aynı `eventId`'nin iki işlemde **gerçekten aynı anda** yazılması gösterilemedi (D8).
 

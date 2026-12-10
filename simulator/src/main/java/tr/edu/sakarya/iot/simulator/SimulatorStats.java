@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Sayaçlar (CLAUDE.md "atlanmaması gereken noktalar" 4): gönderilen benzersiz, gönderilen mükerrer,
+ * Sayaçlar (adım planı, "atlanmaması gereken noktalar" 4): gönderilen benzersiz, gönderilen mükerrer,
  * onaylanan (PUBACK geldi), hata.
  *
  * <p>Değişmez kural: toplam gönderilen = onaylanan + hata + onaysız (bekleyen). Onay callback'leri Paho'nun

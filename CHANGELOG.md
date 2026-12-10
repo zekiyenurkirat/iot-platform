@@ -2,6 +2,17 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.3
+
+### Eklendi
+- U7 ön testleri için `scripts/u7-on-testler.ps1` ve gerçek PostgreSQL ile eşzamanlı mükerrer testi.
+
+### Değişti
+- Kanıt betiklerinin ortak işlevleri `scripts/kanit-ortak.ps1` dosyasında.
+
+### Düzeltildi
+- Tabloya eklenmeyen reddedilen mesaj "yazıldı" diye loglanmıyor; ayrı sayaçta görünüyor (P13).
+
 ## v0.2
 
 ### Eklendi

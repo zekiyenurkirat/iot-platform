@@ -8,7 +8,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Sayaçlar yalnızca işlem COMMIT edildikten sonra artar; geri alınan ya da yeniden denenen bir toplu işlem
  * sayaçları şişirmez. Bu yüzden kesintisiz çalışmada her zaman:
- * {@code alınan = kaydedilen + mükerrer + reddedilen}.
+ * {@code alınan = kaydedilen + mükerrer + reddedilen + reddedilen_zaten_kayıtlı}. "reddedilen" yalnızca
+ * rejected_messages'a gerçekten eklenen satırları sayar (kaydedilen/mükerrer ayrımının aynısı).
  *
  * <p>Servis, veritabanı COMMIT'inden sonra ama Kafka offset kaydından önce çökerse, yeniden okunan mesajlar
  * "mükerrer" sayılır; bu yüzden kesintili çalışmada mükerrer sayacı simülatörün gönderdiği mükerrer sayısından
@@ -21,6 +22,7 @@ public final class ProcessingStats {
     private final AtomicLong duplicates = new AtomicLong();
     private final AtomicLong alarms = new AtomicLong();
     private final AtomicLong rejected = new AtomicLong();
+    private final AtomicLong rejectedAlreadyRecorded = new AtomicLong();
     private final AtomicLong errors = new AtomicLong();
     private final AtomicLong batches = new AtomicLong();
     private final AtomicLong fallbacks = new AtomicLong();
@@ -28,7 +30,7 @@ public final class ProcessingStats {
     private final AtomicLong commitFailures = new AtomicLong();
 
     /** Bir işlemin (COMMIT edilmiş) sonucu. */
-    public record Counts(int received, int saved, int duplicates, int alarms, int rejected) {
+    public record Counts(int received, int saved, int duplicates, int alarms, int rejected, int rejectedAlreadyRecorded) {
     }
 
     void add(Counts c) {
@@ -37,6 +39,7 @@ public final class ProcessingStats {
         duplicates.addAndGet(c.duplicates());
         alarms.addAndGet(c.alarms());
         rejected.addAndGet(c.rejected());
+        rejectedAlreadyRecorded.addAndGet(c.rejectedAlreadyRecorded());
     }
 
     void error() {
@@ -79,6 +82,10 @@ public final class ProcessingStats {
         return rejected.get();
     }
 
+    public long rejectedAlreadyRecordedCount() {
+        return rejectedAlreadyRecorded.get();
+    }
+
     public long errorCount() {
         return errors.get();
     }
@@ -102,7 +109,8 @@ public final class ProcessingStats {
     /** Tek satırlık dönemsel log metni. */
     public String line() {
         return "alınan=" + received.get() + " kaydedilen=" + saved.get() + " mükerrer=" + duplicates.get()
-                + " alarm=" + alarms.get() + " reddedilen=" + rejected.get() + " hata=" + errors.get()
+                + " alarm=" + alarms.get() + " reddedilen=" + rejected.get()
+                + " reddedilen_zaten_kayıtlı=" + rejectedAlreadyRecorded.get() + " hata=" + errors.get()
                 + " toplu_işlem=" + batches.get() + " geri_dönüş=" + fallbacks.get()
                 + " offset_kaydı=" + offsetCommits.get();
     }

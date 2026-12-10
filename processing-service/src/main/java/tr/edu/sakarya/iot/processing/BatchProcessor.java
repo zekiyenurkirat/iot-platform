@@ -53,8 +53,15 @@ public final class BatchProcessor {
         this.clock = clock;
     }
 
-    /** Bir işlemin sonucu: sayaçlar, yeni cihazlar ve (COMMIT'ten sonra yazılacak) ret logları. */
-    private record Outcome(Counts counts, Map<String, SensorType> newDevices, List<String> rejectionLogs) {
+    /** Bir işlemin sonucu: sayaçlar, yeni cihazlar ve (COMMIT'ten sonra loglanacak) reddedilen mesajlar. */
+    private record Outcome(Counts counts, Map<String, SensorType> newDevices, List<Rejection> rejections) {
+    }
+
+    /**
+     * @param written tabloya yeni satır eklendi mi; false ise bu (konu, bölüm, offset) zaten kayıtlıydı (problem notları P13)
+     * @param detail  loga yazılacak, temizlenmiş açıklama
+     */
+    private record Rejection(boolean written, String detail) {
     }
 
     private record Item(InboundRecord record, RecordDecoder.Decoded decoded) {
@@ -100,8 +107,8 @@ public final class BatchProcessor {
             }
             String reason = "veritabani hatasi: " + LogSanitizer.clean(e.getMessage(), 300);
             apply(store.inTransaction(tx -> {
-                tx.insertRejected(item.record(), reason);
-                return new Outcome(new Counts(1, 0, 0, 0, 1), Map.of(), List.of(rejectionLog(item.record(), reason)));
+                Rejection rejection = reject(tx, item.record(), reason);
+                return new Outcome(counts(1, 0, 0, 0, List.of(rejection)), Map.of(), List.of(rejection));
             }));
         }
     }
@@ -113,15 +120,14 @@ public final class BatchProcessor {
     private Outcome handle(Tx tx, List<Item> items) throws StoreException {
         Map<SensorType, Threshold> thresholds = tx.thresholds();   // her toplu işlemin başında taze okunur
         Map<String, SensorType> newDevices = new HashMap<>();
-        List<String> rejectionLogs = new ArrayList<>();
+        List<Rejection> rejections = new ArrayList<>();
         int saved = 0;
         int duplicates = 0;
         int alarms = 0;
-        int rejected = 0;
 
         for (Item item : items) {
             if (!item.decoded().isValid()) {
-                rejected += reject(tx, item.record(), item.decoded().reason(), rejectionLogs);
+                rejections.add(reject(tx, item.record(), item.decoded().reason()));
                 continue;
             }
             SensorReading reading = item.decoded().reading();
@@ -131,14 +137,14 @@ public final class BatchProcessor {
             if (knownType == null) {
                 DeviceCheck check = tx.ensureDevice(reading);
                 if (!check.accepted()) {
-                    rejected += reject(tx, item.record(), "cihaz " + reading.deviceId() + " kayitli tipi "
-                            + check.registeredType() + ", mesajdaki tip " + reading.sensorType(), rejectionLogs);
+                    rejections.add(reject(tx, item.record(), "cihaz " + reading.deviceId() + " kayitli tipi "
+                            + check.registeredType() + ", mesajdaki tip " + reading.sensorType()));
                     continue;
                 }
                 newDevices.put(reading.deviceId(), reading.sensorType());
             } else if (knownType != reading.sensorType()) {
-                rejected += reject(tx, item.record(), "cihaz " + reading.deviceId() + " kayitli tipi "
-                        + knownType + ", mesajdaki tip " + reading.sensorType(), rejectionLogs);
+                rejections.add(reject(tx, item.record(), "cihaz " + reading.deviceId() + " kayitli tipi "
+                        + knownType + ", mesajdaki tip " + reading.sensorType()));
                 continue;
             }
 
@@ -160,13 +166,18 @@ public final class BatchProcessor {
                 alarms++;
             }
         }
-        return new Outcome(new Counts(items.size(), saved, duplicates, alarms, rejected), newDevices, rejectionLogs);
+        return new Outcome(counts(items.size(), saved, duplicates, alarms, rejections), newDevices, rejections);
     }
 
-    private int reject(Tx tx, InboundRecord record, String reason, List<String> rejectionLogs) throws StoreException {
-        tx.insertRejected(record, reason);
-        rejectionLogs.add(rejectionLog(record, reason));
-        return 1;
+    /** Reddedilenler ikiye ayrılır: tabloya yazılanlar ve zaten kayıtlı olduğu için eklenmeyenler. */
+    private static Counts counts(int received, int saved, int duplicates, int alarms, List<Rejection> rejections) {
+        int written = (int) rejections.stream().filter(Rejection::written).count();
+        return new Counts(received, saved, duplicates, alarms, written, rejections.size() - written);
+    }
+
+    private Rejection reject(Tx tx, InboundRecord record, String reason) throws StoreException {
+        boolean written = tx.insertRejected(record, reason);   // false: ON CONFLICT satır eklemedi
+        return new Rejection(written, rejectionLog(record, reason));
     }
 
     private static String rejectionLog(InboundRecord r, String reason) {
@@ -180,8 +191,15 @@ public final class BatchProcessor {
     private void apply(Outcome outcome) {
         stats.add(outcome.counts());
         knownDevices.putAll(outcome.newDevices());
-        for (String line : outcome.rejectionLogs()) {
-            LOG.error("Mesaj reddedildi ve rejected_messages'a yazıldı: {}", line);
+        for (Rejection rejection : outcome.rejections()) {
+            if (rejection.written()) {
+                LOG.error("Mesaj reddedildi ve rejected_messages'a yazıldı: {}", rejection.detail());
+            } else {
+                // Olağan neden: offset kaydedilmeden yeniden okuma. Olağan olmayan neden: konu silinip yeniden
+                // yaratılmış (offset'ler yeniden kullanılıyor); o durumda bu mesajın tek kaydı bu log satırıdır.
+                LOG.warn("Mesaj reddedildi; bu konum (konu, bölüm, offset) rejected_messages'ta zaten kayıtlıydı, EKLENMEDİ: {}",
+                        rejection.detail());
+            }
         }
     }
 }

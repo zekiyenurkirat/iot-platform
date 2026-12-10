@@ -57,7 +57,7 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 | K-E | `34-u5-ke-kafka-sayim-360.png` | Kafka geri gelince benzersiz 360, mükerrer 0 |
 | K-F | `35-u5-kf-servis-yeniden-acilis-15.png` | broker yeniden başlatıldıktan sonra servis: `alınan=15 kafkaya_yazılan=15` |
 | K-F | `36-u5-kf-kafka-sayim-375.png` | Kafka'da benzersiz 375 |
-| CLAUDE.md U5 kanıtı | `37-u5-kcc-ham-kafka-console-consumer.png` | ham `kafka-console-consumer` (`--max-messages 5`, `print.key=true`): anahtar `sensor-003`, JSON değer, `Processed a total of 5 messages` |
+| U5 adım planı kanıtı | `37-u5-kcc-ham-kafka-console-consumer.png` | ham `kafka-console-consumer` (`--max-messages 5`, `print.key=true`): anahtar `sensor-003`, JSON değer, `Processed a total of 5 messages` |
 
 ## Eksik kanıtlar (raporda iddia edilmez ya da tamamlanır)
 
@@ -68,7 +68,7 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
   `Bağlantı yenileniyor` görünüyor. Bu satırın görüntüsü **bulunamadı**; kanıt olarak sayaçlar kullanılır (`kafka_hatası=1`,
   `bekleyen=1`, `gönderilen_onay=100`: onay verilmedi) ve `Bağlantı yenileniyor`. Satırın kendisi yalnızca geliştirme sırasındaki
   duman denemesinde görüldü (ADR-0006, S5); raporda bu satır alıntılanmaz, öğrencinin kanıtına dayanılır.
-- **CLAUDE.md'deki "kafka-console-consumer çıktısı":** tamamlandı, doğrudan komutun çıktısı `37-...` olarak eklendi.
+- **Adım planındaki "kafka-console-consumer çıktısı":** tamamlandı, doğrudan komutun çıktısı `37-...` olarak eklendi.
 - **Birim testle korunmayan kurallar:** `setManualAcks(true)`, abonelik QoS 1 ve yenileme isteğinin nesil kontrolü (ADR-0006,
   `docs/test-results/06-ingestion-mutasyon-denemeleri.md` M21-M23). Duman testleri ve K-C, K-E kanıtları bunları gösterir; otomatik
   test U10'da (Testcontainers) yazılacak.
@@ -95,7 +95,7 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
 - **Gecikme (N9):** `received_at − measured_at` ölçümü ancak simülatör ve işleme servisi **aynı anda** çalışırken anlamlıdır; birikmiş
   mesajlar sonradan okunursa fark büyük çıkar (hata değildir). 4. raporda ölçüm yöntemi: simülatörü ve servisi birlikte çalıştırıp `received_at − measured_at`
   dağılımını (ortanca, yüzdelikler) almak. Zaman INSERT'ten hemen önce alınır; satır grubun COMMIT'inden sonra görünür (birkaç yüz ms'ye kadar).
-- **Raporda iddia edilmeyecekler:** saniyede 1000 mesaj (ölçülmedi); iki işlemin gerçekten eşzamanlı yarışı (U10'da); "kayıp yok" cümlesinin
+- **Raporda iddia edilmeyecekler:** saniyede 1000 mesaj (ölçülmedi); "kayıp yok" cümlesinin
   kanıtı satır sayısı eşitliğidir (sayaçlar değil).
 - **Kanıtlar tamam (E0-E8):** aşağıdaki görüntü tablosu ve `docs/test-results/u6-loglar/` altındaki üç `sonuc.txt` (ham loglar depoda değil).
   Başlangıçtaki planda E1 "ilk açılışta 375 mesaj" idi; grubun kayıtlı offset'i oluştuğu için tekrarlanamadı, E1 yeni 50 mesajla uçtan uca akışı gösterir.
@@ -142,4 +142,39 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 `.\scripts\u6-kanit-testleri.ps1 -Testler E6` (alım servisi açık, işleme servisi kapalı). Her çalıştırma yeni bir `test.bozuk-<sayı>` konusu açar,
 `rejected_messages`'a 1 satır ekler. Görüntü `42-u6-e6-bozuk-mesaj.png` betiğin önceki sürümüyle (`test.bozuk` konusu, 6 kontrol) alınmıştır; güncel sürümde
 7 kontrol vardır.
+
+## U7 (ön testler)
+
+- **Testler:** `scripts\u7-on-testler.ps1`: T-A (1000 benzersiz), T-B (300, mükerrer oranı 0,3), T-C (konunun yeni grupla baştan okunması),
+  T-D1 (elle sıralı MQTT mesajları; araya karışmış ve en az 60 sn sonra gelen mükerrer, arada servis yeniden başlatılır), T-D2 (ayrı `iotdb_test` veritabanında
+  iki bağlantının aynı anda yazması).
+- **T-D2 nasıl çalıştırılır:** `.\scripts\u7-on-testler.ps1 -Testler TD2`; betik şu Maven komutunu, `U7_TEST_DB_*` değişkenlerini yalnızca o sürece vererek çalıştırır:
+  `.\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"`.
+  Veritabanı öğrenci tarafından oluşturuldu ve aynı Flyway göçleri uygulandı; sonuç aşağıdaki tabloda ve `docs/test-results/u7-loglar/TD2/sonuc.txt`'de.
+- **Atlanmış test kuralı:** ortam değişkeni yoksa bu 4 test Maven'de `Skipped: 4` görünür. Raporda test sayısı verilirken atlananlar **geçmiş sayılmaz** ve
+  ayrı yazılır (ör. "333 test çalıştı, 4 atlandı").
+- **Test veritabanı:** aynı PostgreSQL sunucusunda ayrı veritabanı `iotdb_test`; şema aynı Flyway göçleriyle kurulur. Gerçek `iotdb`'ye yazılmaz
+  (test, adı `_test` ile bitmeyen veritabanını reddeder).
+
+### U7 sonuçları (betikle, öğrenci tarafından çalıştırıldı)
+
+| Test | Ölçülen | Görüntü |
+| --- | --- | --- |
+| T-A | 1000 benzersiz → `readings` 7445 → 8445; eksik 0 (7/7) | `46-u7-ta-kayipsizlik.png` |
+| T-B | 300 benzersiz + 96 mükerrer → +300; servis mükerrer 96; Kafka +396 (9/9) | `47-u7-tb-mukerrer.png` |
+| T-C | yeni grupla 8928 mesaj yeniden okundu: kaydedilen 0, mükerrer 8928; satır, alarm, `rejected_messages` ve offset'ler değişmedi (12/12) | `48-u7-tc-bastan-okuma.png` |
+| T-D1 | 14 mesaj, 10 benzersiz → +10; 1. bölüm 6/2, yeniden başlatma sonrası 4/2; 3 kez gelen eşik dışı mesaj için 1 alarm (11/11) | `49a-u7-td1-mesajlar.png`, `49b-u7-td1-sonuc.png` |
+| T-D2 | `iotdb_test`: 4 test, 0 atlanan; ikinci bağlantı kilitte bekledi; aynı sırada 500 satır, ters sırada 3 kilitlenme sonrası 500 satır, 50 alarm; gerçek `iotdb` değişmedi (4/4) | `50-u7-td2-eszamanli.png` |
+
+### Kilitlenme (raporda nasıl anlatılacak)
+
+> Eşzamanlılık testinde iki işlem aynı 500 mesajı ters sırada yazınca PostgreSQL üç kez kilitlenme (SQLState 40P01) algılayıp işlemlerden birini geri
+> aldı. Servis bu hatayı geçici saydığı için grup yeniden denendi; sonuçta 500 satır ve 50 alarm oluştu, kayıp ya da mükerrer olmadı. Normal çalışmada
+> bu durum beklenmez: bir cihazın mesajları aynı Kafka bölümüne gider ve bir bölümü aynı anda tek tüketici işler. Yazmaların sabit bir sıraya
+> konması kilitlenmeyi azaltır [PostgreSQL belgesi]; mevcut yapıda gerekli görülmediği için uygulanmamıştır.
+
+- "Test ters sırayı **bilerek** zorladı" denir; gerçek sistemde ölçülmüş bir kilitlenme değildir. Testte yeniden denemeyi testin kendisi yaptı (200 ms);
+  servisin döngüsündeki bekle-yeniden dene davranışı birim testlerle ve veritabanı kesintisi testiyle (E5) gösterildi, kilitlenmeyle ayrıca denenmedi.
+- Kaynak (bağlantısı açılıp doğrulandı): PostgreSQL 16 belgesi, "Explicit Locking", "Deadlocks" alt bölümü,
+  https://www.postgresql.org/docs/16/explicit-locking.html
 

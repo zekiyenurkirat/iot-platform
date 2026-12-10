@@ -70,6 +70,13 @@ işleme servisi ve simülatör kapalı olmalı:
 .\scripts\u6-kanit-testleri.ps1 -Testler E5,E7
 ```
 
+U7 ön testleri (T-A, T-B, T-C, T-D1, T-D2; T-D2 ayrı `iotdb_test` veritabanı ister, yoksa çalıştırılmaz):
+
+```powershell
+.\scripts\u7-on-testler.ps1 -SadeceOnKontrol
+.\scripts\u7-on-testler.ps1 -Testler TA,TB,TC,TD1
+```
+
 ## Klasörler
 
 `simulator/`, `ingestion-service/` ve `processing-service/` çalışıyor; `query-api/`, `load-tests/` henüz boş (sonraki adımlar).

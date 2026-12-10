@@ -22,7 +22,7 @@ değiştirilmedi.** Raporlarda tarih yazılmaz; bu yüzden tabloda tarih sütunu
 | 1. rapor, `rapor1.py` 327. satır (Tablo 4.2, maliyet) | "Java 21, Spring Boot, Kafka, ..." | Sürüm yok, değişiklik gerekmez |
 
 2. raporda "Spring Boot" sürümü geçmiyor ("Spring Security" geçiyor, sürümsüz).
-Proje belgesi `CLAUDE.md` 21. satırda da "Spring Boot 3" yazıyor (rapor değil, güncellenmesi öğrencinin kararına bağlı).
+Proje yönergesinin teknoloji listesinde de "Spring Boot 3" yazıyor (rapor değil, güncellenmesi öğrencinin kararına bağlı).
 
 ## DY-2: JUnit 5 yerine JUnit 6.0.3 (Spring Boot 4.1 yönetiyor)
 
@@ -33,7 +33,7 @@ yalnızca sürüm numarası değişti.
 | --- | --- |
 | 1. rapor, `rapor1.py` 243. satır (Tablo 3.2) | "JUnit 5, Mockito, Testcontainers" |
 | 1. rapor, `rapor1.py` 348. satır (Bölüm 4.3) | "birim testleri (JUnit 5, Mockito)" |
-| `CLAUDE.md` 27. satır | "Test: JUnit 5, Mockito, Testcontainers" |
+| Proje yönergesi, teknoloji listesi | "Test: JUnit 5, Mockito, Testcontainers" |
 
 ## DY-3: Sürümsüz geçen ama sürümü değişen kütüphaneler (raporlarda değişiklik gerekmez)
 
@@ -130,7 +130,7 @@ geçersiz mesaj yazılmaz, loglanır) ve "MQTT onayı Kafka onayından sonra" ka
 | U5-11 | Loglama: `slf4j-simple`, UTC ve ISO-8601 zaman damgası; sayaçlar bellekte (log + kapanış özeti) | yok | Kafka istemcisi slf4j kullanır; basit tutma | Spring Actuator |
 | U5-12 | Windows'ta Kafka istemcisi için `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` (betikte) | yok | JDK 21 `Selector` açamıyordu (`karsilasilan-problemler-notlari.md` P8) | Varsayılan TEMP |
 
-**Sayaç notu.** CLAUDE.md'deki dört sayaçtan veri alım servisi **alınan**, **Kafka'ya yazılan** ve **reddedilen** sayaçlarını tutar
+**Sayaç notu.** Adım planındaki dört sayaçtan veri alım servisi **alınan**, **Kafka'ya yazılan** ve **reddedilen** sayaçlarını tutar
 (ayrıca Kafka hatası, bekleyen, gönderilen onay ve yeniden bağlanma). Veritabanına **kaydedilen** ve mükerrer olarak atılan
 sayaçları işleme servisindedir (U6). Sayaçlar bellekte olduğu için servis yeniden başlayınca sıfırlanır; kayıpsızlık veritabanındaki
 satır sayısıyla gösterilir.
@@ -180,10 +180,17 @@ işlemi tamamlandıktan sonra) ve F8 (yeni satır eşik dışındaysa alarm; mü
 | U6-7 | Veritabanı geçici kapalıyken aynı grup **bellekte** beklenir, bölümler `pause` edilir, `poll()` sürer; offset ilerlemez | **Plan:** Kafka'da geri sarma (`seek`) | `poll()` sürdüğü için grup üyeliği düşmez; basit | `seek` ile yeniden okuma |
 | U6-8 | **`received_at` her satır için uygulama saatinden, INSERT'ten hemen önce** yazılır (`DEFAULT now()` yedek) | 2. rapor Tablo 4.4: `received_at` sütunu var, nasıl dolacağı belirtilmemiş; N9 (uçtan uca gecikme) ölçülecek | `now()` işlem başlangıcıdır, gruptaki tüm satırlar aynı değeri alır ve N9 ölçümünü bozar (duman denemesinde 300 satırlık grup 0,56 sn'ye yayıldı). Birim testle sabitlendi | `DEFAULT now()`; SQL'de `clock_timestamp()` |
 | U6-9 | Alarm iletisi ASCII Türkçe (`deger 72.5 ust esik 50.0 uzerinde (TEMPERATURE)`) | 2. raporda ileti biçimi yok | Windows konsolunda Türkçe karakter bozulması (P1) | Türkçe karakterli ileti |
-| U6-10 | Sayaçlar yalnızca COMMIT edilmiş işlemlerden sayılır; çökme sonrası yeniden okunan mesajlar **mükerrer sayılır** | CLAUDE.md: "gönderilen benzersiz, gönderilen mükerrer, kaydedilen, reddedilen" sayaçları | Geri alınan grup sayacı şişirmesin; kayıpsızlık/mükerrersizlik kanıtı satır sayısıdır | Okunan kaydı saymak |
+| U6-10 | Sayaçlar yalnızca COMMIT edilmiş işlemlerden sayılır; çökme sonrası yeniden okunan mesajlar **mükerrer sayılır** | Adım planı: "gönderilen benzersiz, gönderilen mükerrer, kaydedilen, reddedilen" sayaçları | Geri alınan grup sayacı şişirmesin; kayıpsızlık/mükerrersizlik kanıtı satır sayısıdır | Okunan kaydı saymak |
 | U6-11 | Veritabanına şimdilik sahip kullanıcı `iot` ile bağlanılır; en az yetkili rol U9'da | 2. raporda veritabanı rolü yok | Bir adımda tek konu; **sınırlama olarak raporlanır** | Şimdi ayrı rol |
 | U6-12 | `Backoff` ve `LogSanitizer` `common/util` paketine taşındı | yok | İki servis aynı yardımcıları kullanıyor; taşıma sonrası tüm testler geçti (common 78, simulator 105, ingestion 63, processing 63; P11 düzeltmesinden sonra common 99, processing 64) | Kopyalamak |
 | U6-13 | **U5'te teslim edilen paylaşılan doğrulayıcı değişti:** `ReadingValidator` metin alanlarında kontrol karakterini reddeder (`unit`: ISO kontrol, U+2028/9, eşlenmemiş vekil; `deviceId` zaten desenle korunuyordu, testle kilitlendi) | 2. rapor Tablo 4.1: `unit` "ölçü birimi", yalnızca tür/uzunluk (en çok 16 karakter) | NUL içeren birim doğrulamadan geçip PostgreSQL'de `22021` hatası veriyordu (P11); loga sahte satır da ekletebilirdi. Mesajın biçimi (alanlar, sırası, türleri) değişmedi; yalnızca kabul edilen karakter kümesi daraldı. `common` 78 → 99 test, 7 mutasyon denemesi | Yalnızca işleme servisinde savunmak (kalıcı iz var, ama veri alım servisi geçersiz mesajı Kafka'ya yazmaya devam ederdi) |
 
 **Ek kayıt.** V4 uygulanana kadar işleme servisi gerçek veritabanında başlamaz (başlangıçta şema sürümünü denetler):
 `docker compose up -d` Flyway işini yeniden çalıştırır ve V4'ü uygular (yalnızca tablo ekler, veri silmez).
+
+## DY-9: U7 kararları
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U7-2 | T-D2 (eşzamanlı mükerrer) Testcontainers yerine ayrı bir `iotdb_test` veritabanıyla çalışan bir JUnit testidir; `U7_TEST_DB_NAME` yoksa **Skipped** görünür | Adım planı: "U10'da Testcontainers" | Testcontainers U10'da gelecek; gerçek veritabanına yazmadan gerçek PostgreSQL davranışı şimdi sınanır | İki `psql` oturumu (yalnız veritabanını gösterir) |
+| U7-1 | Tabloya eklenmeyen reddedilen mesaj ayrı sayılır (`reddedilen_zaten_kayıtlı`) ve log "yazıldı" demez | yok (2. raporda ret sayacının ayrıntısı yok) | Log ve sayaç veritabanının gerçeğini söylemeli; `kaydedilen`/`mükerrer` ayrımıyla aynı mantık | Yeni göçle tekilliğe zaman damgası katmak (şema değişikliği; şimdilik yapılmadı) |

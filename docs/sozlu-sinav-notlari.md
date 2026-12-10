@@ -3,6 +3,37 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U7: ön testler
+
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
+
+### 1. T-D2'de kilitlenme neden oldu, buna rağmen veri neden bozulmadı?
+
+- İki işlem aynı kayıtları ters sırayla eklemeye çalıştı; her biri diğerinin kilidini bekledi ve döngü oluştu. PostgreSQL döngüyü fark edip birini iptal etti;
+  iptal edilen işlem hiçbir şey yazmamış sayıldı ve yeniden denendi. *(Öğrenci: doğru.)*
+- **Ekleme:** beklenen "kilit", henüz COMMIT edilmemiş aynı `event_id`'dir: ikinci `INSERT`, birincinin işlemi bitene kadar bekler.
+- **Düzeltme:** "`event_id` tekil olduğu için veri bozulmadı" yarım kalır. Üç ayrı güvence var: **çift kayıt yok** (`UNIQUE` + `ON CONFLICT`), **yarım yazma yok**
+  (iptal edilen işlem tümüyle geri alınır), **kayıp yok** (yeniden denenir; serviste offset yalnızca COMMIT'ten sonra ilerler).
+- Dürüstlük: testte yeniden denemeyi testin kendisi yaptı (200 ms). Serviste aynı hata `40P01` → geçici → bekle ve yeniden dene yoluna girer; bu yol bir
+  kilitlenmeyle ayrıca denenmedi.
+
+### 2. T-C neden yeni bir tüketici grubuyla yapıldı; neyi temsil ediyor, neyi etmiyor?
+
+- Yeni grubun kayıtlı offset'i yoktur, bu yüzden bütün mesajları baştan okur. "Veritabanına yazıldı ama offset kaydedilemedi, hepsi yeniden geldi" durumunu
+  temsil eder; asıl `iot-processing` grubuna dokunulmaz. Gerçek bir çökmeyi temsil etmez; o U6'daki E4'tür. *(Öğrenci: doğru.)*
+- **Ekleme:** baştan okumayı sağlayan `auto.offset.reset=earliest` ayarıdır; `latest` olsaydı yeni grup eski mesajları hiç okumazdı. "Bütün mesajlar", Kafka'da
+  hâlâ saklananlardır (saklama süresi 168 saat).
+- **Ekleme:** gerçek bir çökmede yalnızca offset'i kaydedilmemiş son grup (en çok 500 mesaj) yeniden gelir; T-C bunun çok daha büyük hâlidir. E4'te "yazıldı ama
+  offset kaydedilmedi" anı denk gelmemişti; T-C bu boşluğu tamamlar.
+
+### 3. T-D1'de iki bölüm arasında servisi yeniden başlatmak neyi kanıtlıyor?
+
+- Mükerrerlerin bellekte tutularak yakalanmadığını gösterir: bellek sıfırlandı, 60 sn sonra gelen eski mesajlar yine tanındı, yeni satır oluşmadı. *(Öğrenci: doğru.)*
+- **Düzeltme:** "veritabanına **bakılarak**" değil: önce `SELECT` ile sorulmaz. Ekleme anında `UNIQUE(event_id)` kısıtı reddeder (`ON CONFLICT DO NOTHING` satır
+  eklemez). Kod `eventId`'leri bellekte hiç tutmaz; bellekteki tek önbellek cihaz listesidir.
+- **Ekleme:** korumanın zaman penceresi yoktur; satır tabloda durduğu sürece bir yıl sonra gelen kopya da eklenmez. Bu yüzden asıl kanıt 60 saniyelik gecikme
+  değil, yeniden başlatmadır.
+
 ## U6: işleme servisi
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; eksik ve yanlışlar düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var (öğrencinin doğru
@@ -65,7 +96,7 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 - Alarm yalnızca satır eklendiyse üretilecek (`RETURNING id`, **U6'da yazılacak**); ayrıca `alarms.reading_id` UNIQUE
   olduğu için bir okumaya en fazla bir alarm düşer.
 - **Dikkat:** "Daha hızlı" diye yazma; hız ölçülmedi (yalnızca veritabanına bir yerine iki gidiş olmaması doğru). Asıl
-  sebep **doğruluk**. K2 kanıtı **sıralı** iki ekleme; **eşzamanlı** deneme yok (U7 T-D ve U10'da yapılacak).
+  sebep **doğruluk**. K2 kanıtı **sıralı** iki ekleme; eşzamanlı yazma sonradan U7 T-D2'de sınandı (iki bağlantı, tek satır).
 
 ### 3. Parolalar nasıl saklanıyor, `.env`'de değişirse ne olur, düz parola nerede görünür?
 
@@ -165,7 +196,7 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | --- | --- |
 | "ON CONFLICT daha hızlı" | "Tek gidişte, yarış durumu olmadan" (hız ölçülmedi) |
 | "Flyway kilidi iki kopyayı sıraya koyar" (kesin) | "Flyway belgesine göre"; eşzamanlı çalıştırma denenmedi |
-| "Eşzamanlı mükerrer test edildi" | K2 kanıtı sıralıdır; eşzamanlı test U7 (T-D) ve U10'da |
+| K2'yi eşzamanlılık kanıtı saymak | K2 sıralıdır; eşzamanlı kanıt U7 T-D2'dir (`iotdb_test`, iki bağlantı) |
 | "Parolalara yalnızca yönetici erişir" | "Yerel geliştirme makinesi için kabul edildi; üretimde gizli bilgi yönetimi gerekir" |
 | `docker compose config` çıktısını ekran görüntüsü yapmak | Yapma: `.env` değerlerini açık yazar |
 | "Hash Spring ile uyumlu" | "U8'de gerçek girişle sınanacak" |
@@ -181,7 +212,7 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | K-E'deki `NetworkClient ... could not be established` satırlarını hata saymak | Kafka bilerek durduruldu, beklenen uyarılar; asıl kanıt `Bağlantı yenileniyor` ve sayaçlar |
 | "İşleme servisi çökse de hiçbir şey kaybolmaz" | "İşlem ortasında sert sonlandırma denendi (geçici veritabanı, ayrı konu): kayıp ve çift satır yok. 'COMMIT yapıldı, offset yok' penceresi denk gelmedi; birim testle gösterildi" |
 | "Saniyede 1000 mesaj işleniyor" | "Ölçülmedi. Tek gözlem: yaklaşık 800 yeni satır/sn (yük testi değil). Hedef 4. raporda k6 ile ölçülecek" |
-| "İki servis aynı anda aynı eventId'yi yazdı, tek satır kaldı (eşzamanlı test)" | "İki servis aynı mesajları işledi ama kazanan hep aynıydı; gerçek eşzamanlı yarış U10'da iş parçacıklı testle" |
+| "İki servis örneği eşzamanlı yarışta test edildi" | "Eşzamanlılık iki veritabanı bağlantısı ve iki işlemci nesnesiyle sınandı (T-D2); iki ayrı servis süreciyle yapılan duman denemesinde kazanan hep aynıydı" |
 | "received_at gerçek yazılma (COMMIT) anıdır" | "INSERT'ten hemen önce alınan uygulama saatidir; satır grubun COMMIT'inden sonra görünür" |
 | "Eşik değişince alarmlar güncellenir" | "Geriye dönük yeniden hesaplanmaz; yeni eşik sonraki gruptan itibaren geçerli" |
 | "Bozuk mesajlar silinir" | "Atlanır ama `rejected_messages` tablosunda neden ve kısaltılmış gövdesiyle saklanır" |

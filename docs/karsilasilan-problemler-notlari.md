@@ -117,7 +117,7 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 
 - **Çıkarım ve bilinmeyen:** Hata Türkçe karakterden kaynaklanmıyor (aynı karakterli Masaüstü yolu çalışıyor); `AppData\Local\Temp`
   klasöründe AF_UNIX bağlantısı kurulamıyor. **Bu klasörün neden uygun olmadığı bilinmiyor** (güvenlik yazılımı, klasör özelliği
-  ya da başka bir neden olabilir; araştırılmadı). Ölçümler Claude'un komut ortamında yapıldı; öğrencinin kendi terminalinde ayrıca
+  ya da başka bir neden olabilir; araştırılmadı). Ölçümler geliştirme sırasındaki komut ortamında yapıldı; öğrencinin kendi terminalinde ayrıca
   doğrulanmadı (aynı kullanıcı klasörü olduğundan aynı sonucun beklenmesi bir tahmindir).
 - **Çözüm:** `scripts/run-ingestion.ps1` Java'ya `-Djdk.net.unixdomain.tmpdir=<proje>\.tmp` verir (`.tmp/` `.gitignore`'da).
   Servis bu ayarla çalıştı (ADR-0006). **Sonraki adımlar için risk:** Kafka tüketicisi (U6), Spring Boot ve Testcontainers (U10)
@@ -247,6 +247,6 @@ Bu dosya raporun "Karşılaşılan Sorunlar ve Çözümleri" bölümünün ham m
 - **Etkisi:** `readings` etkilenmez (tekillik `eventId` üzerindedir). Yalnızca reddedilen mesajların kalıcı kaydı eksik kalabilir.
 - **Bu adımda yapılan:** yalnızca kanıt betiği düzeltildi: E6 her çalıştırmada yeni bir `test.bozuk-<sayı>` konusu açar ve "bu konu için önceden satır yok"
   kontrolü vardır (aksi halde "satır tabloda var" kontrolü eski satırla yanlışlıkla geçerdi). E6 yeni konuyla çalıştırıldı: 7/7 GEÇTİ.
-- **Açık karar:** serviste kalıcı çözüm (ör. tekilliğe kaydın Kafka zaman damgasını katmak; yeni göç gerekir) ve log metninin düzeltilmesi.
-  [YAPILACAK: karar.]
-
+- **Sonraki adımda servis tarafında yapılan (U7):** ekleme satır etkilemezse log artık "yazıldı" demez; "zaten kayıtlıydı, EKLENMEDİ" der (WARN, konum ve gövdeyle) ve
+  mesaj ayrı bir sayaçta (`reddedilen_zaten_kayıtlı`) görünür. `reddedilen` yalnızca tabloya eklenen satırları sayar. Birim testi ve altı mutasyon denemesiyle sabitlendi
+  (`docs/test-results/10-u7-p13-mutasyon-denemeleri.md`). **Şema değişmedi:** konu yeniden yaratılırsa o mesaj yine tabloya girmez; tek kaydı WARN log satırıdır.

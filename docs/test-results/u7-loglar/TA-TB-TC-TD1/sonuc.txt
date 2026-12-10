@@ -1,0 +1,135 @@
+﻿
+=== Ön kontrol ===
+  .env okundu (parola gösterilmez). MQTT portu 1884, PostgreSQL portu 5435
+  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı
+  alım servisi açık (PID 19648) ve 1884 portuna bağlı
+
+=== T-A: kayıpsızlık (1000 benzersiz mesaj -> 1000 satır) ===
+  işleme servisi başladı (PID 20296, log: docs\test-results\u7-loglar\TA-TB-TC-TD1\ana-servis.log)
+  simülatör: --count=1000 --rate=200
+  simülatör özeti: benzersiz=1000 mükerrer=0 toplam=1000 onaylanan=1000 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           7445       8445    +1000
+  benzersiz event_id (db)            7445       8445    +1000
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     2          2        0
+  Kafka mesaj (sensor.readings)       7532       8532    +1000
+  Kafka benzersiz eventId            7445       8445    +1000
+  iot-processing LAG                    0          0        0
+  servis sayaç farkı: kaydedilen=1000 mükerrer=0 alarm=0 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 1000 | gerçek: 1000
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 1000 | gerçek: 1000
+  [GEÇTİ] anomali yok: yeni alarm oluşmadı | beklenen: 0 | gerçek: 0
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 8445 | gerçek: 8445
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TA SONUÇ: GEÇTİ (7 kontrol)
+
+=== T-B: mükerrer oranı 0,3 (satır = benzersiz sayı, sayaç = mükerrer sayı) ===
+  simülatör: --count=300 --rate=100 --duplicate-rate=0.3
+  simülatör özeti: benzersiz=300 mükerrer=96 toplam=396 onaylanan=396 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           8445       8745     +300
+  benzersiz event_id (db)            8445       8745     +300
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     2          2        0
+  Kafka mesaj (sensor.readings)       8532       8928     +396
+  Kafka benzersiz eventId            8445       8745     +300
+  iot-processing LAG                    0          0        0
+  servis sayaç farkı: kaydedilen=300 mükerrer=96 alarm=0 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 300 | gerçek: 300
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 300 | gerçek: 300
+  [GEÇTİ] simülatör mükerrer gönderdi (test anlamlı) | beklenen: > 0 | gerçek: 96
+  [GEÇTİ] servis mükerrer sayacı = gönderilen mükerrer | beklenen: 96 | gerçek: 96
+  [GEÇTİ] mükerrerler Kafka'ya da gitti (mesaj artışı = toplam gönderilen) | beklenen: 396 | gerçek: 396
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 8745 | gerçek: 8745
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TB SONUÇ: GEÇTİ (9 kontrol)
+
+=== T-C: konunun tamamı yeni bir grupla baştan okunur (offset kaydedilmemiş gibi yeniden işleme) ===
+  Kafka'da 8928 mesaj; yeni grup: iot-processing-tekrar-1796866698 (iot-processing grubuna dokunulmaz)
+  işleme servisi başladı (PID 16912, log: docs\test-results\u7-loglar\TA-TB-TC-TD1\tc-bastan-okuma.log)
+  sayı                               önce      sonra     fark
+  readings                           8745       8745        0
+  benzersiz event_id (db)            8745       8745        0
+  devices                              10         10        0
+  alarms                               45         45        0
+  rejected_messages                     2          2        0
+  Kafka mesaj (sensor.readings)       8928       8928        0
+  Kafka benzersiz eventId            8745       8745        0
+  iot-processing LAG                    0          0        0
+  yeniden okuyan servis: alınan=8928 kaydedilen=0 mükerrer=8928 reddedilen=0 reddedilen_zaten_kayıtlı=0
+  [GEÇTİ] tüm mesajlar yeniden okundu (alınan = Kafka'daki mesaj) | beklenen: 8928 | gerçek: 8928
+  [GEÇTİ] yeni satır eklenmedi (kaydedilen) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] hepsi mükerrer sayıldı | beklenen: 8928 | gerçek: 8928
+  [GEÇTİ] yeni grupta LAG 0 | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings değişmedi | beklenen: 8745 | gerçek: 8745
+  [GEÇTİ] alarms değişmedi (mükerrer alarm üretmez) | beklenen: 45 | gerçek: 45
+  [GEÇTİ] rejected_messages değişmedi | beklenen: 2 | gerçek: 2
+  [GEÇTİ] iot-processing kayıtlı offset'leri aynı | beklenen: 0:1834 1:3541 2:3553 | gerçek: 0:1834 1:3541 2:3553
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 8745 | gerçek: 8745
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TC SONUÇ: GEÇTİ (12 kontrol)
+
+=== T-D1: araya karışmış ve gecikmeli mükerrer (elle sıralı MQTT mesajları) ===
+  işleme servisi başladı (PID 14932, log: docs\test-results\u7-loglar\TA-TB-TC-TD1\td1-once.log)
+  [GEÇTİ] mesajlardaki cihaz tipleri kayıtlı tiplerle uyumlu | beklenen: 0 | gerçek: 0
+  1. bölüm (A ve B araya karışmış biçimde tekrar gelir):
+    A   sensor-001 TEMPERATURE  ilk
+    B   sensor-002 HUMIDITY     ilk
+    C   sensor-003 VIBRATION    ilk
+    D   sensor-004 TEMPERATURE  ilk
+    A   sensor-001 TEMPERATURE  MÜKERRER
+    E   sensor-005 HUMIDITY     ilk
+    B   sensor-002 HUMIDITY     MÜKERRER
+    F   sensor-006 VIBRATION    ilk
+  işleme servisi durduruldu; 60 sn bekleniyor (gecikme), sonra yeniden başlatılacak: bellek önbelleği sıfırlanır
+  işleme servisi başladı (PID 21108, log: docs\test-results\u7-loglar\TA-TB-TC-TD1\td1-sonra.log)
+  2. bölüm (62 sn sonra; C ve A gecikmeli olarak yeniden gelir):
+    G   sensor-007 TEMPERATURE  ilk
+    C   sensor-003 VIBRATION    MÜKERRER
+    H   sensor-008 HUMIDITY     ilk
+    A   sensor-001 TEMPERATURE  MÜKERRER
+    I   sensor-009 VIBRATION    ilk
+    J   sensor-010 TEMPERATURE  ilk
+  sayı                               önce      sonra     fark
+  readings                           8745       8755      +10
+  benzersiz event_id (db)            8745       8755      +10
+  devices                              10         10        0
+  alarms                               45         46       +1
+  rejected_messages                     2          2        0
+  Kafka mesaj (sensor.readings)       8928       8942      +14
+  Kafka benzersiz eventId            8745       8755      +10
+  iot-processing LAG                    0          0        0
+  servis sayaç farkı: 1. bölüm kaydedilen=6 mükerrer=2 ; 2. bölüm kaydedilen=4 mükerrer=2
+  [GEÇTİ] yayımlanan 14 mesajın hepsi Kafka'ya ulaştı | beklenen: 14 | gerçek: 14
+  [GEÇTİ] 10 farklı eventId için satır sayısı | beklenen: 10 | gerçek: 10
+  [GEÇTİ] readings artışı | beklenen: 10 | gerçek: 10
+  [GEÇTİ] 1. bölüm: kaydedilen 6, mükerrer 2 | beklenen: 6 / 2 | gerçek: 6 / 2
+  [GEÇTİ] 2. bölüm (yeniden başlatma sonrası): kaydedilen 4, mükerrer 2 | beklenen: 4 / 2 | gerçek: 4 / 2
+  [GEÇTİ] 3 kez gelen eşik dışı mesaj (A) için tek alarm | beklenen: 1 | gerçek: 1
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 8755 | gerçek: 8755
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TD1 SONUÇ: GEÇTİ (11 kontrol)
+
+=== Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu ===
+  [GEÇTİ] parola geçen log/çıktı sayısı | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  yalnızca seçilen testler çalıştırıldı: TA, TB, TC, TD1
+  test      ne gösterir                              kontrol  sonuç
+  TA        kayıpsızlık                                  7/7  GEÇTİ
+  TB        mükerrer oranı                               9/9  GEÇTİ
+  TC        baştan yeniden okuma                       12/12  GEÇTİ
+  TD1       gecikmeli, araya karışmış mükerrer         11/11  GEÇTİ
+  Gizlilik  parola sızıntısı yok                         1/1  GEÇTİ
+  not: T-C'nin 'iot-processing-tekrar-...' grubu Kafka'da kalır.
