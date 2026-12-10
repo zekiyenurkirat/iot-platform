@@ -276,3 +276,7 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - N6: boşta toplam 756-801 MiB; **yük altında ölçülmedi** (U11b).
 - Test: `u11-loglar` (39/39 ve boş disklerle 40/40), `u9-loglar/sonuc-4.txt` (42/42).
 - Kanıt: [YAPILACAK] öğrencinin `docker compose ps`, `docker stats` ve arayüz görüntüleri.
+
+- Sınırlamalar bölümü için öneri cümle: "Web arayüzünün sayfası yalnızca aynı bilgisayardan erişilebilen
+  `http://localhost` adresinde şifresiz sunulur; giriş bilgileri, belirteç ve veriler ise tarayıcıdan API'ye doğrudan HTTPS
+  ile gider."
