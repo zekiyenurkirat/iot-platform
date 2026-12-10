@@ -71,5 +71,10 @@ $port = if ($ortam.DB_PORT) { $ortam.DB_PORT } else { $env:DB_PORT }
 $ad = if ($ortam.DB_NAME) { $ortam.DB_NAME } else { $env:DB_NAME }
 Write-Host "Veritabani hedefi: localhost:$port/$ad"
 
+$calisan = @(Calisan-Compose-Servisi "processing")
+if ($calisan.Count -gt 0) {
+    Stop-WithError ("compose'da processing servisi calisiyor ($($calisan -join ', ')): ikinci kopya aynı tüketici grubunu bölüşür. Once: docker compose stop processing")
+}
+
 # Ctrl+C servise de gider; ozetini yazip bitmesi beklenir ve cikis kodu aynen iletilir
 exit (Calistir $java (@("-Xmx256m", "-Duser.timezone=UTC", "-Djdk.net.unixdomain.tmpdir=$socketDir", "-jar", $jar.FullName) + $args) $ortam)

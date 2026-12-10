@@ -247,7 +247,7 @@ function Test-E7 {
     $kalan = @(docker ps -a --format "{{.Names}}" | Where-Object { $_ -like "iot-*" }).Count
     Kontrol "E7" "iot-platform kapsayıcıları kaldırıldı" 0 $kalan ($kalan -eq 0)
     if ($kalan -ne 0) { throw "kapsayıcılar kaldırılmadı; test kesildi" }
-    $kod = Compose @("up", "-d")
+    $kod = Compose (@("up", "-d") + @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway"))
     Kontrol "E7" "docker compose up -d çıkış kodu" 0 $kod ($kod -eq 0)
     $hazir = Bekle { (Saglikli "iot-postgres") -and (Saglikli "iot-kafka") -and (Saglikli "iot-mosquitto") } 180 "kapsayıcıların sağlıklı olması" 3
     $script:composeKapali = -not $hazir
@@ -340,7 +340,7 @@ try {
         catch {
             Kontrol $ad "test beklenmeyen hatayla kesildi" "hatasız" $_.Exception.Message $false
             if ($script:composeKapali) {
-                [void](Compose @("up", "-d"))
+                [void](Compose (@("up", "-d") + @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway")))
                 $script:composeKapali = $false
             }
             if ($script:postgresDurduruldu) {
@@ -384,7 +384,7 @@ finally {
     foreach ($c in $script:cocuklar) { Durdur $c }
     if ($script:composeKapali) {
         Write-Host "Yığın kapalı kalmasın diye: docker compose up -d" -ForegroundColor Yellow
-        [void](Compose @("up", "-d"))
+        [void](Compose (@("up", "-d") + @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway")))
     }
     if ($script:postgresDurduruldu) {
         Write-Host "Postgres durdurulmuş kalmasın diye: docker compose start postgres" -ForegroundColor Yellow

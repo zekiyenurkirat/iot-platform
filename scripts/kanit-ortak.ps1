@@ -419,6 +419,12 @@ function On-Kontrol {
     }
     Yaz "  .env okundu (parola gösterilmez). MQTT portu $($script:mqttPort), PostgreSQL portu $($script:pgPort)"
 
+    . (Join-Path $PSScriptRoot "ortak.ps1")
+    $calisan = @(Calisan-Compose-Servisi @("ingestion", "processing"))
+    if ($calisan.Count -gt 0) {
+        throw ("compose'daki uygulama servisleri çalışıyor ($($calisan -join ', ')). Bu betik kendi süreçlerini yönetir. " +
+            "Önce: docker compose stop ingestion processing")
+    }
     foreach ($k in @("iot-mosquitto", "iot-kafka", "iot-postgres")) {
         if (-not (Saglikli $k)) { throw "$k çalışmıyor ya da sağlıklı değil. Önce: docker compose up -d" }
     }

@@ -74,6 +74,11 @@ if ([string]::IsNullOrWhiteSpace($env:MQTT_CA_FILE)) {
     $ortam.MQTT_CA_FILE = (Resolve-Path -LiteralPath $ca).Path
 }
 
+$calisan = @(Calisan-Compose-Servisi "ingestion")
+if ($calisan.Count -gt 0) {
+    Stop-WithError ("compose'da ingestion servisi calisiyor ($($calisan -join ', ')): aynı MQTT kimliğiyle iki alım servisi birbirini düşürür. Once: docker compose stop ingestion")
+}
+
 # Ctrl+C servise de gider; kapanış özetini yazıp bitmesi beklenir ve çıkış kodu aynen iletilir.
 # "-Duser.timezone=UTC" tek argüman olarak verilir (P7).
 exit (Calistir $java (@("-Xmx256m", "-Duser.timezone=UTC", "-Djdk.net.unixdomain.tmpdir=$socketDir", "-jar", $jar.FullName) + $args) $ortam)
