@@ -55,6 +55,9 @@ services:
           create_host_path: false
       # Kalıcılık (oturumlar, kuyruklar): broker yeniden başlayınca kaybolmasın (mosquitto.conf, ADR-0006)
       - mosquittodata:/mosquitto/data
+    # İmaj bu klasörü de VOLUME ilan eder; log ekrana yazıldığı için boştur (adsız disk açılmasın)
+    tmpfs:
+      - /mosquitto/log
     healthcheck:
       test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 8883 --cafile /mosquitto/certs/ca.crt -u saglik -P \"$$MQTT_HEALTH_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 3 || exit 1"]
       interval: 10s
@@ -93,6 +96,10 @@ services:
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
       - kafkadata:/var/lib/kafka/data
+    # İmajın VOLUME ilan ettiği, bu kurulumda boş kalan klasörler (adsız disk açılmasın). Veri kafkadata'dadır.
+    tmpfs:
+      - /etc/kafka/secrets
+      - /mnt/shared/config
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 10s
@@ -113,6 +120,11 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 \
           --create --if-not-exists --topic sensor.readings \
           --partitions 3 --replication-factor 1
+    # Bu iş veri tutmaz; imajın VOLUME ilan ettiği klasörler bellekte kalır (adsız disk açılmasın)
+    tmpfs:
+      - /etc/kafka/secrets
+      - /mnt/shared/config
+      - /var/lib/kafka/data
     restart: "no"
 
   # Veritabanı. Bilgisayar portu .env'deki POSTGRES_HOST_PORT'tur; varsayılanı YOKTUR. Yalnızca 127.0.0.1'e bağlanır.
