@@ -238,7 +238,9 @@ function Test-E7 {
     $once = Sayimlar
     $offsetOnce = Kayitli-Offsetler
     $akilliOnce = Akilli-Ev-Durumu
-    $volOnce = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "iot-platform_*" } | Sort-Object) -join ", "
+    # Çalışan compose projesinin diskleri (iot-platform; ayrı projede denenirken o projeninkiler)
+    $projeAdi = ("$(docker compose config --format json 2>$null)" | ConvertFrom-Json).name
+    $volOnce = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "$($projeAdi)_*" } | Sort-Object) -join ", "
     Yaz "  kayıtlı offset'ler (bölüm:offset): $offsetOnce"
     Yaz "  docker compose down   (-v YOK: volume'ler korunur)"
     $script:composeKapali = $true
@@ -259,7 +261,7 @@ function Test-E7 {
     $offsetSonra = Kayitli-Offsetler
     Tablo $once $sonra
     Yaz "  kayıtlı offset'ler sonra: $offsetSonra"
-    $volSonra = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "iot-platform_*" } | Sort-Object) -join ", "
+    $volSonra = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "$($projeAdi)_*" } | Sort-Object) -join ", "
     Kontrol "E7" "volume'ler yerinde" $volOnce $volSonra ($volOnce -eq $volSonra -and $volSonra -ne "")
     Kontrol "E7" "kayıtlı offset'ler aynı" $offsetOnce $offsetSonra ($offsetOnce -eq $offsetSonra -and $offsetSonra -ne "")
     Kontrol "E7" "servis logu: yeniden açılışta hiçbir mesaj tekrar işlenmedi (alınan)" 0 $s["alınan"] ($s["alınan"] -eq 0)
