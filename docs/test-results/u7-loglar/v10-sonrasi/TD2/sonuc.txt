@@ -1,0 +1,32 @@
+﻿
+=== Ön kontrol ===
+  .env okundu (parola gösterilmez). MQTT portu 8883, PostgreSQL portu 5435
+  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı
+  veritabanı şeması sürüm 6 (V6 uygulanmış)
+
+=== T-D2: iki bağlantı aynı eventId'leri aynı anda yazar (gerçek PostgreSQL, Testcontainers) ===
+  komut: .\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+  veritabanı: testin açtığı tek kullanımlık PostgreSQL kapsayıcısı (yığındaki veritabanına bağlanmaz)
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 73 waits for ShareLock on transaction 758; blocked by process 72. Process 72 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 72 waits for ShareLock on transaction 760; blocked by process 74. Process 74 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 74 waits for ShareLock on transaction 761; blocked by process 75. Process 75 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 76 waits for ShareLock on transaction 761; blocked by process 75. Process 75 waits for ShareLock on trans
+    T-D2 | ters sıra: mesaj=500 satır=500 kaydedilen=500+0 mükerrer=0+500 alarm=50 kilitlenme_sonrası_yeniden_deneme=4
+    T-D2 | tek eventId: ikinci INSERT kilitte bekledi, COMMIT sonrası 0 satır ekledi; satır = 1
+    T-D2 | aynı sıra: mesaj=500 satır=500 kaydedilen=500+0 mükerrer=0+500 alarm=50 kilitlenme_sonrası_yeniden_deneme=0
+    T-D2 | P13 (JDBC): aynı konum ikinci kez eklenmedi (ilk=true, ikinci=false)
+    [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.71 s -- in tr.edu.sakarya.iot.processing.PostgresEszamanlilikTest
+    [INFO] BUILD SUCCESS
+  [GEÇTİ] 4 test çalıştı, atlanan yok (atlanan test geçmiş sayılmaz) | beklenen: 4 test, 0 atlanan | gerçek: 4 test, 0 atlanan
+  [GEÇTİ] başarısız/hatalı test yok, Maven çıkış kodu 0 | beklenen: 0 / 0 | gerçek: 0 / 0
+  [GEÇTİ] gerçek veritabanı (iotdb) değişmedi | beklenen: 25495 | gerçek: 25495
+TD2 SONUÇ: GEÇTİ (3 kontrol)
+
+=== Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu ===
+  [GEÇTİ] parola geçen log/çıktı sayısı | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  yalnızca seçilen testler çalıştırıldı: TD2
+  test      ne gösterir                              kontrol  sonuç
+  TD2       eşzamanlı mükerrer (Testcontainers)          3/3  GEÇTİ
+  Gizlilik  parola sızıntısı yok                         1/1  GEÇTİ

@@ -22,39 +22,23 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import tr.edu.sakarya.iot.common.model.SensorReading;
 import tr.edu.sakarya.iot.common.model.SensorType;
 
 /**
- * U7 T-D2: gerçek PostgreSQL ile EŞZAMANLI mükerrer yazma (ve P13'ün JDBC tarafı).
- *
- * <p>Yalnızca {@code U7_TEST_DB_NAME} ortam değişkeni verildiğinde çalışır; verilmezse Maven çıktısında "Skipped"
- * görünür (testler geçmiş SAYILMAZ). Veritabanı adı {@code _test} ile bitmek zorundadır: gerçek veritabanına yazılmasın.
- * Şema Flyway göçleriyle kurulmuş olmalıdır. Her çalıştırma yeni eventId ve cihaz adları kullanır; silme gerekmez.
- *
- * <p>Çalıştırma: {@code scripts/u7-on-testler.ps1 -Testler TD2} (parolayı yalnızca Maven sürecine verir).
- * U10'da Testcontainers'a taşınacaktır.
+ * U7 T-D2: gerçek PostgreSQL ile EŞZAMANLI mükerrer yazma (ve P13'ün JDBC tarafı). Testcontainers'ın açtığı tek
+ * kullanımlık veritabanında, işleme servisinin kısıtlı rolüyle çalışır. R7 (çakışmada "eklendi" demek) yalnızca
+ * gerçek veritabanıyla yakalanabilir; bu sınıf onu her {@code mvn test}'te korur.
  */
+@Tag("entegrasyon")
 class PostgresEszamanlilikTest {
 
-    private static final String ENV_NAME = "U7_TEST_DB_NAME";
-    private static final String SKIP = "T-D2 çalıştırılmadı: U7_TEST_DB_NAME verilmedi (scripts/u7-on-testler.ps1 -Testler TD2)";
     private static final int MESSAGE_COUNT = 500;
 
     private static ProcessingConfig.DbSettings settings() {
-        String name = System.getenv(ENV_NAME);
-        if (!name.endsWith("_test")) {
-            throw new IllegalStateException(ENV_NAME + " '_test' ile bitmeli (gerçek veritabanına yazılmaz): " + name);
-        }
-        String password = System.getenv("U7_TEST_DB_PASSWORD");
-        if (password == null) {
-            throw new IllegalStateException("U7_TEST_DB_PASSWORD verilmedi");
-        }
-        int port = Integer.parseInt(java.util.Objects.requireNonNull(System.getenv("U7_TEST_DB_PORT"), "U7_TEST_DB_PORT verilmedi"));
-        String user = System.getenv().getOrDefault("U7_TEST_DB_USER", "iot_processing");
-        return new ProcessingConfig.DbSettings("localhost", port, name, user, password);
+        return TestDatabase.processingSettings();
     }
 
     private static Connection open(ProcessingConfig.DbSettings s) throws SQLException {
@@ -89,7 +73,6 @@ class PostgresEszamanlilikTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void ayni_event_id_ayni_anda_yazilinca_ikinci_baglanti_bekler_ve_satir_eklemez() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -133,19 +116,16 @@ class PostgresEszamanlilikTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void iki_islemci_ayni_mesajlari_ayni_anda_isleyince_her_mesaj_bir_kez_yazilir() throws Exception {
         concurrentBatches(false);
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void ters_sirada_ayni_anda_islenince_kilitlenme_olsa_da_sonuc_degismez() throws Exception {
         concurrentBatches(true);
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void ayni_reddedilen_mesaj_ikinci_kez_eklenmez_ve_bu_bildirilir() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         try (JdbcReadingStore store = new JdbcReadingStore(s); Connection watcher = open(s)) {

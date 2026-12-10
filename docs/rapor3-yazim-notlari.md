@@ -253,3 +253,17 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   sütun `timestamptz`'dir ve servisler UTC çalışır.
 - Dikkat: `86`'daki klasör boyutları mesaj hacmi **değildir**. Kafka etkin parçanın dizin dosyalarını önceden ayırır (tek
   mesajlık `test.bozuk-*` klasörleri de yaklaşık 20 MB görünür). Raporda "21 MB veri tutuluyor" denmemeli.
+
+## U10: otomatik testler (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0012-otomatik-testler.md`; farklar: DY-15; bozma denemeleri: `test-results/12-u10-mutasyon-denemeleri.md`.
+- Sayılar: 463 test, 0 hata, 0 atlanan; 26'sı kapsayıcılı entegrasyon testi. Süre 56 sn → 128 sn (tek ölçüm).
+- T-D'nin eksikleri kapandı: gecikmeli mükerrer (Y3) ve tam yolda iki servis yarışı (Y4) artık otomatik.
+- Dikkat: "Docker kapalıyken testler kalır" denenmedi; rapora iddia olarak **yazılmayacak**. Ryuk kapalı (ADR-0012):
+  test kapsayıcılarının portları yalnızca `127.0.0.1`'de.
+- Kanıt: `88-u10-mvn-test.png` (öğrenci çalıştırdı): 99 + 108 + 69 + 92 + 95 = 463 test, hata 0, atlanan 0, 2 dk 43 sn.
+  Aynı paket diğer çalıştırmalarda 128 ve 134 sn sürdü; raporda tek bir süre değil "yaklaşık 2-3 dakika" yazılmalı.
+- Uyarılar (raporda tek cümle): "Test çıktısındaki SLF4J, Mockito ve Java agent iletileri test araçlarının bilgilendirme
+  uyarılarıdır; test sonuçlarını ve servisleri etkilemez." Kaynakları: SLF4J `simulator` testlerinde (log kütüphanesi test
+  yolunda yok), Mockito ve agent `query-api` testlerinde (ileriki JDK sürümleri ajanın ayrıca tanımlanmasını isteyecek),
+  "Generating ... key pair" satırı `HttpsOnlyTest`'in geçici sertifika üretiminin çıktısı.

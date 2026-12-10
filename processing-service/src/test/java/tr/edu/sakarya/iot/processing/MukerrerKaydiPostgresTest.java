@@ -17,22 +17,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import tr.edu.sakarya.iot.common.json.ReadingJson;
 import tr.edu.sakarya.iot.common.model.SensorReading;
 
 /**
- * V5: gerçek PostgreSQL ile engellenen mükerrer kayıtları (duplicate_events) ve P13 düzeltmesi.
- *
- * <p>Yalnızca {@code U7_TEST_DB_NAME} verildiğinde çalışır (aksi halde Skipped); veritabanı adı {@code _test} ile bitmek
- * zorundadır. Her çalıştırma yeni konu, cihaz ve eventId kullanır; silme gerekmez.
- * Çalıştırma: {@code scripts/u8-api-testleri.ps1 -Testler Entegrasyon}.
+ * V5: gerçek PostgreSQL ile engellenen mükerrer kayıtları (duplicate_events) ve P13 düzeltmesi. Testcontainers'ın
+ * açtığı tek kullanımlık veritabanında çalışır; her test yeni konu, cihaz ve eventId kullanır.
  */
+@Tag("entegrasyon")
 class MukerrerKaydiPostgresTest {
 
-    private static final String ENV_NAME = "U7_TEST_DB_NAME";
-    private static final String SKIP = "V5 veritabanı testi çalıştırılmadı: U7_TEST_DB_NAME verilmedi";
     private static final ReadingJson JSON = new ReadingJson();
 
     private final String run = UUID.randomUUID().toString().substring(0, 8);
@@ -41,13 +37,7 @@ class MukerrerKaydiPostgresTest {
     private final Instant kafkaTime = Instant.parse("2000-01-01T00:00:05Z");
 
     private static ProcessingConfig.DbSettings settings() {
-        String name = System.getenv(ENV_NAME);
-        if (!name.endsWith("_test")) {
-            throw new IllegalStateException(ENV_NAME + " '_test' ile bitmeli (gerçek veritabanına yazılmaz): " + name);
-        }
-        return new ProcessingConfig.DbSettings("localhost",
-                Integer.parseInt(java.util.Objects.requireNonNull(System.getenv("U7_TEST_DB_PORT"), "U7_TEST_DB_PORT verilmedi")), name,
-                System.getenv().getOrDefault("U7_TEST_DB_USER", "iot_processing"), System.getenv("U7_TEST_DB_PASSWORD"));
+        return TestDatabase.processingSettings();
     }
 
     private SensorReading reading(UUID eventId) {
@@ -88,7 +78,6 @@ class MukerrerKaydiPostgresTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void tekrar_gonderim_yeniden_okuma_ve_yeniden_yaratilan_konu_ayrilir() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         SensorReading r = reading(UUID.randomUUID());
@@ -113,7 +102,6 @@ class MukerrerKaydiPostgresTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void v5_oncesi_satirin_mukerreri_bilinmiyor_olur() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         SensorReading r = reading(UUID.randomUUID());
@@ -134,7 +122,6 @@ class MukerrerKaydiPostgresTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void iki_islemci_ayni_anda_farkli_konumlardan_yazinca_her_mesaj_bir_satir_bir_mukerrer() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         List<InboundRecord> first = new ArrayList<>();
@@ -172,7 +159,6 @@ class MukerrerKaydiPostgresTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = ENV_NAME, matches = ".+", disabledReason = SKIP)
     void reddedilen_mesaj_icin_p13_kayit_zamani_tekillige_katilir() throws Exception {
         ProcessingConfig.DbSettings s = settings();
         InboundRecord first = new InboundRecord(topic, 0, 5, kafkaTime, "{bozuk".getBytes());

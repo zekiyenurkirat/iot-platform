@@ -10,8 +10,8 @@
   yazılmaz. Veri SİLMEZ, satır EKLEMEZ. Tek yazma işlemi: ADMIN ile TEMPERATURE eşiğine MEVCUT değerler geri yazılır
   (değerler değişmez, yalnızca updated_at güncellenir). Sayım karşılaştırmaları için simülatör kapalı olmalı.
 
-  -Testler Entegrasyon: API gerektirmez; QueryApiPostgresTest ve MukerrerKaydiPostgresTest'i yalnızca "iotdb_test"
-  veritabanında çalıştırır (her çalıştırmada birkaç yüz deneme satırı EKLER, silmez; veritabanı yoksa oluşturmaz).
+  -Testler Entegrasyon: API ve yığın gerektirmez, yalnızca Docker; testler kendi tek kullanımlık PostgreSQL
+  kapsayıcısını açar ve bitince silinir. Yığındaki veritabanına bağlanmaz.
 
   Sonuçlar docs\test-results\u8-loglar\sonuc.txt (entegrasyon: sonuc-entegrasyon.txt) dosyasına yazılır.
   Dosya BOM'lu UTF-8'dir (Windows PowerShell 5.1 için).
@@ -32,9 +32,10 @@ param([ValidateSet("Api", "Entegrasyon")][string]$Testler = "Api", [string]$Adre
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
 # U9 (HTTPS) sonrası sonuçlar ayrı klasöre; eski U8 kanıtlarının üzerine yazılmaz
 $logKlasoru = Join-Path $kok "docs\test-results\u8-loglar\v9-sonrasi"
+# U10: entegrasyon testleri artık Testcontainers ile; sonuçları ayrı klasöre
+if ($Testler -eq "Entegrasyon") { $logKlasoru = Join-Path $kok "docs\test-results\u8-loglar\v10-sonrasi" }
 # PowerShell 5.1 eski TLS sürümleriyle başlayabilir. Sertifika doğrulaması KAPATILMAZ: CA Windows güven deposunda olmalı.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$TEST_VERITABANI = "iotdb_test"
 
 # ------------------------------------------------------------------ HTTP
 # Durum kodu hata olsa da yanıtı döndürür. Belirteç yalnızca istek başlığına konur.
@@ -106,41 +107,20 @@ function Bolum-Bitti([string]$test) {
 
 # ------------------------------------------------------------------ entegrasyon testi
 function Test-Entegrasyon {
-    Baslik "Entegrasyon: QueryApiPostgresTest, MukerrerKaydiPostgresTest ($TEST_VERITABANI)"
-    if (-not (Saglikli "iot-postgres")) { throw "iot-postgres çalışmıyor. Önce: docker compose up -d postgres" }
-    $var = docker exec iot-postgres psql -U $script:pgKullanici -d postgres -tAc "select 1 from pg_database where datname='$TEST_VERITABANI'"
-    if (([string]$var).Trim() -ne "1") { Yaz "  $TEST_VERITABANI yok: test ÇALIŞTIRILMADI (betik veritabanı oluşturmaz)." "Yellow"; return $false }
-    $parola = Oku-Env "POSTGRES_PASSWORD"
-    $apiParola = Oku-Env "DB_API_PASSWORD"
-    $islemeParola = Oku-Env "DB_PROCESSING_PASSWORD"
-    $env:U8_TEST_DB_NAME = $TEST_VERITABANI
-    $env:U8_TEST_DB_PORT = Oku-Env "POSTGRES_HOST_PORT"
-    $env:U8_TEST_DB_USER = "iot_api"
-    $env:U8_TEST_DB_PASSWORD = $apiParola
-    $env:U8_TEST_DB_ADMIN_USER = $script:pgKullanici
-    $env:U8_TEST_DB_ADMIN_PASSWORD = $parola
-    $env:U9_TEST_DB_NAME = $TEST_VERITABANI
-    $env:U9_TEST_DB_PORT = $env:U8_TEST_DB_PORT
-    $env:U9_TEST_API_PASSWORD = $apiParola
-    $env:U9_TEST_PROCESSING_PASSWORD = $islemeParola
-    $env:U7_TEST_DB_NAME = $TEST_VERITABANI
-    $env:U7_TEST_DB_PORT = $env:U8_TEST_DB_PORT
-    $env:U7_TEST_DB_USER = "iot_processing"
-    $env:U7_TEST_DB_PASSWORD = $islemeParola
+    Baslik "Entegrasyon: sorgulama API'si ve mükerrer kaydı testleri (Testcontainers)"
+    Yaz "  veritabanı: testlerin açtığı tek kullanımlık PostgreSQL kapsayıcısı (yığındaki veritabanına bağlanmaz)"
+    $siniflar = "QueryApiPostgresTest,MukerrerKaydiPostgresTest,DatabaseRolesPostgresTest,AuthorizationPostgresTest"
+    Yaz "  > mvnw -B -pl processing-service,query-api -am test -Dtest=$siniflar"
+    Push-Location $kok
     try {
-        Yaz "  > mvnw -B -pl processing-service,query-api -am test -Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest"
-        Push-Location $kok
-        $satirlar = @(& .\mvnw.cmd -B -pl processing-service,query-api -am test "-Dtest=QueryApiPostgresTest,MukerrerKaydiPostgresTest,DatabaseRolesPostgresTest" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
+        $satirlar = @(& .\mvnw.cmd -B -pl processing-service,query-api -am test "-Dtest=$siniflar" "-Dsurefire.failIfNoSpecifiedTests=false" 2>&1 | ForEach-Object { [string]$_ })
         $kod = $LASTEXITCODE
-        Pop-Location
     }
-    finally {
-        Remove-Item Env:U7_TEST_*, Env:U8_TEST_*, Env:U9_TEST_* -ErrorAction SilentlyContinue
-    }
+    finally { Pop-Location }
     $satirlar | Where-Object { $_ -cmatch "Tests run:.*PostgresTest|^U8-DB|^V5-DB|BUILD|<<< (FAIL|ERR)|AssertionFailedError" } |
         Select-Object -First 16 | ForEach-Object { Yaz ("    " + $_.Substring(0, [Math]::Min(200, $_.Length))) }
     Yaz "    çıkış kodu: $kod"
-    foreach ($x in @(@("QueryApiPostgresTest", 1), @("MukerrerKaydiPostgresTest", 4), @("DatabaseRolesPostgresTest", 2))) {
+    foreach ($x in @(@("QueryApiPostgresTest", 1), @("MukerrerKaydiPostgresTest", 4), @("DatabaseRolesPostgresTest", 2), @("AuthorizationPostgresTest", 3))) {
         $m = [regex]::Match(($satirlar -join "`n"), "Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+), Time elapsed[^\n]*" + $x[0])
         if (-not $m.Success) { Kontrol "DB" "$($x[0]) çalıştı" "Tests run satırı" "yok" $false; continue }
         $calisan = [int]$m.Groups[1].Value - [int]$m.Groups[4].Value

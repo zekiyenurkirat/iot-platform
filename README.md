@@ -225,6 +225,41 @@ da veritabanına ulaşılamazsa üstte uyarı çıkar ve bağlantı gelince kalk
 
 Yaklaşık 150 saniye sürer; veritabanına gerçek satır ekler.
 
+## Otomatik testler (U10)
+
+Docker Desktop açık olmalı. Testler kendi tek kullanımlık PostgreSQL, Kafka ve Mosquitto kapsayıcılarını açar
+(Testcontainers); yığındaki veritabanına ve brokera bağlanmaz.
+
+```powershell
+.\mvnw.cmd -B test
+```
+
+Yalnızca birim testler (Docker gerekmez):
+
+```powershell
+.\mvnw.cmd -B test "-DexcludedGroups=entegrasyon"
+```
+
+Test kapsayıcıları yalnızca `127.0.0.1`'e bağlanır ve testler bitince silinir. Testcontainers'ın temizlik yardımcısı
+Ryuk **kapalıdır** (kök `pom.xml`; neden: ADR-0012). Testi IDE'den çalıştırırken çalıştırma yapılandırmasına
+`TESTCONTAINERS_RYUK_DISABLED=true` ortam değişkenini ekleyin; eklemezseniz test, kapsayıcı açmadan bunu söyleyip durur.
+
+**Test zorla kesilirse** (pencere kapatma, görevi sonlandırma) test kapsayıcıları çalışır durumda kalabilir. Yalnızca
+`org.testcontainers=true` etiketli olanları listeleyin:
+
+```powershell
+docker ps -a --filter "label=org.testcontainers=true" --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+```
+
+Silin (liste boşsa hiçbir şey yapmaz):
+
+```powershell
+docker ps -aq --filter "label=org.testcontainers=true" | ForEach-Object { docker rm -f $_ }
+```
+
+`iot-platform` ve `akilli-ev` kapsayıcıları bu etiketi taşımaz, komut onlara dokunmaz. Bilgisayardaki **başka** bir
+projenin o anda çalışan Testcontainers testleri de aynı etiketi taşır; öyle bir test sürüyorsa bitmesini bekleyin.
+
 ## Klasörler
 
 `simulator/`, `ingestion-service/`, `processing-service/` ve `query-api/` çalışıyor; `load-tests/` henüz boş (sonraki adım).
