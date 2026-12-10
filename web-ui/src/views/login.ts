@@ -15,7 +15,15 @@ const ERRORS = {
   network: "API'ye ulaşılamıyor",
   forbidden: "Giriş yapılamadı",
   server: "Giriş yapılamadı (sunucu hatası)",
+  locked: "Çok fazla hatalı deneme",
 };
+
+function describe(failure: unknown): string {
+  if (!(failure instanceof ApiError)) return ERRORS.server;
+  if (failure.kind !== "locked") return ERRORS[failure.kind];
+  const wait = failure.retryAfter ? `${failure.retryAfter} saniye sonra` : "biraz sonra";
+  return `${ERRORS.locked}, ${wait} yeniden deneyin`;
+}
 
 export function renderLogin(root: HTMLElement, options: LoginOptions): void {
   const username = el("input", { id: "username", autocomplete: "username", required: "", maxlength: "50" });
@@ -57,7 +65,7 @@ export function renderLogin(root: HTMLElement, options: LoginOptions): void {
       .login(username.value, password.value)
       .then((response) => options.onSuccess(username.value, response))
       .catch((failure: unknown) => {
-        error.textContent = ERRORS[failure instanceof ApiError ? failure.kind : "server"];
+        error.textContent = describe(failure);
         submit.disabled = false;
       });
   });

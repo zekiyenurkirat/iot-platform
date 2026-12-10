@@ -16,6 +16,7 @@ export const MESSAGES = {
   database: "Veritabanına ulaşılamıyor, yeniden deneniyor",
   server: "Sunucu hatası, yeniden deneniyor",
   forbidden: "Bu işlem için yetkiniz yok",
+  locked: "Çok fazla istek, yeniden deneniyor",
   expired: "Oturum süresi doldu, yeniden giriş yapın",
 };
 

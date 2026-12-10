@@ -10,7 +10,7 @@ export default defineConfig({
     headers: {
       // Demo modunda: yalnızca kendi betikleri; bağlantı yalnızca bu bilgisayardaki API'ye
       "Content-Security-Policy":
-        "default-src 'self'; connect-src 'self' http://127.0.0.1:*; object-src 'none'; base-uri 'none'; " +
+        "default-src 'self'; connect-src 'self' https://127.0.0.1:*; object-src 'none'; base-uri 'none'; " +
         "form-action 'self'; frame-ancestors 'none'",
     },
   },
