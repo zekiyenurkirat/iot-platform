@@ -178,3 +178,13 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Kaynak (bağlantısı açılıp doğrulandı): PostgreSQL 16 belgesi, "Explicit Locking", "Deadlocks" alt bölümü,
   https://www.postgresql.org/docs/16/explicit-locking.html
 
+## U8: sorgulama API'si (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0008-sorgulama-apisi.md`; farklar: DY-10, DY-11.
+- Kod yapısı: `query-api` paketleri `config`, `auth`, `device`, `reading`, `alarm`, `threshold`, `web`.
+- Güvenlikte anlatılacak üç kod noktası: `config/SecurityConfig` (yetki kuralları, varsayılan reddet), `config/JwtConfig`
+  (HS256, yayıncı ve süre), `auth/LoginService` (olmayan kullanıcıda sahte BCrypt karşılaştırması).
+- Mutasyon denemeleri: 6 kural bilerek bozuldu, 6'sında test kaldı (ADR-0008 "Doğrulama").
+- Mühendislik standartları adayları: RFC 7519 (JWT), RFC 6750 (Bearer), RFC 9457 (problem+json), OpenAPI 3.
+  Kaynakçaya eklemeden önce bağlantılar açılıp doğrulanacak.
+- Kanıt ve ekran görüntüleri: [YAPILACAK: öğrenci çalıştıracak] `u8-api-testleri.ps1` çıktısı, Swagger'da 200 / 401 / 403.

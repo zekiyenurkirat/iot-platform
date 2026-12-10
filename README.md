@@ -77,8 +77,68 @@ U7 ön testleri (T-A, T-B, T-C, T-D1, T-D2; T-D2 ayrı `iotdb_test` veritabanı 
 .\scripts\u7-on-testler.ps1 -Testler TA,TB,TC,TD1
 ```
 
+## Sorgulama API'si (REST + JWT)
+
+Yığın açıkken (`docker compose up -d`):
+
+```powershell
+.\mvnw.cmd -B verify
+.\scripts\run-query-api.ps1
+```
+
+API `http://localhost:8080`, Swagger UI `http://localhost:8080/swagger-ui/index.html`. Betik veritabanı ayarlarını ve
+`JWT_SECRET`'ı `.env`'den okur, yalnızca java sürecine verir, yazdırmaz. `JWT_SECRET` en az 32 karakter olmalı (bkz.
+`.env.example`). Swagger'ı kapatmak için `SWAGGER_ENABLED=false`.
+
+| Uç nokta | Yetki | Açıklama |
+| --- | --- | --- |
+| `POST /api/auth/login` | herkes | `{"username":"...","password":"..."}` → belirteç (60 dk) |
+| `GET /api/devices` | VIEWER, ADMIN | Cihaz listesi |
+| `GET /api/devices/{id}/readings` | VIEWER, ADMIN | `from`, `to`, `page`, `size` (en çok 100) |
+| `GET /api/devices/{id}/latest` | VIEWER, ADMIN | Ölçüm zamanı en yeni okuma |
+| `GET /api/readings` | VIEWER, ADMIN | Son **kaydedilen** okumalar: `deviceId`, `limit` (en çok 200) |
+| `GET /api/alarms` | VIEWER, ADMIN | `deviceId`, `from`, `to`, `page`, `size` |
+| `GET /api/thresholds` | VIEWER, ADMIN | Eşikler |
+| `PUT /api/thresholds/{sensorType}` | ADMIN | `{"minValue":10,"maxValue":50}` |
+
+### Giriş ve parolalar
+
+İki kullanıcı vardır: `admin` (ADMIN) ve `viewer` (VIEWER). Parolaları `.env`'deki `ADMIN_PASSWORD` ve `VIEWER_PASSWORD`
+değerleridir. Veritabanı **ilk kurulurken** Flyway'in V3 göçü bu değerlerin BCrypt özetini `users` tablosuna yazar; parolanın
+kendisi veritabanında durmaz. Göç bir kez çalıştığı için `.env`'yi sonradan değiştirmek veritabanındaki parolayı
+**değiştirmez**.
+
+Parolayı ekrana yazdırmadan giriş (belirteç panoya kopyalanır; Swagger UI'de **Authorize** → Ctrl+V):
+
+```powershell
+.\scripts\u8-giris.ps1 -Kullanici viewer
+```
+
+Yeni parola belirlemek (gizli giriş; veritabanındaki özet ve `.env` birlikte güncellenir; 12-72 harf/rakam):
+
+```powershell
+.\scripts\parola-ayarla.ps1 -Kullanici viewer
+```
+
+Swagger'daki `POST /api/auth/login` gövdesine parola yazmak da mümkündür, ama parola ekranda görünür; ekran görüntüsü alırken
+yukarıdaki betiği kullanın. Pano ve Swagger'ın gösterdiği `curl` satırı belirteci içerir; paylaşmayın.
+
+### API testleri
+
+API açıkken, simülatör kapalıyken (veri silmez, satır eklemez; yalnızca TEMPERATURE eşiğine mevcut değerleri geri yazar):
+
+```powershell
+.\scripts\u8-api-testleri.ps1
+```
+
+Gerçek PostgreSQL ile uçtan uca test (API gerekmez; yalnızca `iotdb_test` veritabanına satır ekler):
+
+```powershell
+.\scripts\u8-api-testleri.ps1 -Testler Entegrasyon
+```
+
 ## Klasörler
 
-`simulator/`, `ingestion-service/` ve `processing-service/` çalışıyor; `query-api/`, `load-tests/` henüz boş (sonraki adımlar).
+`simulator/`, `ingestion-service/`, `processing-service/` ve `query-api/` çalışıyor; `load-tests/` henüz boş (sonraki adım).
 `docs/adr/` mimari karar kayıtları, `docs/test-results/` rapora girecek test çıktıları.
 `db/migration/` Flyway göçleri (veritabanı şeması), `scripts/` yardımcı betikler ve kanıt komutları.

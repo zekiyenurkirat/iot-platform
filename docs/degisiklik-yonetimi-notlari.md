@@ -212,3 +212,14 @@ işlemi tamamlandıktan sonra) ve F8 (yeni satır eşik dışındaysa alarm; mü
 
 **3. raporda yapılacaklar:** "arayüz yoktur" ifadesi yeni durumla değiştirilir; iş-zaman çizelgesine web arayüzü iş paketi eklenir; kurulum adımlarına arayüz
 eklenir. 2. rapor tarihçe olarak değiştirilmez.
+
+## DY-11: Sorgulama API'sinde 2. rapordan farklar
+
+2. rapordaki yedi uç nokta (Tablo 4.5), roller ve 401/403/404 davranışı aynen uygulandı. Farklar:
+
+| No | Karar | Raporda | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U8-3 | Yeni uç nokta `GET /api/readings?deviceId=&limit=`: **son kaydedilen** okumalar (tüm cihazlar ya da biri) | Tablo 4.5'te yok | Arayüzdeki "son okumalar" tablosu cihaz cihaz istek atmadan dolsun | Her cihaz için `latest` çağırmak |
+| U8-4 | `GET /api/alarms` cihaz filtresi (`deviceId`) ve sayfalama alır | Tablo 4.5: "zaman aralığına göre alarmlar" | Arayüz ve büyük sonuçlar için | Tüm alarmları tek yanıtta dönmek |
+| U8-5 | Yanıtlarda ek alanlar: girişte `tokenType` ve `role`; okumada `deviceId`, `sensorType`, `unit`, `receivedAt`; sayfada `size` | Tablo 4.6 örnekleri daha az alanlı | Arayüz rol ve birim bilgisine ihtiyaç duyar | Ek istek yapmak |
+| U8-6 | Sayfa boyutu ya da `limit` sınırı aşılırsa **400** | T4: "Boyut üst sınıra indirilir veya istek reddedilir"; reddetme seçildi (sapma değildir) | İstemci eksik veriyi fark etsin | Sessizce üst sınıra indirmek |
