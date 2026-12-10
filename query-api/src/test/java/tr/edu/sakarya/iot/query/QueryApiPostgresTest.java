@@ -33,6 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
         "spring.datasource.url=jdbc:postgresql://localhost:${U8_TEST_DB_PORT:1}/${U8_TEST_DB_NAME:yok_test}",
         "spring.datasource.username=${U8_TEST_DB_USER:iot_api}",
         "spring.datasource.password=${U8_TEST_DB_PASSWORD}",
+        "server.ssl.enabled=false",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 @AutoConfigureMockMvc
 class QueryApiPostgresTest {

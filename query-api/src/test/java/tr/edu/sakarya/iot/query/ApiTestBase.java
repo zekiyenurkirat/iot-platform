@@ -28,6 +28,8 @@ import tr.edu.sakarya.iot.query.threshold.ThresholdRepository;
  */
 @SpringBootTest(properties = {
         "DB_PORT=1",
+        "server.ssl.enabled=false",
+        "app.login.max-failures=1000",
         "spring.datasource.password=yalnizca-test",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 @AutoConfigureMockMvc

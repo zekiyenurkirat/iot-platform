@@ -30,8 +30,15 @@ class RequiredSettingsTest {
 
     @Test
     void db_port_verilmezse_uygulama_baslamaz_ve_nedenini_soyler() {
-        String messages = startFailure();
+        String messages = startFailure("--server.ssl.enabled=false");
 
         assertTrue(messages.contains("DB_PORT tanımlı değil"), messages);
+    }
+
+    @Test
+    void anahtar_deposu_verilmezse_uygulama_baslamaz() {
+        String messages = startFailure("--DB_PORT=1");
+
+        assertTrue(messages.contains("API_KEYSTORE tanımlı değil"), messages);
     }
 }

@@ -26,6 +26,7 @@ import tr.edu.sakarya.iot.query.device.DeviceRepository;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "DB_PORT=1",
+        "server.ssl.enabled=false",
         "spring.datasource.password=yalnizca-test",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 class OpenPathsTest {

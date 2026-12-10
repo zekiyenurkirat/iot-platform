@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 class ConfigGuardTest {
 
     private static AppProperties properties(String secret, String origin) {
-        return new AppProperties(new AppProperties.Jwt(secret, 60), new AppProperties.Cors(List.of(origin)));
+        return new AppProperties(new AppProperties.Jwt(secret, 60), new AppProperties.Cors(List.of(origin)),
+                new AppProperties.Login(5, 60));
     }
 
     @Test
