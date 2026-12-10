@@ -238,7 +238,9 @@ function Test-E7 {
     $once = Sayimlar
     $offsetOnce = Kayitli-Offsetler
     $akilliOnce = Akilli-Ev-Durumu
-    $volOnce = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "iot-platform_*" } | Sort-Object) -join ", "
+    # Çalışan compose projesinin diskleri (iot-platform; ayrı projede denenirken o projeninkiler)
+    $projeAdi = ("$(docker compose config --format json 2>$null)" | ConvertFrom-Json).name
+    $volOnce = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "$($projeAdi)_*" } | Sort-Object) -join ", "
     Yaz "  kayıtlı offset'ler (bölüm:offset): $offsetOnce"
     Yaz "  docker compose down   (-v YOK: volume'ler korunur)"
     $script:composeKapali = $true
@@ -247,7 +249,7 @@ function Test-E7 {
     $kalan = @(docker ps -a --format "{{.Names}}" | Where-Object { $_ -like "iot-*" }).Count
     Kontrol "E7" "iot-platform kapsayıcıları kaldırıldı" 0 $kalan ($kalan -eq 0)
     if ($kalan -ne 0) { throw "kapsayıcılar kaldırılmadı; test kesildi" }
-    $kod = Compose @("up", "-d")
+    $kod = Compose (@("up", "-d") + @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway"))
     Kontrol "E7" "docker compose up -d çıkış kodu" 0 $kod ($kod -eq 0)
     $hazir = Bekle { (Saglikli "iot-postgres") -and (Saglikli "iot-kafka") -and (Saglikli "iot-mosquitto") } 180 "kapsayıcıların sağlıklı olması" 3
     $script:composeKapali = -not $hazir
@@ -259,7 +261,7 @@ function Test-E7 {
     $offsetSonra = Kayitli-Offsetler
     Tablo $once $sonra
     Yaz "  kayıtlı offset'ler sonra: $offsetSonra"
-    $volSonra = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "iot-platform_*" } | Sort-Object) -join ", "
+    $volSonra = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "$($projeAdi)_*" } | Sort-Object) -join ", "
     Kontrol "E7" "volume'ler yerinde" $volOnce $volSonra ($volOnce -eq $volSonra -and $volSonra -ne "")
     Kontrol "E7" "kayıtlı offset'ler aynı" $offsetOnce $offsetSonra ($offsetOnce -eq $offsetSonra -and $offsetSonra -ne "")
     Kontrol "E7" "servis logu: yeniden açılışta hiçbir mesaj tekrar işlenmedi (alınan)" 0 $s["alınan"] ($s["alınan"] -eq 0)
@@ -340,7 +342,7 @@ try {
         catch {
             Kontrol $ad "test beklenmeyen hatayla kesildi" "hatasız" $_.Exception.Message $false
             if ($script:composeKapali) {
-                [void](Compose @("up", "-d"))
+                [void](Compose (@("up", "-d") + @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway")))
                 $script:composeKapali = $false
             }
             if ($script:postgresDurduruldu) {
@@ -384,7 +386,7 @@ finally {
     foreach ($c in $script:cocuklar) { Durdur $c }
     if ($script:composeKapali) {
         Write-Host "Yığın kapalı kalmasın diye: docker compose up -d" -ForegroundColor Yellow
-        [void](Compose @("up", "-d"))
+        [void](Compose (@("up", "-d") + @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway")))
     }
     if ($script:postgresDurduruldu) {
         Write-Host "Postgres durdurulmuş kalmasın diye: docker compose start postgres" -ForegroundColor Yellow

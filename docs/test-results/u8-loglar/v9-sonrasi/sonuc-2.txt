@@ -1,0 +1,95 @@
+﻿
+=== API: https://127.0.0.1:8443 ===
+  [GEÇTİ] dinlenen adres yalnızca bu bilgisayar | beklenen: 127.0.0.1 | gerçek: 127.0.0.1
+  [GEÇTİ] ağ adresinden bağlantı kabul eden adres sayısı | beklenen: 0 | gerçek: 0
+A SONUÇ: GEÇTİ (2 kontrol)
+  [GEÇTİ] API tanımı belirteçsiz açık | beklenen: 200 | gerçek: 200
+  [GEÇTİ] API tanımında bearer şeması (Swagger Authorize) | beklenen: var | gerçek: bearerAuth
+  [GEÇTİ] Swagger UI sayfası | beklenen: 200 | gerçek: 200
+S SONUÇ: GEÇTİ (3 kontrol)
+
+=== T1: belirteçsiz istek ===
+  [GEÇTİ] GET /api/devices | beklenen: 401 | gerçek: 401
+  [GEÇTİ] GET /api/readings | beklenen: 401 | gerçek: 401
+  [GEÇTİ] GET /api/alarms | beklenen: 401 | gerçek: 401
+  [GEÇTİ] GET /api/thresholds | beklenen: 401 | gerçek: 401
+  [GEÇTİ] GET /api/duplicates | beklenen: 401 | gerçek: 401
+  [GEÇTİ] GET /api/stats | beklenen: 401 | gerçek: 401
+  [GEÇTİ] GET /api/rejected-messages | beklenen: 401 | gerçek: 401
+T1 SONUÇ: GEÇTİ (7 kontrol)
+
+=== Giriş ===
+  [GEÇTİ] admin doğru parola | beklenen: 200 | gerçek: 200
+  [GEÇTİ] viewer doğru parola | beklenen: 200 | gerçek: 200
+  [GEÇTİ] roller | beklenen: ADMIN / VIEWER | gerçek: ADMIN / VIEWER
+  [GEÇTİ] belirteç süresi (sn) | beklenen: 3600 | gerçek: 3600
+  [GEÇTİ] yanlış parola | beklenen: 401 | gerçek: 401
+  [GEÇTİ] olmayan kullanıcı | beklenen: 401 | gerçek: 401
+  [GEÇTİ] iki 401 gövdesi aynı | beklenen: aynı | gerçek: aynı
+  7 istek medyanı: yanlış parola 82 ms, olmayan kullanıcı 85 ms
+  [GEÇTİ] yanıt süreleri birbirine yakın (hiçbiri diğerinin yarısından kısa değil) | beklenen: yakın | gerçek: 82 / 85 ms
+G SONUÇ: GEÇTİ (8 kontrol)
+
+=== T2: süresi dolmuş / değiştirilmiş belirteç ===
+  [GEÇTİ] imzası değiştirilmiş belirteç | beklenen: 401 | gerçek: 401
+  [GEÇTİ] süresi 1 saat önce dolmuş belirteç | beklenen: 401 | gerçek: 401
+T2 SONUÇ: GEÇTİ (2 kontrol)
+
+=== Okuma (VIEWER) — veritabanıyla karşılaştırma ===
+  [GEÇTİ] GET /api/devices | beklenen: 200 | gerçek: 200
+  [GEÇTİ] cihaz sayısı = veritabanı | beklenen: 10 | gerçek: 10
+  [GEÇTİ] GET /api/readings?limit=5 (son kaydedilen okumalar) | beklenen: 200 | gerçek: 200
+  [GEÇTİ] son 5 kayıt, id sırasıyla veritabanıyla aynı | beklenen: aynı | gerçek: aynı
+  [GEÇTİ] GET /api/devices/sensor-001/readings?size=3 | beklenen: 200 | gerçek: 200
+  [GEÇTİ] totalItems = veritabanı | beklenen: 377 | gerçek: 377
+  [GEÇTİ] ilk sayfa ölçüm zamanına göre veritabanıyla aynı | beklenen: aynı | gerçek: aynı
+  [GEÇTİ] GET /api/devices/sensor-001/latest | beklenen: 200 | gerçek: 200
+  [GEÇTİ] son değer = veritabanı | beklenen: 23228054-9328-4ad2-95e1-3c1218e1ea0f | gerçek: 23228054-9328-4ad2-95e1-3c1218e1ea0f
+  [GEÇTİ] GET /api/alarms?size=5 | beklenen: 200 | gerçek: 200
+  [GEÇTİ] alarm sayısı = veritabanı | beklenen: 31 | gerçek: 31
+  [GEÇTİ] cihaz filtreli alarm sayısı = veritabanı | beklenen: 3 | gerçek: 3
+O SONUÇ: GEÇTİ (12 kontrol)
+
+=== T4 ve girdi denetimi (VIEWER): sınır aşımı 400, olmayan kayıt 404 ===
+  [GEÇTİ] GET /api/devices/sensor-001/readings?size=101 | beklenen: 400 | gerçek: 400
+  [GEÇTİ] GET /api/readings?limit=201 | beklenen: 400 | gerçek: 400
+  [GEÇTİ] GET /api/alarms?size=101 | beklenen: 400 | gerçek: 400
+  [GEÇTİ] GET /api/devices/sensor-001/readings?page=-1 | beklenen: 400 | gerçek: 400
+  [GEÇTİ] GET /api/alarms?from=dun | beklenen: 400 | gerçek: 400
+  [GEÇTİ] GET /api/devices/boyle-cihaz-yok/latest | beklenen: 404 | gerçek: 404
+  [GEÇTİ] GET /api/readings?deviceId=boyle-cihaz-yok | beklenen: 404 | gerçek: 404
+  [GEÇTİ] GET /api/yok | beklenen: 404 | gerçek: 404
+T4 SONUÇ: GEÇTİ (8 kontrol)
+
+=== T3: eşik güncelleme yetkisi ===
+  [GEÇTİ] VIEWER ile PUT /api/thresholds/TEMPERATURE | beklenen: 403 | gerçek: 403
+  [GEÇTİ] ADMIN ile PUT (mevcut değerler geri yazılır) | beklenen: 200 | gerçek: 200
+  [GEÇTİ] ADMIN ile min >= max | beklenen: 400 | gerçek: 400
+  [GEÇTİ] eşik değerleri değişmedi | beklenen: 10/50 | gerçek: 10/50
+T3 SONUÇ: GEÇTİ (4 kontrol)
+
+=== V5: engellenen mükerrerler, sayılar, reddedilenler — veritabanıyla karşılaştırma ===
+  [GEÇTİ] şema sürümü | beklenen: >= 5 | gerçek: 6
+  [GEÇTİ] GET /api/duplicates (varsayılan) | beklenen: 200 | gerçek: 200
+  [GEÇTİ] varsayılan liste yalnızca TEKRAR_GONDERIM sayısı kadar | beklenen: 130 | gerçek: 130
+  [GEÇTİ] varsayılan listede başka neden yok | beklenen: 0 | gerçek: 0
+  [GEÇTİ] cause=HEPSI = bütün mükerrer kayıtları | beklenen: 3890 | gerçek: 3890
+  [GEÇTİ] GET /api/stats | beklenen: 200 | gerçek: 200
+  [GEÇTİ] stats.readings = veritabanı | beklenen: 3770 | gerçek: 3770
+  [GEÇTİ] stats.blockedDuplicates = yalnızca TEKRAR_GONDERIM | beklenen: 130 | gerçek: 130
+  [GEÇTİ] nedene göre sayıların toplamı = bütün kayıtlar | beklenen: 3890 | gerçek: 3890
+  [GEÇTİ] stats.rejectedByProcessingService = rejected_messages (yalnızca işleme servisi) | beklenen: 1 | gerçek: 1
+  [GEÇTİ] VIEWER ile GET /api/rejected-messages | beklenen: 403 | gerçek: 403
+  [GEÇTİ] ADMIN ile GET /api/rejected-messages | beklenen: 200 | gerçek: 200
+  [GEÇTİ] reddedilen listesi toplamı = veritabanı | beklenen: 1 | gerçek: 1
+  [GEÇTİ] GET /api/duplicates?cause=HATA | beklenen: 400 | gerçek: 400
+V5 SONUÇ: GEÇTİ (14 kontrol)
+
+=== CORS (tarayıcı arayüzü için) ===
+  [GEÇTİ] izinli kaynak (localhost:5173) ön denetim | beklenen: 200 | gerçek: 200
+  [GEÇTİ] Access-Control-Allow-Origin | beklenen: http://localhost:5173 | gerçek: http://localhost:5173
+  [GEÇTİ] başka kaynak (kotu.example) reddedilir | beklenen: 403 | gerçek: 403
+C SONUÇ: GEÇTİ (3 kontrol)
+
+=== ÖZET ===
+  kontrol: 63, geçen: 63, kalan: 0

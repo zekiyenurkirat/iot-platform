@@ -1,0 +1,174 @@
+﻿
+=== Ön kontrol ===
+  .env okundu (parola gösterilmez). MQTT portu 8883, PostgreSQL portu 5435
+  iot-mosquitto, iot-kafka, iot-postgres sağlıklı; portlar .env ile aynı
+  veritabanı şeması sürüm 6 (V6 uygulanmış)
+  alım servisi açık (PID 29440) ve 8883 portuna bağlı
+
+=== T-A: kayıpsızlık (1000 benzersiz mesaj -> 1000 satır) ===
+  işleme servisi başladı (PID 30428, log: docs\test-results\u7-loglar\v10-sonrasi\ana-servis.log)
+  simülatör: --count=1000 --rate=200
+  simülatör özeti: benzersiz=1000 mükerrer=0 toplam=1000 onaylanan=1000 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           2460       3460    +1000
+  benzersiz event_id (db)            2460       3460    +1000
+  devices                              10         10        0
+  alarms                               30         30        0
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       2510       3510    +1000
+  Kafka benzersiz eventId            2460       3460    +1000
+  iot-processing LAG                    0          0        0
+  mükerrer: TEKRAR_GONDERIM            50         50        0
+  mükerrer: YENIDEN_OKUMA               0          0        0
+  mükerrer: BILINMIYOR                  0          0        0
+  servis sayaç farkı: kaydedilen=1000 mükerrer=0 alarm=0 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 1000 | gerçek: 1000
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 1000 | gerçek: 1000
+  [GEÇTİ] anomali yok: yeni alarm oluşmadı | beklenen: 0 | gerçek: 0
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 3460 | gerçek: 3460
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TA SONUÇ: GEÇTİ (7 kontrol)
+
+=== T-B: mükerrer oranı 0,3 (satır = benzersiz sayı, sayaç = mükerrer sayı) ===
+  simülatör: --count=300 --rate=100 --duplicate-rate=0.3
+  simülatör özeti: benzersiz=300 mükerrer=76 toplam=376 onaylanan=376 sonuç=COMPLETED
+  sayı                               önce      sonra     fark
+  readings                           3460       3760     +300
+  benzersiz event_id (db)            3460       3760     +300
+  devices                              10         10        0
+  alarms                               30         30        0
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       3510       3886     +376
+  Kafka benzersiz eventId            3460       3760     +300
+  iot-processing LAG                    0          0        0
+  mükerrer: TEKRAR_GONDERIM            50        126      +76
+  mükerrer: YENIDEN_OKUMA               0          0        0
+  mükerrer: BILINMIYOR                  0          0        0
+  servis sayaç farkı: kaydedilen=300 mükerrer=76 alarm=0 reddedilen=0
+  [GEÇTİ] readings artışı = simülatörün benzersiz sayısı | beklenen: 300 | gerçek: 300
+  [GEÇTİ] servis logu: kaydedilen artışı | beklenen: 300 | gerçek: 300
+  [GEÇTİ] simülatör mükerrer gönderdi (test anlamlı) | beklenen: > 0 | gerçek: 76
+  [GEÇTİ] servis mükerrer sayacı = gönderilen mükerrer | beklenen: 76 | gerçek: 76
+  [GEÇTİ] duplicate_events: TEKRAR_GONDERIM artışı | beklenen: 76 | gerçek: 76
+  [GEÇTİ] duplicate_events: YENIDEN_OKUMA artışı | beklenen: 0 | gerçek: 0
+  [GEÇTİ] mükerrerler Kafka'ya da gitti (mesaj artışı = toplam gönderilen) | beklenen: 376 | gerçek: 376
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 3760 | gerçek: 3760
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TB SONUÇ: GEÇTİ (11 kontrol)
+
+=== T-C: konunun tamamı yeni bir grupla baştan okunur (offset kaydedilmemiş gibi yeniden işleme) ===
+  Kafka'da 3886 mesaj; yeni grup: iot-processing-tekrar-1796934846 (iot-processing grubuna dokunulmaz)
+  işleme servisi başladı (PID 27708, log: docs\test-results\u7-loglar\v10-sonrasi\tc-bastan-okuma.log)
+  sayı                               önce      sonra     fark
+  readings                           3760       3760        0
+  benzersiz event_id (db)            3760       3760        0
+  devices                              10         10        0
+  alarms                               30         30        0
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       3886       3886        0
+  Kafka benzersiz eventId            3760       3760        0
+  iot-processing LAG                    0          0        0
+  mükerrer: TEKRAR_GONDERIM           126        126        0
+  mükerrer: YENIDEN_OKUMA               0       3760    +3760
+  mükerrer: BILINMIYOR                  0          0        0
+  yeniden okuyan servis: alınan=3886 kaydedilen=0 mükerrer=3886 reddedilen=0 reddedilen_zaten_kayıtlı=0
+  [GEÇTİ] tüm mesajlar yeniden okundu (alınan = Kafka'daki mesaj) | beklenen: 3886 | gerçek: 3886
+  [GEÇTİ] yeni satır eklenmedi (kaydedilen) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] hepsi mükerrer sayıldı | beklenen: 3886 | gerçek: 3886
+  [GEÇTİ] yeni grupta LAG 0 | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings değişmedi | beklenen: 3760 | gerçek: 3760
+  [GEÇTİ] alarms değişmedi (mükerrer alarm üretmez) | beklenen: 30 | gerçek: 30
+  [GEÇTİ] rejected_messages değişmedi | beklenen: 1 | gerçek: 1
+  [GEÇTİ] iot-processing kayıtlı offset'leri aynı | beklenen: 0:780 1:1557 2:1549 | gerçek: 0:780 1:1557 2:1549
+  [GEÇTİ] duplicate_events: TEKRAR_GONDERIM değişmedi (yeniden okuma tekrar gönderim sayılmaz) | beklenen: 126 | gerçek: 126
+  [GEÇTİ] duplicate_events: her Kafka konumu için tek kayıt | beklenen: 3886 | gerçek: 3886
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 3760 | gerçek: 3760
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TC SONUÇ: GEÇTİ (14 kontrol)
+
+=== T-D1: araya karışmış ve gecikmeli mükerrer (elle sıralı MQTT mesajları) ===
+  işleme servisi başladı (PID 27532, log: docs\test-results\u7-loglar\v10-sonrasi\td1-once.log)
+  [GEÇTİ] mesajlardaki cihaz tipleri kayıtlı tiplerle uyumlu | beklenen: 0 | gerçek: 0
+  1. bölüm (A ve B araya karışmış biçimde tekrar gelir):
+    A   sensor-001 TEMPERATURE  ilk
+    B   sensor-002 HUMIDITY     ilk
+    C   sensor-003 VIBRATION    ilk
+    D   sensor-004 TEMPERATURE  ilk
+    A   sensor-001 TEMPERATURE  MÜKERRER
+    E   sensor-005 HUMIDITY     ilk
+    B   sensor-002 HUMIDITY     MÜKERRER
+    F   sensor-006 VIBRATION    ilk
+  işleme servisi durduruldu; 60 sn bekleniyor (gecikme), sonra yeniden başlatılacak: bellek önbelleği sıfırlanır
+  işleme servisi başladı (PID 4220, log: docs\test-results\u7-loglar\v10-sonrasi\td1-sonra.log)
+  2. bölüm (62 sn sonra; C ve A gecikmeli olarak yeniden gelir):
+    G   sensor-007 TEMPERATURE  ilk
+    C   sensor-003 VIBRATION    MÜKERRER
+    H   sensor-008 HUMIDITY     ilk
+    A   sensor-001 TEMPERATURE  MÜKERRER
+    I   sensor-009 VIBRATION    ilk
+    J   sensor-010 TEMPERATURE  ilk
+  sayı                               önce      sonra     fark
+  readings                           3760       3770      +10
+  benzersiz event_id (db)            3760       3770      +10
+  devices                              10         10        0
+  alarms                               30         31       +1
+  rejected_messages                     1          1        0
+  Kafka mesaj (sensor.readings)       3886       3900      +14
+  Kafka benzersiz eventId            3760       3770      +10
+  iot-processing LAG                    0          0        0
+  mükerrer: TEKRAR_GONDERIM           126        130       +4
+  mükerrer: YENIDEN_OKUMA            3760       3760        0
+  mükerrer: BILINMIYOR                  0          0        0
+  servis sayaç farkı: 1. bölüm kaydedilen=6 mükerrer=2 ; 2. bölüm kaydedilen=4 mükerrer=2
+  [GEÇTİ] yayımlanan 14 mesajın hepsi Kafka'ya ulaştı | beklenen: 14 | gerçek: 14
+  [GEÇTİ] 10 farklı eventId için satır sayısı | beklenen: 10 | gerçek: 10
+  [GEÇTİ] readings artışı | beklenen: 10 | gerçek: 10
+  [GEÇTİ] 1. bölüm: kaydedilen 6, mükerrer 2 | beklenen: 6 / 2 | gerçek: 6 / 2
+  [GEÇTİ] 2. bölüm (yeniden başlatma sonrası): kaydedilen 4, mükerrer 2 | beklenen: 4 / 2 | gerçek: 4 / 2
+  [GEÇTİ] 3 kez gelen eşik dışı mesaj (A) için tek alarm | beklenen: 1 | gerçek: 1
+  [GEÇTİ] duplicate_events: TEKRAR_GONDERIM artışı | beklenen: 4 | gerçek: 4
+  [GEÇTİ] duplicate_events: YENIDEN_OKUMA artışı | beklenen: 0 | gerçek: 0
+  [GEÇTİ] kayıp yok: Kafka'daki her eventId veritabanında | beklenen: eksik 0 | gerçek: eksik 0
+  [GEÇTİ] mükerrer satır yok: count(*) - count(distinct event_id) | beklenen: 0 | gerçek: 0
+  [GEÇTİ] readings = Kafka benzersiz eventId | beklenen: 3770 | gerçek: 3770
+  [GEÇTİ] iot-processing LAG | beklenen: 0 | gerçek: 0
+TD1 SONUÇ: GEÇTİ (13 kontrol)
+
+=== T-D2: iki bağlantı aynı eventId'leri aynı anda yazar (gerçek PostgreSQL, Testcontainers) ===
+  komut: .\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+  veritabanı: testin açtığı tek kullanımlık PostgreSQL kapsayıcısı (yığındaki veritabanına bağlanmaz)
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 72 waits for ShareLock on transaction 759; blocked by process 73. Process 73 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 73 waits for ShareLock on transaction 760; blocked by process 74. Process 74 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 74 waits for ShareLock on transaction 761; blocked by process 75. Process 75 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 75 waits for ShareLock on transaction 762; blocked by process 76. Process 76 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 77 waits for ShareLock on transaction 762; blocked by process 76. Process 76 waits for ShareLock on trans
+    T-D2 | geçici hata, yeniden deneme: Okuma yazılamadı [SQLState=40P01]: ERROR: deadlock detected   Ayrıntı: Process 78 waits for ShareLock on transaction 762; blocked by process 76. Process 76 waits for ShareLock on trans
+    T-D2 | ters sıra: mesaj=500 satır=500 kaydedilen=500+0 mükerrer=0+500 alarm=50 kilitlenme_sonrası_yeniden_deneme=6
+    T-D2 | tek eventId: ikinci INSERT kilitte bekledi, COMMIT sonrası 0 satır ekledi; satır = 1
+    T-D2 | aynı sıra: mesaj=500 satır=500 kaydedilen=500+0 mükerrer=0+500 alarm=50 kilitlenme_sonrası_yeniden_deneme=0
+    T-D2 | P13 (JDBC): aynı konum ikinci kez eklenmedi (ilk=true, ikinci=false)
+    [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.31 s -- in tr.edu.sakarya.iot.processing.PostgresEszamanlilikTest
+    [INFO] BUILD SUCCESS
+  [GEÇTİ] 4 test çalıştı, atlanan yok (atlanan test geçmiş sayılmaz) | beklenen: 4 test, 0 atlanan | gerçek: 4 test, 0 atlanan
+  [GEÇTİ] başarısız/hatalı test yok, Maven çıkış kodu 0 | beklenen: 0 / 0 | gerçek: 0 / 0
+  [GEÇTİ] gerçek veritabanı (iotdb) değişmedi | beklenen: 3770 | gerçek: 3770
+TD2 SONUÇ: GEÇTİ (3 kontrol)
+
+=== Gizlilik: veritabanı parolası loglarda ve çıktıda geçiyor mu ===
+  [GEÇTİ] parola geçen log/çıktı sayısı | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  test      ne gösterir                              kontrol  sonuç
+  TA        kayıpsızlık                                  7/7  GEÇTİ
+  TB        mükerrer oranı                             11/11  GEÇTİ
+  TC        baştan yeniden okuma                       14/14  GEÇTİ
+  TD1       gecikmeli, araya karışmış mükerrer         13/13  GEÇTİ
+  TD2       eşzamanlı mükerrer (Testcontainers)          3/3  GEÇTİ
+  Gizlilik  parola sızıntısı yok                         1/1  GEÇTİ
+  not: T-C'nin 'iot-processing-tekrar-...' grubu Kafka'da kalır.

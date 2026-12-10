@@ -59,3 +59,17 @@ function OpenSsl-Yolu {
     if ($c) { return $c.Source }
     throw "openssl bulunamadı (Git for Windows ile gelir)"
 }
+
+# U11: servisler artık compose'da da çalışabiliyor. Bilgisayarda ikinci bir kopya başlatmak aynı tüketici grubunu
+# bölüşür ya da aynı MQTT kimliğiyle ötekini düşürür.
+$ALTYAPI_SERVISLERI = @("mosquitto", "kafka", "kafka-init", "postgres", "db-roles", "flyway")
+
+# Verilen servislerin bu projenin compose kopyalarında (iot-platform, iot-temiz, iot-yuk ...) ÇALIŞAN kapsayıcı adları;
+# başka projelerin aynı adlı servisleri sayılmaz
+function Calisan-Compose-Servisi([string[]]$servisler) {
+    foreach ($x in $servisler) {
+        docker ps --filter "label=com.docker.compose.service=$x" --format "{{.Names}}|{{.Labels}}" 2>$null |
+            Where-Object { $_ -match "com\.docker\.compose\.project=iot-" } | ForEach-Object { ($_ -split "\|")[0] }
+    }
+}
+

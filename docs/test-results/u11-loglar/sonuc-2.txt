@@ -1,0 +1,65 @@
+﻿  compose projesi: iot-platform
+
+=== S: tek komutla ayağa kalkan servisler ===
+  [GEÇTİ] mosquitto çalışıyor | beklenen: running | gerçek: running/healthy
+  [GEÇTİ] kafka çalışıyor | beklenen: running | gerçek: running/healthy
+  [GEÇTİ] postgres çalışıyor | beklenen: running | gerçek: running/healthy
+  [GEÇTİ] ingestion çalışıyor | beklenen: running | gerçek: running
+  [GEÇTİ] processing çalışıyor | beklenen: running | gerçek: running
+  [GEÇTİ] query-api çalışıyor | beklenen: running | gerçek: running/healthy
+  [GEÇTİ] web-ui çalışıyor | beklenen: running | gerçek: running
+  [GEÇTİ] kafka-init bir kez çalışıp bitti | beklenen: exited 0 | gerçek: exited 0
+  [GEÇTİ] db-roles bir kez çalışıp bitti | beklenen: exited 0 | gerçek: exited 0
+  [GEÇTİ] flyway bir kez çalışıp bitti | beklenen: exited 0 | gerçek: exited 0
+S SONUÇ: GEÇTİ (10 kontrol)
+
+=== P: yayımlanan portlar .env'dekiler ve yalnızca 127.0.0.1 ===
+  [GEÇTİ] mosquitto 8883/tcp | beklenen: 127.0.0.1:8883 | gerçek: 127.0.0.1:8883
+  [GEÇTİ] postgres 5432/tcp | beklenen: 127.0.0.1:5435 | gerçek: 127.0.0.1:5435
+  [GEÇTİ] query-api 8443/tcp | beklenen: 127.0.0.1:8443 | gerçek: 127.0.0.1:8443
+  [GEÇTİ] web-ui 8080/tcp | beklenen: 127.0.0.1:5173 | gerçek: 127.0.0.1:5173
+  [GEÇTİ] 127.0.0.1 dışında yayımlanan port | beklenen: 0 | gerçek: 0
+  [GEÇTİ] ingestion port yayımlamıyor | beklenen: 0 | gerçek: 0
+  [GEÇTİ] processing port yayımlamıyor | beklenen: 0 | gerçek: 0
+P SONUÇ: GEÇTİ (7 kontrol)
+
+=== B: bellek sınırları ve ölçülen kullanım (N6: yaklaşık 7,6 GiB) ===
+  [GEÇTİ] iot-mosquitto bellek sınırı | beklenen: > 0 | gerçek: 128 MB
+  [GEÇTİ] iot-kafka bellek sınırı | beklenen: > 0 | gerçek: 1024 MB
+  [GEÇTİ] iot-postgres bellek sınırı | beklenen: > 0 | gerçek: 512 MB
+  [GEÇTİ] iot-ingestion bellek sınırı | beklenen: > 0 | gerçek: 384 MB
+  [GEÇTİ] iot-platform-processing-1 bellek sınırı | beklenen: > 0 | gerçek: 384 MB
+  [GEÇTİ] iot-query-api bellek sınırı | beklenen: > 0 | gerçek: 512 MB
+  [GEÇTİ] iot-web-ui bellek sınırı | beklenen: > 0 | gerçek: 64 MB
+  [GEÇTİ] ingestion JVM sınırı | beklenen: -Xmx256m | gerçek: ["java","-Xmx256m","-Duser.timezone=UTC","-jar","/app/app.jar"]
+  [GEÇTİ] processing JVM sınırı | beklenen: -Xmx256m | gerçek: ["java","-Xmx256m","-Duser.timezone=UTC","-jar","/app/app.jar"]
+  [GEÇTİ] query-api JVM sınırı | beklenen: -Xmx256m | gerçek: ["java","-Xmx256m","-Duser.timezone=UTC","-jar","/app/app.jar"]
+    iot-mosquitto|3.152MiB / 128MiB
+    iot-kafka|354.5MiB / 1GiB
+    iot-postgres|28.29MiB / 512MiB
+    iot-ingestion|90.04MiB / 384MiB
+    iot-platform-processing-1|92.21MiB / 384MiB
+    iot-query-api|217.3MiB / 512MiB
+    iot-web-ui|12.97MiB / 64MiB
+  [GEÇTİ] ölçülen toplam bellek | beklenen: < 7782 MiB (7,6 GiB) | gerçek: 798 MiB
+B SONUÇ: GEÇTİ (11 kontrol)
+
+=== G: imajlarda yalnızca uygulama (.env, sertifika ve anahtar yok) ===
+  [GEÇTİ] ingestion imajı | beklenen: app.jar | gerçek: app.jar
+  [GEÇTİ] processing imajı | beklenen: app.jar | gerçek: app.jar
+  [GEÇTİ] query-api imajı | beklenen: app.jar | gerçek: app.jar
+  [GEÇTİ] simulator imajı | beklenen: app.jar | gerçek: app.jar
+G SONUÇ: GEÇTİ (4 kontrol)
+
+=== A: HTTPS API, MQTT TLS ve web arayüzü (bilgisayardan) ===
+  [GEÇTİ] API HTTPS, belirteçsiz (proje CA'sıyla doğrulanır) | beklenen: 401 | gerçek: 401
+  [GEÇTİ] API şifresiz HTTP | beklenen: 200 değil | gerçek: 400
+  [GEÇTİ] broker TLS (CA ve ad doğrulaması) | beklenen: Verify return code: 0 | gerçek: Verify return code: 0 (ok)
+  [GEÇTİ] web arayüzü http://localhost:5173 | beklenen: 200 | gerçek: 200
+  [GEÇTİ] CSP: bağlantı yalnızca bu bilgisayardaki API'ye | beklenen: connect-src 'self' https://127.0.0.1:* | gerçek: default-src 'self'; connect-src 'self' https://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  [GEÇTİ] arayüz API adresi | beklenen: https://127.0.0.1:8443 | gerçek: https://127.0.0.1:8443
+  [GEÇTİ] CORS: izinli kaynak | beklenen: http://localhost:5173 | gerçek: http://localhost:5173
+A SONUÇ: GEÇTİ (7 kontrol)
+
+=== ÖZET ===
+  kontrol: 39, geçen: 39, kalan: 0

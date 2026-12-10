@@ -307,7 +307,11 @@ $script:pgKullanici = Oku-Env "POSTGRES_USER"
 $script:pgAdi = Oku-Env "POSTGRES_DB"
 New-Item -ItemType Directory -Force -Path $logKlasoru | Out-Null
 $rapor = Yeni-Sonuc-Yolu $logKlasoru   # var olan sonuç dosyasının üzerine yazılmaz
-if ($Testler -eq "Entegrasyon") { $rapor = Join-Path $logKlasoru ("entegrasyon-" + (Split-Path $rapor -Leaf)) }
+if ($Testler -eq "Entegrasyon") {   # kendi adıyla da var olanın üzerine yazılmaz (problem notları P24)
+    $rapor = Join-Path $logKlasoru "entegrasyon-sonuc.txt"
+    $sira = 2
+    while (Test-Path -LiteralPath $rapor) { $rapor = Join-Path $logKlasoru "entegrasyon-sonuc-$sira.txt"; $sira++ }
+}
 if ($Kapsayici) { $script:pgKapsayici = $Kapsayici }
 if ($Veritabani) {
     $script:pgAdi = $Veritabani

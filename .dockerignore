@@ -1,0 +1,10 @@
+# İzin listesi: imaja yalnızca derlemenin gerektirdiği dosyalar girer. .env, certs/ ve belgeler hiç gönderilmez.
+*
+!pom.xml
+!common
+!test-support
+!simulator
+!ingestion-service
+!processing-service
+!query-api
+**/target

@@ -307,3 +307,27 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
 - **Etkisi:** Aynı ağdan erişebilen biri kendi süzgecini göndererek kapsayıcı ya da disk sildirebilir (denenmedi; yalnızca
   bağlantının kimliksiz kabul edildiği, hiçbir şeye uymayan süzgeçle görüldü).
 - **Çözüm:** Ryuk kapatıldı (kök POM); kesilen testten kalan kapsayıcılar etiket komutuyla silinir (README, ADR-0012).
+
+## P22. Sertifika yenilenirken MQTT parola dosyası yazılamadı (U11)
+
+- **Belirti:** `generate-certs.ps1 -Yenile`: "can't create /cikti/mosquitto-passwd: nonexistent directory".
+- **Neden:** Çalışan `iot-mosquitto`, `certs/mosquitto-passwd` dosyasını tek dosya olarak bağlı tutuyordu; dosya altından
+  taşınınca aynı yolda yenisi oluşturulamadı (Docker Desktop'ta Windows bağlaması). Broker durdurulunca yazıldı.
+- **Çözüm:** Betik, `iot-mosquitto` çalışıyorsa hiçbir dosyaya dokunmadan durup `docker compose stop mosquitto` komutunu
+  söylüyor.
+
+## P23. Kabul betiği başka projelerin kapsayıcılarını saydı (U11)
+
+- **Belirti:** `u11-compose-testleri.ps1` ilk çalıştırmada 6 kontrol KALDI: Kafka ve PostgreSQL "exited", 127.0.0.1 dışında
+  2 port, başka projelerin kapsayıcılarında bellek sınırı yok.
+- **Neden:** Kapsayıcılar yalnızca compose **servis adıyla** aranıyordu; bu bilgisayardaki başka projelerin aynı adlı
+  servisleri de eşleşti. Betik yalnızca okuma yaptı; hiçbirini değiştirmedi.
+- **Çözüm:** Arama compose **proje adıyla** da sınırlandı; çakışma denetimi yalnızca `iot-` projelerine bakıyor.
+
+## P24. Entegrasyon sonucu önceki sonucun üzerine yazıldı (U11 regresyonu)
+
+- **Belirti:** `u8-api-testleri.ps1 -Testler Entegrasyon` sonrası commit'li `entegrasyon-sonuc.txt` değişmiş görünüyordu.
+- **Neden:** Benzersiz ad `sonuc.txt` için hesaplanıp sonra başına `entegrasyon-` ekleniyordu; o klasörde `sonuc.txt` hiç
+  olmadığı için hep aynı dosyaya yazılıyordu.
+- **Çözüm:** Benzersiz ad doğrudan `entegrasyon-sonuc*.txt` için aranıyor. Önceki sonuç git'ten geri alındı, yeni sonuç
+  `-2` adıyla saklandı.

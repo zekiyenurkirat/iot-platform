@@ -222,8 +222,10 @@ function Test-K {
     $gecici = Join-Path $kok ".tmp\u9-eksik.env"
     New-Item -ItemType Directory -Force -Path (Split-Path $gecici) | Out-Null
     $tam = @("POSTGRES_PASSWORD=x", "ADMIN_PASSWORD=x", "VIEWER_PASSWORD=x", "MQTT_HEALTH_PASSWORD=x", "DB_FLYWAY_PASSWORD=x",
-        "DB_PROCESSING_PASSWORD=x", "DB_API_PASSWORD=x", "MQTT_HOST_PORT=1", "POSTGRES_HOST_PORT=2")
-    foreach ($anahtar in @("MQTT_HOST_PORT", "POSTGRES_HOST_PORT")) {
+        "DB_PROCESSING_PASSWORD=x", "DB_API_PASSWORD=x", "MQTT_HOST_PORT=1", "POSTGRES_HOST_PORT=2",
+        "MQTT_INGESTION_PASSWORD=x", "MQTT_SIMULATOR_PASSWORD=x", "JWT_SECRET=x", "API_KEYSTORE_PASSWORD=x",
+        "API_HOST_PORT=3", "WEB_HOST_PORT=4")
+    foreach ($anahtar in @("MQTT_HOST_PORT", "POSTGRES_HOST_PORT", "API_HOST_PORT", "WEB_HOST_PORT")) {
         Set-Content -LiteralPath $gecici -Encoding ASCII -Value ($tam | Where-Object { $_ -notlike "$anahtar=*" })
         $r = Yakala "docker" @("compose", "--env-file", $gecici, "config", "--quiet")
         Kontrol "K" "compose: $anahtar eksik" "hata, adı yazılır" ([regex]::Match($r.Cikti, "required variable[^\r\n]*").Value) ($r.Kod -ne 0 -and $r.Cikti -match $anahtar)
