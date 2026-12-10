@@ -3,6 +3,33 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U8b: web izleme paneli
+
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; cevaplar doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
+
+### 1. Panel sayıları nasıl canlı güncelliyor, neden bu yöntem, bedeli ne?
+
+- Tarayıcı 3 saniyede bir API'ye son durumu sorar (yoklama); bir tur bitmeden yenisi başlamaz, sekme gizliyken durur. API'de değişiklik gerektirmediği için seçildi;
+  WebSocket ya da SSE sunucuya yeni kod isterdi. Bedeli: en çok 3 saniyelik gecikme, değişiklik olmasa da istek, çok kullanıcıda API ve veritabanı yükü.
+  *(Öğrenci: doğru.)*
+- **Ekleme:** gecikme "3 saniye + isteğin süresi"dir; ayrıca işleme servisi toplu işlemi COMMIT etmeden satır görünmez.
+- **Ekleme:** yükün en pahalı kısmı `GET /api/stats`'taki `count(*)` sorgularıdır; büyük veride maliyeti **ölçülmedi**.
+
+### 2. Belirteç nerede duruyor; reddedilen gövdeye betik konsa ne olur?
+
+- `sessionStorage`'da, sekme kapanınca silinir; sayfada çalışan her kod okuyabilir, bu yüzden sayfaya zararlı kod girmemelidir. Gövdedeki betik çalışmaz: her
+  metin `textContent` / metin düğümü olarak eklenir, `innerHTML` kullanılmaz; demo modunda CSP de satır içi betikleri engeller. *(Öğrenci: doğru.)*
+- **Düzeltme:** `<img onerror>` testi CSP'yi **değil**, gövdenin düz metin kaldığını (HTML öğesi oluşmadığını) doğrular. CSP başlığının engellemesi ayrıca
+  **denenmedi**; yalnızca `vite preview` ayarında tanımlıdır, geliştirme sunucusunda yoktur.
+- **Ekleme:** iki katman var: asıl koruma metin olarak yazmak, CSP ise yedek.
+
+### 3. `viewer` için sekmeyi gizlemek güvenlik sağlıyor mu?
+
+- Hayır; kullanım kolaylığıdır. Güvenlik API'dedir: `viewer` belirteciyle `/api/rejected-messages` 403 döner; arayüzü atlayan da veriyi alamaz (görüntü 53).
+  *(Öğrenci: doğru.)*
+- **Ekleme:** rol belirtecin içindedir ve belirteç imzalıdır; `viewer` kendi rolünü `ADMIN` yapamaz. Kural otomatik testle de kilitli
+  (`DuplicateStatsRejectedTest`; kural kaldırılınca test kalıyor).
+
 ## U8: sorgulama API'si ve mükerrer görünürlüğü
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.

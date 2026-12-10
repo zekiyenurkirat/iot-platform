@@ -230,3 +230,4 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Görüntüler: `59-u8b-giris.png`, `60-u8b-panel-baslangic.png`, `61a-u8b-panel-demo-sirasinda.png`, `61-u8b-panel-demo-sonrasi.png`,
   `62-u8b-mukerrerler.png`, `63-u8b-admin-reddedilenler.png`, `64-u8b-kesinti-uyarisi.png`, `64b-u8b-uyari-kalkti.png`.
 - Görüntüler 59-64b **geniş ekran yazı düzeltmesinden önceki** görünümdür; rapora yeni görünüm konacaksa yeniden alınır.
+- **Karar (öğrenci):** son ekran görüntüleri U11'den sonraki demo hazırlığında yeni görünümle yeniden alınacak; 59-64b şimdilik kalıyor.
