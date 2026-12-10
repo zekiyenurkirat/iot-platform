@@ -231,3 +231,10 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   `62-u8b-mukerrerler.png`, `63-u8b-admin-reddedilenler.png`, `64-u8b-kesinti-uyarisi.png`, `64b-u8b-uyari-kalkti.png`.
 - Görüntüler 59-64b **geniş ekran yazı düzeltmesinden önceki** görünümdür; rapora yeni görünüm konacaksa yeniden alınır.
 - **Karar (öğrenci):** son ekran görüntüleri U11'den sonraki demo hazırlığında yeni görünümle yeniden alınacak; 59-64b şimdilik kalıyor.
+
+## U9: güvenlik altyapısı (3. rapor için notlar)
+
+- Karar kaydı: `docs/adr/0011-guvenlik-altyapisi.md`; farklar: DY-14.
+- Anlatılacak: yerel CA ve ad kısıtlaması, MQTT TLS + ACL, HTTPS, deneme sınırı, veritabanı rolleri.
+- ACL notu: MQTT 3.1.1'de yetkisiz yayına broker hata döndürmeyebilir; doğrulama "mesaj aboneye ulaşmadı" diye yapılır.
+- Kanıt: [YAPILACAK: öğrenci çalıştıracak] `u9-guvenlik-testleri.ps1` ve U6/U7/U8 betikleri; ekran görüntüleri.

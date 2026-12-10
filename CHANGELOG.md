@@ -2,6 +2,17 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## Yayımlanmamış
+
+### Eklendi
+- TLS: yerel CA (yalnızca localhost ve 127.0.0.1), MQTT 8883 (kullanıcı adı/parola, konu yetkisi), HTTPS API 8443 (U9).
+- Girişte deneme sınırı: 5 yanlış denemede 60 sn 429.
+- En az yetkili veritabanı rolleri (`iot_flyway`, `iot_processing`, `iot_api`) ve V6 yetkileri.
+- `generate-certs.ps1`, `env-u9-ekle.ps1`, `u9-guvenlik-testleri.ps1`.
+
+### Değişti
+- Port varsayılanları kaldırıldı; yayımlanan portlar yalnızca 127.0.0.1. Şifresiz 1883 ve HTTP kapatıldı.
+
 ## v0.5
 
 ### Eklendi

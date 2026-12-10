@@ -271,3 +271,14 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
   ayrıntı yalnızca sunucu logunda. SQL ve veri hataları 500 kalır.
 - **Doğrulama:** `DatabaseDownTest` (kimsenin dinlemediği porta gerçek bağlantı denemesi), `DatabaseErrorTest`; işleyici
   devre dışı bırakılınca 4 test kaldı. Paketlenen jar kapalı porta yönlendirilince giriş 503 döndü.
+
+## P16. Mosquitto: Windows'tan bağlanan parola ve ACL dosyaları için izin uyarısı (U9)
+
+- **Belirti:** Broker açılırken "world readable permissions ... Future versions will refuse to load this file" uyarıları.
+- **Neden:** Windows'tan bağlanan dosyalar kapsayıcıda herkese açık izinli ve sahibi `root` görünüyor.
+- **Çözüm:** Dosyalar başlangıçta `/mosquitto/run` altına sahibi `mosquitto`, izin 0600 olarak kopyalanıyor. Uyarılar kayboldu.
+
+## P17. Test CA'sı `.gitignore`'daki `*.pem` kuralına takıldı (U9)
+
+- **Belirti:** Testlerin kullandığı açık sertifika commit'e girmedi; temiz bir klonda testler kalırdı.
+- **Çözüm:** Yalnızca `**/src/test/resources/test-ca.pem` için istisna. Özel anahtar içermez (atılmıştır).
