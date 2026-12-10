@@ -2,7 +2,7 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
-## Yayımlanmamış
+## v0.7
 
 ### Eklendi
 - Testcontainers ile entegrasyon testleri: şema, mükerrer akışı, eşzamanlı iki servis, gerçek brokerla alım servisi ve
@@ -12,6 +12,7 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 ### Değişti
 - Veritabanı testleri `iotdb_test` yerine tek kullanımlık kapsayıcıda çalışır; atlanan test kalmadı.
 - `mvn test` artık Docker ister.
+- Testcontainers'ın Ryuk yardımcısı kapalı (portu ağa açıktı).
 
 ## v0.6
 

@@ -3,6 +3,41 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U10: otomatik testler
+
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme**
+notları var.
+
+### 1. Birim testler varken neden gerçek kapsayıcılarla test? H2 neden yetmez?
+
+- H2, PostgreSQL değildir: `ON CONFLICT ... RETURNING`, kilit davranışı, rol yetkileri ve göçlerimizdeki PostgreSQL'e özgü
+  SQL orada aynı çalışmaz; H2'de geçen test gerçek veritabanını kanıtlamaz. Birim testleri mantığı, kapsayıcı testleri
+  gerçek sistemlerle uyumu kanıtlar. *(Öğrenci: doğru.)*
+- **Düzeltme:** "offset commit'i ve manuel onay mock ile gösterilemez" tam değil. Mock ile **kodumuzun doğru sırayla çağrı
+  yaptığı** gösterilebilir (`ProcessingLoopTest`, `IngestorTest` bunu yapıyor). Gösterilemeyen, gerçek broker ve Kafka'nın
+  buna nasıl karşılık verdiğidir (ör. onaylanmayan mesajın yeniden iletilmesi).
+- **Ekleme:** en güçlü örnek `setManualAcks(false)`: birim testler geçiyordu, gerçek broker testi kalıyor.
+
+### 2. Manuel onay testi nasıl anlıyor; gerçekten koruduğunu nereden biliyoruz?
+
+- Kafka yazımı onaylanmadan MQTT onayı gitmemeli, giderse çökmede mesaj kaybolur. Test bunu gerçek broker ile kurar.
+  Onayı Kafka'dan önce gönderecek şekilde kod bozulunca test kırmızıya döndü, geri alınınca yeşil oldu (denendi,
+  `test-results/12-u10-mutasyon-denemeleri.md`). *(Öğrenci: doğru.)*
+- **Düzeltme:** testte broker gerçek Mosquitto'dur ama **Kafka gerçek değildir**: yazımın sonucunu testin yönettiği sahte
+  bir hedef kullanılır ("hiç onaylamayan Kafka" böyle kurulur).
+- **Ekleme:** nasıl anlaşılıyor: servis durdurulup aynı oturumla yeniden başlatılır. Onay gitmediyse broker mesajı yeniden
+  yollar; erken onay gittiyse mesaj gelmez ve test kalır.
+
+### 3. "463 test geçti" neyi kanıtlamaz?
+
+- Testler yalnızca denetlediklerini kanıtlar. Ölçülmedi: yük altında mesaj/sn, uzun süreli kararlılık, birden fazla işleme
+  örneğiyle başarım, bağımsız sızma testi; her şey tek bilgisayarda. *(Öğrenci: doğru.)*
+- **Düzeltme:** "birden fazla processing örneği" hiç sınanmadı demek yanlış olur: iki işleme döngüsü aynı mesajlarla
+  aynı anda sınandı (Y4, ayrı gruplar). Sınanmayan, **aynı tüketici grubunda** birden fazla örnek (bölüm dağıtımı, ölçekleme)
+  ve bunun başarımıdır.
+- **Düzeltme:** "yerel ağda" değil: servisler ağa çıkmadan, aynı bilgisayarda `127.0.0.1` üzerinden konuşuyor.
+- **Ekleme:** U9'da kendi güvenlik denetimlerimiz yapıldı; yapılmayan **bağımsız** sızma testidir.
+
 ## U9: güvenlik altyapısı
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. 1. sorudaki bir örnek bu projede geçerli değil.
@@ -317,3 +352,5 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | "Ad denetimi API sertifikasıyla broker taklidini önler" | "İki sertifika aynı adları taşıyor; ad denetimi yalnızca başka ad için verilmiş sertifikayı reddeder" |
 | "İşleme servisi TLS ile bağlanır" | "TLS simülatör, broker ve alım servisi arasında; Kafka ve PostgreSQL bağlantıları şifresiz" |
 | "Sistem güvenli" | "Yerel kurulum için: MQTT ve API TLS ve kimlik doğrulamalı; Kafka kimlik doğrulamasız (bilinen sınırlama)" |
+| "Manuel onay testi gerçek Kafka ile yapıldı" | "Broker gerçek Mosquitto; Kafka yazımının sonucunu test yönetiyor" |
+| "463 test sistemin doğru olduğunu kanıtlar" | "Denetlenen davranışlar sınandı; yük, ölçekleme ve bağımsız sızma testi yapılmadı" |
