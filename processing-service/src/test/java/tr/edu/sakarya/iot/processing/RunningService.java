@@ -120,6 +120,22 @@ final class RunningService implements AutoCloseable {
         }
     }
 
+    /** Grubun tüketicilerine atanmış toplam bölüm sayısı (grup henüz oluşmadıysa 0). */
+    static int assignedPartitions(String group) {
+        try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG,
+                TestKafka.get().bootstrapServers()))) {
+            return admin.describeConsumerGroups(List.of(group)).all().get(30, TimeUnit.SECONDS).get(group).members()
+                    .stream().mapToInt(m -> m.assignment().topicPartitions().size()).sum();
+        } catch (ExecutionException e) {
+            return 0;   // grup henüz yok
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("grup okunamadı", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Grubun kayıtlı (commit edilmiş) offset'i; hiç kayıt yoksa 0. */
     static long committed(String group, String topic, int partition) {
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG,
