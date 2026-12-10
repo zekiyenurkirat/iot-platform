@@ -51,7 +51,10 @@ class SimulatorMainTest {
         String[] withPort = java.util.Arrays.stream(args).anyMatch(a -> a.startsWith("--port")) ? args
                 : java.util.stream.Stream.concat(java.util.Arrays.stream(args), java.util.stream.Stream.of("--port=1883"))
                         .toArray(String[]::new);
-        int code = SimulatorMain.run(withPort, env, new PrintStream(out, true, StandardCharsets.UTF_8),
+        java.util.Map<String, String> withCredentials = new java.util.HashMap<>(java.util.Map.of("MQTT_USERNAME",
+                "simulator", "MQTT_PASSWORD", "yalnizca-test", "MQTT_CA_FILE", "src/test/resources/test-ca.pem"));
+        withCredentials.putAll(env);
+        int code = SimulatorMain.run(withPort, withCredentials, new PrintStream(out, true, StandardCharsets.UTF_8),
                 new PrintStream(err, true, StandardCharsets.UTF_8), settings -> publisher, onCreated);
         return new Result(code, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }
@@ -235,7 +238,7 @@ class SimulatorMainTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
 
-        int code = SimulatorMain.run(new String[]{"--port=1883", "--rate=1000000", "--count=3", "--drain-timeout=1"},
+        int code = SimulatorMain.run(new String[]{"--port=1883", "--username=simulator", "--cafile=src/test/resources/test-ca.pem", "--rate=1000000", "--count=3", "--drain-timeout=1"},
                 Map.of("MQTT_USERNAME", "sim", "MQTT_PASSWORD", "cokgizliparola"),
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8),
                 settings -> {

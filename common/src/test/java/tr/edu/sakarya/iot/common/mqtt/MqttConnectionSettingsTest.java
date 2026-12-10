@@ -11,13 +11,13 @@ class MqttConnectionSettingsTest {
 
     @Test
     void sunucuAdresiHostVePorttanUretilir() {
-        assertEquals("tcp://localhost:1883", new MqttConnectionSettings("localhost", 1883, null, null).serverUri());
-        assertEquals("tcp://broker.local:1884", new MqttConnectionSettings("broker.local", 1884, "u", "p").serverUri());
+        assertEquals("ssl://localhost:1883", new MqttConnectionSettings("localhost", 1883, null, null, null).serverUri());
+        assertEquals("ssl://broker.local:1884", new MqttConnectionSettings("broker.local", 1884, "u", "p", null).serverUri());
     }
 
     @Test
     void toStringParolayiGizler() {
-        MqttConnectionSettings s = new MqttConnectionSettings("localhost", 1883, "sim", "cokgizliparola");
+        MqttConnectionSettings s = new MqttConnectionSettings("localhost", 1883, "sim", "cokgizliparola", null);
 
         assertFalse(s.toString().contains("cokgizliparola"));
         assertTrue(s.toString().contains("****"));
@@ -26,17 +26,17 @@ class MqttConnectionSettingsTest {
 
     @Test
     void parolasizAyarDaGuvenleYazdirilir() {
-        assertTrue(new MqttConnectionSettings("localhost", 1883, null, null).toString().contains("password=yok"));
+        assertTrue(new MqttConnectionSettings("localhost", 1883, null, null, null).toString().contains("password=yok"));
     }
 
     @Test
     void parolaVarKullaniciAdiYoksaOlusturulamaz() {
-        assertThrows(IllegalArgumentException.class, () -> new MqttConnectionSettings("localhost", 1883, null, "p"));
+        assertThrows(IllegalArgumentException.class, () -> new MqttConnectionSettings("localhost", 1883, null, "p", null));
     }
 
     @Test
     void kimlikBilgisiVarlikKontrolu() {
-        assertFalse(new MqttConnectionSettings("h", 1, null, null).hasCredentials());
-        assertTrue(new MqttConnectionSettings("h", 1, "u", null).hasCredentials());
+        assertFalse(new MqttConnectionSettings("h", 1, null, null, null).hasCredentials());
+        assertTrue(new MqttConnectionSettings("h", 1, "u", null, null).hasCredentials());
     }
 }

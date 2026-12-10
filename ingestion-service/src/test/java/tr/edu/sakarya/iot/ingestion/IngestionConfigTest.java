@@ -17,6 +17,9 @@ class IngestionConfigTest {
     private static ParseResult parse(String... keyValues) {
         Map<String, String> env = new HashMap<>();
         env.put("MQTT_PORT", "1883");   // zorunlu; testlerde açıkça verilir
+        env.put("MQTT_USERNAME", "ingestion");
+        env.put("MQTT_PASSWORD", "yalnizca-test");
+        env.put("MQTT_CA_FILE", "src/test/resources/test-ca.pem");
         for (int i = 0; i < keyValues.length; i += 2) {
             env.put(keyValues[i], keyValues[i + 1]);
         }
@@ -29,8 +32,8 @@ class IngestionConfigTest {
 
         assertTrue(r.ok(), r.errors().toString());
         IngestionConfig c = r.config();
-        assertEquals("tcp://localhost:1883", c.mqtt().serverUri());
-        assertNull(c.mqtt().username());
+        assertEquals("ssl://localhost:1883", c.mqtt().serverUri());
+        assertEquals("ingestion", c.mqtt().username());
         assertEquals("iot-ingestion-1", c.clientId());
         assertEquals("sensors/#", c.topicFilter());
         assertEquals("localhost:9092", c.kafkaBootstrapServers());
@@ -49,7 +52,7 @@ class IngestionConfigTest {
 
         assertTrue(r.ok(), r.errors().toString());
         IngestionConfig c = r.config();
-        assertEquals("tcp://mosquitto:8883", c.mqtt().serverUri());
+        assertEquals("ssl://mosquitto:8883", c.mqtt().serverUri());
         assertEquals("alim", c.mqtt().username());
         assertEquals("baska-id", c.clientId());
         assertEquals("kafka:19092", c.kafkaBootstrapServers());
@@ -90,7 +93,8 @@ class IngestionConfigTest {
 
     @Test
     void parola_kullanici_adi_olmadan_verilirse_reddedilir_ve_parola_mesaja_girmez() {
-        ParseResult r = parse("MQTT_PASSWORD", "cok-gizli-parola-987");
+        ParseResult r = IngestionConfig.fromEnv(Map.of("MQTT_PORT", "8883", "MQTT_PASSWORD", "cok-gizli-parola-987",
+                "MQTT_CA_FILE", "src/test/resources/test-ca.pem"));
 
         assertFalse(r.ok());
         assertTrue(String.join("|", r.errors()).contains("MQTT_USERNAME"));
@@ -121,5 +125,16 @@ class IngestionConfigTest {
 
         assertFalse(r.ok());
         assertTrue(r.errors().stream().anyMatch(e -> e.contains("MQTT_PORT zorunlu")), r.errors().toString());
+    }
+
+    @Test
+    void kimlik_ya_da_ca_eksikse_servis_baslamaz() {
+        assertFalse(IngestionConfig.fromEnv(Map.of("MQTT_PORT", "8883")).ok());
+        ParseResult noCa = IngestionConfig.fromEnv(Map.of("MQTT_PORT", "8883", "MQTT_USERNAME", "ingestion",
+                "MQTT_PASSWORD", "x"));
+        assertTrue(String.join("|", noCa.errors()).contains("MQTT_CA_FILE zorunlu"), noCa.errors().toString());
+        ParseResult badCa = IngestionConfig.fromEnv(Map.of("MQTT_PORT", "8883", "MQTT_USERNAME", "ingestion",
+                "MQTT_PASSWORD", "x", "MQTT_CA_FILE", "pom.xml"));
+        assertTrue(String.join("|", badCa.errors()).contains("CA dosyası"), badCa.errors().toString());
     }
 }

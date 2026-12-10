@@ -1,21 +1,22 @@
 package tr.edu.sakarya.iot.common.mqtt;
 
+import java.nio.file.Path;
 import java.util.Objects;
 
 /**
- * MQTT bağlantı ayarlarının TEK yeri: sunucu, port, kullanıcı adı ve parola.
+ * MQTT bağlantı ayarlarının TEK yeri: sunucu, port, kullanıcı adı, parola ve brokeri doğrulayacak CA dosyası.
  *
- * <p>Simülatör ve veri alım servisi aynı ayarı kullanır (bu yüzden common modülünde). U9'da TLS eklenirken değişecek
- * yerler yalnızca burası ({@link #serverUri()}, şema tcp:// yerine ssl://) ve istemcilerin Paho bağlantı
- * seçenekleri olacak; geri kalan kod bu ayarları bilmez.
+ * <p>Simülatör ve veri alım servisi aynı ayarı kullanır (bu yüzden common modülünde). Bağlantı her zaman TLS'dir
+ * ({@code ssl://}); şifresiz bağlantı seçeneği yoktur.
  *
  * <p>Parola asla komut satırından alınmaz (süreç listesinde ve kabuk geçmişinde görünür), ortam değişkeninden
  * okunur. {@link #toString()} parolayı gizler, böylece yanlışlıkla loga yazılsa bile sızmaz.
  */
-public record MqttConnectionSettings(String host, int port, String username, String password) {
+public record MqttConnectionSettings(String host, int port, String username, String password, Path caFile) {
 
     public static final String USERNAME_ENV = "MQTT_USERNAME";
     public static final String PASSWORD_ENV = "MQTT_PASSWORD";
+    public static final String CA_FILE_ENV = "MQTT_CA_FILE";
 
     public MqttConnectionSettings {
         Objects.requireNonNull(host, "host");
@@ -24,9 +25,9 @@ public record MqttConnectionSettings(String host, int port, String username, Str
         }
     }
 
-    /** Şimdilik şifresiz bağlantı. U9'da TLS açılınca şema "ssl" olacak. */
+    /** Yalnızca TLS. */
     public String serverUri() {
-        return "tcp://" + host + ":" + port;
+        return "ssl://" + host + ":" + port;
     }
 
     public boolean hasCredentials() {
@@ -36,6 +37,6 @@ public record MqttConnectionSettings(String host, int port, String username, Str
     @Override
     public String toString() {
         return "MqttConnectionSettings[host=" + host + ", port=" + port + ", username=" + username
-                + ", password=" + (password == null ? "yok" : "****") + "]";
+                + ", password=" + (password == null ? "yok" : "****") + ", caFile=" + caFile + "]";
     }
 }
