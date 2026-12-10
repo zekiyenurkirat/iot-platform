@@ -24,10 +24,13 @@
 .PARAMETER Testler
   Yalnızca verilen testler: TA, TB, TC, TD1, TD2 (T-A biçimi de olur). Örn. -Testler TA,TB
 
+.PARAMETER IlkKalandaDur
+  Bir test KALDI olursa sonraki testler çalıştırılmaz (özette ÇALIŞTIRILMADI görünür). Gözetimsiz çalıştırma için.
+
 .EXAMPLE
   .\scripts\u7-on-testler.ps1 -Testler TA,TB,TC,TD1
 #>
-param([switch]$SadeceOnKontrol, [string[]]$Testler)
+param([switch]$SadeceOnKontrol, [string[]]$Testler, [switch]$IlkKalandaDur)
 
 # Ortak işlevler (yazdırma, veritabanı/Kafka sayımları, süreçler, ön kontrol): kanit-ortak.ps1
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
@@ -282,6 +285,11 @@ try {
     }
     elseif ($hazirlik) {
         foreach ($ad in $secilen) {
+            if ($IlkKalandaDur -and @($script:sonuclar | Where-Object { -not $_.Gecti }).Count -gt 0) {
+                $script:calistirilmayan.Add($ad)
+                Yaz "$ad ÇALIŞTIRILMADI: önceki bir test KALDI (-IlkKalandaDur)" "Yellow"
+                continue
+            }
             try { & "Test-$ad" }
             catch { Kontrol $ad "test beklenmeyen hatayla kesildi" "hatasız" $_.Exception.Message $false }
             if ($script:calistirilmayan -contains $ad) { Yaz "$ad SONUÇ: ÇALIŞTIRILMADI (geçmiş sayılmaz)" "Yellow" }

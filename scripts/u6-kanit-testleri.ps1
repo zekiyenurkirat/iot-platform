@@ -29,12 +29,15 @@
   Yalnızca verilen testleri çalıştırır (örn. -Testler E5,E7). Sıra her zaman E0..E7'dir. Kısmi çalıştırmanın log ve
   sonuç dosyaları u6-loglar\v5-sonrasi altında ayrı bir klasöre (örn. E5-E7) yazılır.
 
+.PARAMETER IlkKalandaDur
+  Bir test KALDI olursa sonraki testler çalıştırılmaz (özette ÇALIŞTIRILMADI görünür). Gözetimsiz çalıştırma için.
+
 .EXAMPLE
   .\scripts\u6-kanit-testleri.ps1 -SadeceOnKontrol
 .EXAMPLE
   .\scripts\u6-kanit-testleri.ps1
 #>
-param([switch]$SadeceOnKontrol, [string[]]$Testler)
+param([switch]$SadeceOnKontrol, [string[]]$Testler, [switch]$IlkKalandaDur)
 
 # Ortak işlevler (yazdırma, veritabanı/Kafka sayımları, süreçler, ön kontrol): kanit-ortak.ps1
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
@@ -326,7 +329,13 @@ try {
     }
     elseif ($hazirlik) {
 
+    $calistirilmayan = @()
     foreach ($ad in $secilen) {
+        if ($IlkKalandaDur -and @($script:sonuclar | Where-Object { -not $_.Gecti }).Count -gt 0) {
+            $calistirilmayan += $ad
+            Yaz "$ad ÇALIŞTIRILMADI: önceki bir test KALDI (-IlkKalandaDur)" "Yellow"
+            continue
+        }
         try { & "Test-$ad" }
         catch {
             Kontrol $ad "test beklenmeyen hatayla kesildi" "hatasız" $_.Exception.Message $false
@@ -358,7 +367,8 @@ try {
         $kendi = @($script:sonuclar | Where-Object { $_.Test -eq $ad })
         $gecen = @($kendi | Where-Object { $_.Gecti }).Count
         $durum = "KALDI"; $renk = "Red"
-        if ($kendi.Count -gt 0 -and $gecen -eq $kendi.Count) { $durum = "GEÇTİ"; $renk = "Green" }
+        if ($calistirilmayan -contains $ad) { $durum = "ÇALIŞTIRILMADI"; $renk = "Yellow"; $cikisKodu = 1 }
+        elseif ($kendi.Count -gt 0 -and $gecen -eq $kendi.Count) { $durum = "GEÇTİ"; $renk = "Green" }
         else { $cikisKodu = 1 }
         $aciklama = $testAdlari[$ad]
         if (-not $aciklama) { $aciklama = "parola sızıntısı yok" }
