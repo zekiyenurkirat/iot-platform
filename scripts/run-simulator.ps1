@@ -18,6 +18,7 @@
 #>
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "ortak.ps1")
 
 function Stop-WithError([string]$message) {
     [Console]::Error.WriteLine("HATA: $message")
@@ -63,11 +64,19 @@ if (-not ($simulatorArgs | Where-Object { $_ -like '--port=*' })) {
     Stop-WithError "MQTT portu belli degil: .env'e MQTT_HOST_PORT yazin ya da --port=N verin"
 }
 
-# Ctrl+C betiği durdurur ama java özeti yazıp bitene kadar beklenir; çıkış kodu finally içinde iletilir,
-# yoksa Ctrl+C'de "exit" satırına hiç varılmaz ve kod kaybolur.
-try {
-    & $java -jar $jar.FullName @simulatorArgs
+# Kimlik ve CA: açıkça verilmemişse simülatör kullanıcısı ve projenin CA'sı. Parola yalnızca java sürecine verilir.
+if (-not ($simulatorArgs | Where-Object { $_ -like '--username=*' })) { $simulatorArgs += "--username=simulator" }
+if (-not ($simulatorArgs | Where-Object { $_ -like '--cafile=*' })) {
+    $ca = Join-Path $PSScriptRoot "..\certs\ca.crt"
+    if (-not (Test-Path -LiteralPath $ca)) { Stop-WithError "certs\ca.crt yok. Önce: .\scripts\generate-certs.ps1" }
+    $simulatorArgs += "--cafile=$((Resolve-Path -LiteralPath $ca).Path)"
 }
-finally {
-    exit $LASTEXITCODE
+$ortam = @{}
+if ([string]::IsNullOrWhiteSpace($env:MQTT_PASSWORD)) {
+    $parola = Oku-Ayar "MQTT_SIMULATOR_PASSWORD" (Join-Path $PSScriptRoot "..\.env")
+    if (-not $parola) { Stop-WithError ".env'de MQTT_SIMULATOR_PASSWORD yok" }
+    $ortam.MQTT_PASSWORD = $parola
 }
+
+# Ctrl+C simülatöre de gider; özetini yazıp bitmesi beklenir ve çıkış kodu aynen iletilir
+exit (Calistir $java (@("-jar", $jar.FullName) + $simulatorArgs) $ortam)

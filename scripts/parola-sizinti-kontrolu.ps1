@@ -1,7 +1,7 @@
-# U4 kaniti (N4: parolalar kodda ve depoda degil): duz parola nerelerde gorunuyor?
+﻿# U4 kaniti (N4: parolalar kodda ve depoda degil): duz parola nerelerde gorunuyor?
 # Calistirma (PowerShell, proje klasorunde; docker compose up -d ile yigin acik olmali):
 #   .\scripts\parola-sizinti-kontrolu.ps1
-# Betik .env'deki UC parolayi okur, asagidaki yerlerde arar ve YALNIZCA SAYILARI yazar; parolalarin kendisi
+# Betik .env'deki butun parola ve anahtarlari okur, asagidaki yerlerde arar ve YALNIZCA SAYILARI yazar; parolalarin kendisi
 # ekrana yazilmaz. Her satir "eslesen / taranan" seklindedir. Beklenen: eslesen 0, taranan 0'dan buyuk
 # (taranan 0 olsaydi bos kaynak yuzunden bos bir "0" olurdu).
 # (Cikti ASCII: Windows PowerShell 5.1'de Turkce harfler bozulabilir, bkz. docs/karsilasilan-problemler-notlari.md P1.)
@@ -16,9 +16,8 @@ Get-Content .env | Where-Object { $_ -cmatch '^[A-Z_]+=' } | ForEach-Object {
     $k, $v = $_ -split '=', 2
     $degerler[$k] = $v.Trim()
 }
-$parolalar = @($degerler["POSTGRES_PASSWORD"], $degerler["ADMIN_PASSWORD"], $degerler["VIEWER_PASSWORD"]) |
-    Where-Object { $_ }
-if (@($parolalar).Count -ne 3) { Write-Host "HATA: .env icinde uc parola da tanimli olmali"; exit 4 }
+$parolalar = @($degerler.Keys | Where-Object { $_ -cmatch 'PASSWORD$|SECRET$' } | ForEach-Object { $degerler[$_] } | Where-Object { $_ })
+if (@($parolalar).Count -lt 3) { Write-Host "HATA: .env icinde parolalar tanimli olmali"; exit 4 }
 
 function Satirlar($metin) { if ($null -eq $metin) { @() } else { @(($metin | Out-String) -split "`r?`n" | Where-Object { $_ -ne "" }) } }
 
@@ -42,7 +41,7 @@ Sonuc "users tablosu"                        (Satirlar (& docker @psql "select u
 # Depo: proje klasorundeki tum METIN dosyalari (.git, target, .idea, tools haric; .env aranmaz).
 # Not: dosya listesi git ls-files'tan alinmaz; Turkce karakterli dosya adlarini tirnak ve kacisla verdigi icin yol okunamaz.
 $uzantilar = "*.md", "*.sql", "*.yml", "*.yaml", "*.xml", "*.java", "*.ps1", "*.py", "*.puml", "*.conf", "*.txt",
-             "*.json", "*.properties", "*.cmd", "*.example"
+             "*.json", "*.properties", "*.cmd", "*.example", "*.ts", "*.conf"
 $dosyalar = Get-ChildItem -Recurse -File -Include $uzantilar |
     Where-Object { $_.FullName -notmatch '\\(\.git|target|\.idea|tools)\\' }
 $tum = New-Object System.Collections.Generic.List[string]

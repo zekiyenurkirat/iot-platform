@@ -3,19 +3,19 @@
   Sorgulama API'sini %JAVA_HOME%\bin\java.exe ile calistirir (-Xmx256m, saat dilimi UTC). Varsayilan port 8080.
 
 .DESCRIPTION
-  Ayarlar ortam degiskenleridir: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, SERVER_PORT,
-  SERVER_ADDRESS, CORS_ALLOWED_ORIGINS, JWT_TTL_MINUTES, SWAGGER_ENABLED. Verilmemis olanlari betik .env'den tamamlar:
-      POSTGRES_HOST_PORT -> DB_PORT, POSTGRES_DB -> DB_NAME, POSTGRES_USER -> DB_USER,
-      POSTGRES_PASSWORD -> DB_PASSWORD, JWT_SECRET -> JWT_SECRET
-  Gizli degerler YALNIZCA java surecine verilir: ekrana yazilmaz, komut satirina konmaz, betik bitince silinir.
-  API varsayilan olarak yalnizca 127.0.0.1'i dinler; baska adres icin SERVER_ADDRESS ortam degiskeni.
-  Durdurmak icin Ctrl+C. Swagger UI: http://127.0.0.1:8080/swagger-ui/index.html
+  Yalnizca HTTPS (varsayilan port 8443). Ayarlar: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET,
+  API_KEYSTORE, API_KEYSTORE_PASSWORD, SERVER_PORT, SERVER_ADDRESS, CORS_ALLOWED_ORIGINS, SWAGGER_ENABLED.
+  Verilmemis olanlari betik .env'den (parolalar) ve certs\ klasorunden (anahtar deposu) tamamlar; veritabani
+  kullanicisi en az yetkili "iot_api". Gizli degerler YALNIZCA java surecine verilir.
+  API varsayilan olarak yalnizca 127.0.0.1'i dinler. Durdurmak icin Ctrl+C.
+  Swagger UI: https://127.0.0.1:8443/swagger-ui/index.html
 
 .EXAMPLE
   .\scripts\run-query-api.ps1
 #>
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "ortak.ps1")
 
 function Stop-WithError([string]$message) {
     [Console]::Error.WriteLine("HATA: $message")
@@ -35,13 +35,13 @@ if ($enYeni.LastWriteTimeUtc -gt $jar.LastWriteTimeUtc) {
     Stop-WithError "query-api jar'i kaynaktan eski ($($enYeni.Name)). Once: .\mvnw.cmd -B -pl query-api -am package -DskipTests"
 }
 
-$port = if ($env:SERVER_PORT) { [int]$env:SERVER_PORT } else { 8080 }
+$port = if ($env:SERVER_PORT) { [int]$env:SERVER_PORT } else { 8443 }
 $dinleyen = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
 if ($dinleyen.Count -gt 0) {
     $no = $dinleyen[0].OwningProcess
     $ad = (Get-Process -Id $no -ErrorAction SilentlyContinue).ProcessName
     Stop-WithError ("$port PORTU DOLU: '$ad' (PID $no) dinliyor. API BASLATILMADI. O programi kapatin ya da baska port secin: " +
-        "`$env:SERVER_PORT = '8081'  (diger betiklere de -Adres http://127.0.0.1:8081 verin)")
+        "`$env:SERVER_PORT = '8444'  (diger betiklere de -Adres https://127.0.0.1:8444 verin)")
 }
 $adres = if ($env:SERVER_ADDRESS) { $env:SERVER_ADDRESS } else { "127.0.0.1" }
 
@@ -50,42 +50,32 @@ $socketDir = Join-Path $kok ".tmp"
 New-Item -ItemType Directory -Force -Path $socketDir | Out-Null
 $socketDir = (Resolve-Path -LiteralPath $socketDir).Path
 
-$eklenenler = @()
+# Acikca verilmis ortam degiskeni onceliklidir; verilmemisler .env'den. Degerler yalnizca java surecine verilir.
+$envDosyasi = Join-Path $kok ".env"
+$ortam = @{}
 $esleme = [ordered]@{
-    "DB_PORT" = "POSTGRES_HOST_PORT"; "DB_NAME" = "POSTGRES_DB"; "DB_USER" = "POSTGRES_USER"
-    "DB_PASSWORD" = "POSTGRES_PASSWORD"; "JWT_SECRET" = "JWT_SECRET"
+    "DB_PORT" = "POSTGRES_HOST_PORT"; "DB_NAME" = "POSTGRES_DB"; "DB_PASSWORD" = "DB_API_PASSWORD"
+    "JWT_SECRET" = "JWT_SECRET"; "API_KEYSTORE_PASSWORD" = "API_KEYSTORE_PASSWORD"
 }
-$eksikler = @($esleme.Keys | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item -LiteralPath "Env:$_" -ErrorAction SilentlyContinue).Value) })
-if ($eksikler.Count -gt 0) {
-    $envDosyasi = Join-Path $kok ".env"
-    if (-not (Test-Path -LiteralPath $envDosyasi)) { Stop-WithError ".env yok" }
-    $satirlar = Get-Content -LiteralPath $envDosyasi
-    foreach ($anahtar in $eksikler) {
-        # -cmatch: Turkce yerel ayarda -match, [A-Z] icinde 'I' harfini kacirir (P5)
-        $satir = $satirlar | Where-Object { $_ -cmatch ("^" + $esleme[$anahtar] + "=") } | Select-Object -First 1
-        if ($satir) {
-            $deger = ($satir -split '=', 2)[1].Trim().Trim('"').Trim("'")
-            if ($deger) { Set-Item -LiteralPath "Env:$anahtar" -Value $deger; $eklenenler += $anahtar }
-        }
-    }
-    $hala = @($esleme.Keys | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item -LiteralPath "Env:$_" -ErrorAction SilentlyContinue).Value) })
-    if ($hala.Count -gt 0) {
-        foreach ($k in $eklenenler) { Remove-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue }
-        Stop-WithError (".env'de eksik anahtar: " + (($hala | ForEach-Object { $esleme[$_] }) -join ", "))
-    }
-    Write-Host (".env'den okundu (degerler gosterilmez): " + ($eklenenler -join ", "))
+$eksik = @()
+foreach ($k in $esleme.Keys) {
+    if (-not [string]::IsNullOrWhiteSpace((Get-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue).Value)) { continue }
+    $deger = Oku-Ayar $esleme[$k] $envDosyasi
+    if ($deger) { $ortam[$k] = $deger } else { $eksik += $esleme[$k] }
 }
-Write-Host ("API: http://127.0.0.1:$port   Swagger UI: http://127.0.0.1:$port/swagger-ui/index.html")
+if ($eksik.Count -gt 0) { Stop-WithError (".env'de eksik ya da bos: " + ($eksik -join ", ")) }
+if ([string]::IsNullOrWhiteSpace($env:DB_USER)) { $ortam.DB_USER = "iot_api" }   # en az yetkili rol
+if ([string]::IsNullOrWhiteSpace($env:API_KEYSTORE)) {
+    $depo = Join-Path $kok "certs\query-api.p12"
+    if (-not (Test-Path -LiteralPath $depo)) { Stop-WithError "certs\query-api.p12 yok. Once: .\scripts\generate-certs.ps1" }
+    $ortam.API_KEYSTORE = (Resolve-Path -LiteralPath $depo).Path.Replace('\', '/')
+}
+$dbPort = if ($ortam.DB_PORT) { $ortam.DB_PORT } else { $env:DB_PORT }
+$dbAd = if ($ortam.DB_NAME) { $ortam.DB_NAME } else { $env:DB_NAME }
+Write-Host ("API: https://127.0.0.1:$port   Swagger UI: https://127.0.0.1:$port/swagger-ui/index.html")
 if ($adres -eq "127.0.0.1") { Write-Host "Dinlenen adres: 127.0.0.1 (yalnizca bu bilgisayar)" }
-else { Write-Host "DIKKAT: dinlenen adres $adres - API agdan erisilebilir olabilir ve trafik sifresizdir (U9'a kadar)." -ForegroundColor Yellow }
-Write-Host ("Veritabani hedefi: localhost:" + $env:DB_PORT + "/" + $env:DB_NAME)
+else { Write-Host "DIKKAT: dinlenen adres $adres - API agdan erisilebilir olabilir." -ForegroundColor Yellow }
+Write-Host ("Veritabani hedefi: localhost:" + $dbPort + "/" + $dbAd)
 
-try {
-    # -D argumanlari TIRNAK icinde (PowerShell 5.1 noktadan boler, P7)
-    & $java -Xmx256m "-Duser.timezone=UTC" "-Djdk.net.unixdomain.tmpdir=$socketDir" -jar $jar.FullName @args
-}
-finally {
-    $kod = $LASTEXITCODE
-    foreach ($k in $eklenenler) { Remove-Item -LiteralPath "Env:$k" -ErrorAction SilentlyContinue }
-    exit $kod
-}
+# -D argumanlari tek arguman olarak verilir (P7)
+exit (Calistir $java (@("-Xmx256m", "-Duser.timezone=UTC", "-Djdk.net.unixdomain.tmpdir=$socketDir", "-jar", $jar.FullName) + $args) $ortam)

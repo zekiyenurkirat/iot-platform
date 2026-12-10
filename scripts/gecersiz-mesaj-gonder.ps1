@@ -1,4 +1,4 @@
-# U5 kaniti: veri alim servisine DORT GECERSIZ mesaj gonderir (Mosquitto konteynerindeki mosquitto_pub ile, QoS 1).
+﻿# U5 kaniti: veri alim servisine DORT GECERSIZ mesaj gonderir (Mosquitto konteynerindeki mosquitto_pub ile, QoS 1).
 # Calistirma (PowerShell, proje klasorunde; servis ve yigin acik olmali):
 #   .\scripts\gecersiz-mesaj-gonder.ps1
 # Beklenen (servisin logunda): 4 tane "REDDEDILDI" satiri (neden + kisaltilmis govde), ozet sayaclarinda
@@ -10,6 +10,8 @@
 # (Cikti ASCII: Windows PowerShell 5.1'de Turkce harfler bozulabilir, bkz. docs/karsilasilan-problemler-notlari.md P1.)
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "ortak.ps1")
+$simParola = (Zorunlu-Ayarlar @("MQTT_SIMULATOR_PASSWORD") (Join-Path $PSScriptRoot "..\.env")).MQTT_SIMULATOR_PASSWORD
 # Mesaj mosquitto_pub'a BORU ile degil -m ARGUMANI ile verilir: Windows PowerShell 5.1 borulanan metnin basina UTF-8
 # BOM (U+FEFF) ekledi ($OutputEncoding BOM'suz yapilsa da); mesajlar "gecersiz JSON" diye reddedilir, bilinmeyen alan ve
 # konu uyusmazligi denemeleri bos cikardi (problem notlari P9). Argumanda JSON tirnaklari \" ile kacirilir.
@@ -22,9 +24,10 @@ function Yeni-Json([string]$ekAlan = "") {
 }
 
 function Gonder([string]$konu, [string]$govde, [string]$aciklama) {
-    $arguman = $govde.Replace('"', '\"')
-    docker exec iot-mosquitto mosquitto_pub -h localhost -q 1 -t $konu -m $arguman
-    if ($LASTEXITCODE -ne 0) { Write-Host "HATA: gonderilemedi ($aciklama), kod $LASTEXITCODE"; exit 1 }
+    # TLS ve kimlik; parola yalnizca docker surecine verilir, komut satirina yazilmaz
+    $kabuk = 'mosquitto_pub -h localhost -p 8883 --cafile /mosquitto/certs/ca.crt -u simulator -P "$P" -q 1 -t "$1" -m "$2"'
+    $kod = Calistir "docker" @("exec", "-e", "P", "iot-mosquitto", "sh", "-c", $kabuk, "sh", $konu, $govde) @{ P = $simParola } -Sessiz
+    if ($kod -ne 0) { Write-Host "HATA: gonderilemedi ($aciklama), kod $kod"; exit 1 }
     Write-Host ("gonderildi: " + $aciklama + "  (konu " + $konu + ")")
 }
 
