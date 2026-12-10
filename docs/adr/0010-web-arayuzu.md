@@ -20,7 +20,7 @@ isteniyor: özet sayılar, son kaydedilen okumalar, alarmlar, engellenen mükerr
 | API'ye erişim | Doğrudan, CORS ile (`http://localhost:5173`) | Vite vekil sunucusu; API'nin arayüzü sunması | Vekil yalnızca geliştirmede işe yarar. API'nin dosya sunması belirteçsiz yeni yollar açmayı gerektirirdi |
 | Kesinti | Üstte belirgin uyarı, eski değerler soluk; kendiliğinden kalkar. Her isteğe 8 sn zaman sınırı | Hata sayfası; sessiz kalmak | Sunum sırasında ekran donmamalı, durum anlaşılmalı |
 | Rol | `VIEWER` reddedilenler sekmesini görmez ve istek atmaz | Sekmeyi gösterip 403 vermek | Gizlemek güvenlik değildir; asıl engel API'dedir |
-| Görünüm | Açık zemin, büyük sayılar, tek vurgu rengi, uyarı için tek kırmızı; Türkçe, saatler yerel | Koyu tema, kart başına farklı renk | Projeksiyonda okunabilirlik ve tutarlılık |
+| Görünüm | Açık zemin, büyük sayılar, tek vurgu rengi, uyarı için tek kırmızı; Türkçe, saatler yerel. İçerik en çok 76rem; 1600 px üstünde yazı büyür, alçak ekranda kartlar sıkışır | Koyu tema, kart başına farklı renk | Projeksiyonda okunabilirlik ve tutarlılık |
 
 ## Doğrulama
 
@@ -29,6 +29,9 @@ isteniyor: özet sayılar, son kaydedilen okumalar, alarmlar, engellenen mükerr
   reddedilenlerin açılması, yenileme turlarının binmesi, 401'de çıkış yapılmaması, çıkışta yenilemenin durmaması (6/6).
 - Gerçek tarayıcı ve çalışan API (`iotdb_test`): giriş, canlı artış, API kapalı ve veritabanı erişilemez uyarıları ve
   kendiliğinden toparlanma, mükerrer ve reddedilen sekmeleri, çıkış, geçersiz belirteçle girişe dönüş.
+- Gerçek veriyle demo (öğrenci): okuma +3.000 (14.525 → 17.525), engellenen mükerrer +893, alarm +132, reddedilen +0;
+  veritabanı sorgusu aynı sayıları verdi (görüntüler 59-64b).
+- Geniş ekran düzeltmesi 1920×1080 ve 1280×720'de sahte veriyle denetlendi (tablo yazısı 24 ve 21 px, yatay taşma yok).
 
 ## Bilinen sınırlamalar
 

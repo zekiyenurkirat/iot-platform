@@ -218,4 +218,15 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Güvenlikte anlatılacak: metin düğümü ile XSS önleme (`ui/dom.ts`), belirtecin `sessionStorage`'da tutulması ve süre / 401
   davranışı (`auth/session.ts`, `views/dashboard.ts`), role göre sekme (asıl engel API'de).
 - Kullanılabilirlik: projeksiyon için büyük sayılar, tek vurgu rengi, kesinti uyarısı.
-- Kanıt: [YAPILACAK: öğrenci demoyu çalıştıracak] görüntüler 59-64.
+- Demo (gerçek `iotdb`, 3.000 benzersiz mesaj, %30 mükerrer, %5 anomali, 20 mesaj/sn):
+
+| Sayı | Önce | Sonra | Fark |
+| --- | --- | --- | --- |
+| Kaydedilen okuma | 14.525 | 17.525 | +3.000 |
+| Engellenen mükerrer (tekrar gönderim) | 168 | 1.061 | +893 |
+| Alarm | 82 | 214 | +132 |
+| Reddedilen (işleme servisi) | 3 | 3 | +0 |
+
+- Görüntüler: `59-u8b-giris.png`, `60-u8b-panel-baslangic.png`, `61a-u8b-panel-demo-sirasinda.png`, `61-u8b-panel-demo-sonrasi.png`,
+  `62-u8b-mukerrerler.png`, `63-u8b-admin-reddedilenler.png`, `64-u8b-kesinti-uyarisi.png`, `64b-u8b-uyari-kalkti.png`.
+- Görüntüler 59-64b **geniş ekran yazı düzeltmesinden önceki** görünümdür; rapora yeni görünüm konacaksa yeniden alınır.
