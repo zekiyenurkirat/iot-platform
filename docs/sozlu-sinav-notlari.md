@@ -3,6 +3,37 @@
 Her adımın sonunda hocanın sorabileceği üç soru soruldu, öğrenci kendi cümleleriyle yanıtladı, eksik ve yanlışlar
 düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var. Raporlara yalnızca gerçekten yapılmış ve ölçülmüş şeyler yazılır.
 
+## U7: ön testler
+
+Öğrenci üç soruyu kendi cümleleriyle yanıtladı; ana fikirler doğruydu. Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
+
+### 1. T-D2'de kilitlenme neden oldu, buna rağmen veri neden bozulmadı?
+
+- İki işlem aynı kayıtları ters sırayla eklemeye çalıştı; her biri diğerinin kilidini bekledi ve döngü oluştu. PostgreSQL döngüyü fark edip birini iptal etti;
+  iptal edilen işlem hiçbir şey yazmamış sayıldı ve yeniden denendi. *(Öğrenci: doğru.)*
+- **Ekleme:** beklenen "kilit", henüz COMMIT edilmemiş aynı `event_id`'dir: ikinci `INSERT`, birincinin işlemi bitene kadar bekler.
+- **Düzeltme:** "`event_id` tekil olduğu için veri bozulmadı" yarım kalır. Üç ayrı güvence var: **çift kayıt yok** (`UNIQUE` + `ON CONFLICT`), **yarım yazma yok**
+  (iptal edilen işlem tümüyle geri alınır), **kayıp yok** (yeniden denenir; serviste offset yalnızca COMMIT'ten sonra ilerler).
+- Dürüstlük: testte yeniden denemeyi testin kendisi yaptı (200 ms). Serviste aynı hata `40P01` → geçici → bekle ve yeniden dene yoluna girer; bu yol bir
+  kilitlenmeyle ayrıca denenmedi.
+
+### 2. T-C neden yeni bir tüketici grubuyla yapıldı; neyi temsil ediyor, neyi etmiyor?
+
+- Yeni grubun kayıtlı offset'i yoktur, bu yüzden bütün mesajları baştan okur. "Veritabanına yazıldı ama offset kaydedilemedi, hepsi yeniden geldi" durumunu
+  temsil eder; asıl `iot-processing` grubuna dokunulmaz. Gerçek bir çökmeyi temsil etmez; o U6'daki E4'tür. *(Öğrenci: doğru.)*
+- **Ekleme:** baştan okumayı sağlayan `auto.offset.reset=earliest` ayarıdır; `latest` olsaydı yeni grup eski mesajları hiç okumazdı. "Bütün mesajlar", Kafka'da
+  hâlâ saklananlardır (saklama süresi 168 saat).
+- **Ekleme:** gerçek bir çökmede yalnızca offset'i kaydedilmemiş son grup (en çok 500 mesaj) yeniden gelir; T-C bunun çok daha büyük hâlidir. E4'te "yazıldı ama
+  offset kaydedilmedi" anı denk gelmemişti; T-C bu boşluğu tamamlar.
+
+### 3. T-D1'de iki bölüm arasında servisi yeniden başlatmak neyi kanıtlıyor?
+
+- Mükerrerlerin bellekte tutularak yakalanmadığını gösterir: bellek sıfırlandı, 60 sn sonra gelen eski mesajlar yine tanındı, yeni satır oluşmadı. *(Öğrenci: doğru.)*
+- **Düzeltme:** "veritabanına **bakılarak**" değil: önce `SELECT` ile sorulmaz. Ekleme anında `UNIQUE(event_id)` kısıtı reddeder (`ON CONFLICT DO NOTHING` satır
+  eklemez). Kod `eventId`'leri bellekte hiç tutmaz; bellekteki tek önbellek cihaz listesidir.
+- **Ekleme:** korumanın zaman penceresi yoktur; satır tabloda durduğu sürece bir yıl sonra gelen kopya da eklenmez. Bu yüzden asıl kanıt 60 saniyelik gecikme
+  değil, yeniden başlatmadır.
+
 ## U6: işleme servisi
 
 Öğrenci üç soruyu kendi cümleleriyle yanıtladı; eksik ve yanlışlar düzeltildi. Aşağıda **düzeltilmiş, kısa** cevaplar var (öğrencinin doğru
