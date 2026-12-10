@@ -5,14 +5,13 @@
 
 .DESCRIPTION
   Veri SİLMEZ (down -v, DROP, DELETE, TRUNCATE yok). Gerçek veritabanına eklediği okuma: T-A 1000, T-B 300, T-D1 10.
-  T-C satır eklemez (yeni bir "iot-processing-tekrar-<sayı>" tüketici grubu oluşturur). T-D2 gerçek veritabanına
-  dokunmaz: yalnızca ayrı "iotdb_test" veritabanında çalışır; bu veritabanı yoksa test ÇALIŞTIRILMAZ ve geçmiş
-  SAYILMAZ (betik veritabanı oluşturmaz).
+  T-C satır eklemez (yeni bir "iot-processing-tekrar-<sayı>" tüketici grubu oluşturur). T-D2 yığındaki veritabanına
+  dokunmaz: Testcontainers'ın açtığı tek kullanımlık PostgreSQL'de çalışır (Docker açık olmalı).
 
   Ön koşullar: yığın açık, işleme servisi ve simülatör KAPALI, JAVA_HOME tanımlı, jar'lar güncel. T-A, T-B ve T-D1 için
   ALIM SERVİSİ sizin terminalinizde açık olmalı (T-C ve T-D2 için gerekmez).
 
-  Sonuçlar docs\test-results\u7-loglar\v9-sonrasi\sonuc.txt (seçmeli çalıştırmada alt klasöre) yazılır; var olan
+  Sonuçlar docs\test-results\u7-loglar\v10-sonrasi\sonuc.txt (seçmeli çalıştırmada alt klasöre) yazılır; var olan
   sonuç dosyasının üzerine yazılmaz (sonuc-2.txt, ...). Parola ekrana, loga ve
   komut satırına yazılmaz; MQTT_USERNAME / MQTT_PASSWORD tanımlanmaz.
 
@@ -36,8 +35,7 @@ param([switch]$SadeceOnKontrol, [string[]]$Testler, [switch]$IlkKalandaDur)
 . (Join-Path $PSScriptRoot "kanit-ortak.ps1")
 . (Join-Path $PSScriptRoot "ortak.ps1")
 # U9 (TLS) sonrası sonuçlar ayrı klasöre: u7-loglar altındaki eski dosyalar U7'nin kanıtıdır, üzerine yazılmaz
-$logKlasoru = Join-Path $kok "docs\test-results\u7-loglar\v9-sonrasi"
-$TEST_VERITABANI = "iotdb_test"
+$logKlasoru = Join-Path $kok "docs\test-results\u7-loglar\v10-sonrasi"
 $script:calistirilmayan = New-Object System.Collections.Generic.List[string]
 
 # ------------------------------------------------------------------ yardımcılar (U7)
@@ -196,21 +194,12 @@ function Test-TD1 {
 }
 
 function Test-TD2 {
-    Baslik "T-D2: iki bağlantı aynı eventId'leri aynı anda yazar (gerçek PostgreSQL, ayrı '$TEST_VERITABANI')"
-    $var = @(Db "select count(*) from pg_database where datname='$TEST_VERITABANI'")[0].ToString().Trim()
-    if ($var -ne "1") {
-        Yaz "  '$TEST_VERITABANI' veritabanı YOK: T-D2 ÇALIŞTIRILMADI (geçmiş sayılmaz). Betik veritabanı oluşturmaz." "Yellow"
-        $script:calistirilmayan.Add("TD2")
-        return
-    }
-    $surum = (docker exec iot-postgres psql -U $script:pgKullanici -d $TEST_VERITABANI -tAc "select coalesce(max(version::int),0) from flyway_schema_history where success" 2>$null)
-    $surum = [int]("0$surum".Trim())   # çıktı yoksa 0
-    Kontrol "TD2" "$TEST_VERITABANI şeması Flyway ile kurulu (V6)" ">= 6" $surum ($surum -ge 6)
+    Baslik "T-D2: iki bağlantı aynı eventId'leri aynı anda yazar (gerçek PostgreSQL, Testcontainers)"
     $gercekOnce = DbSayi "select count(*) from readings"
 
     $komut = '.\mvnw.cmd -B -pl processing-service -am test "-Dtest=PostgresEszamanlilikTest" "-Dsurefire.failIfNoSpecifiedTests=false"'
     Yaz "  komut: $komut"
-    Yaz "  ortam (yalnızca bu Maven sürecine): U7_TEST_DB_NAME=$TEST_VERITABANI U7_TEST_DB_PORT=$($script:pgPort) U7_TEST_DB_USER U7_TEST_DB_PASSWORD (gösterilmez)"
+    Yaz "  veritabanı: testin açtığı tek kullanımlık PostgreSQL kapsayıcısı (yığındaki veritabanına bağlanmaz)"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "cmd.exe"
     $psi.Arguments = "/c $komut"
@@ -220,10 +209,6 @@ function Test-TD2 {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
-    $psi.EnvironmentVariables["U7_TEST_DB_NAME"] = $TEST_VERITABANI
-    $psi.EnvironmentVariables["U7_TEST_DB_PORT"] = $script:pgPort
-    $psi.EnvironmentVariables["U7_TEST_DB_USER"] = "iot_processing"
-    $psi.EnvironmentVariables["U7_TEST_DB_PASSWORD"] = $script:islemeParola
     $psi.EnvironmentVariables["JAVA_TOOL_OPTIONS"] = "-Dstdout.encoding=UTF-8"   # test çıktısındaki Türkçe harfler
     $surec = [System.Diagnostics.Process]::Start($psi)
     $cikti = $surec.StandardOutput.ReadToEndAsync()
@@ -249,7 +234,7 @@ function Test-TD2 {
 # ------------------------------------------------------------------ ana akış
 $testAdlari = [ordered]@{
     "TA" = "kayıpsızlık"; "TB" = "mükerrer oranı"; "TC" = "baştan yeniden okuma"
-    "TD1" = "gecikmeli, araya karışmış mükerrer"; "TD2" = "eşzamanlı mükerrer (iotdb_test)"
+    "TD1" = "gecikmeli, araya karışmış mükerrer"; "TD2" = "eşzamanlı mükerrer (Testcontainers)"
 }
 $cikisKodu = 0
 $secilen = @($testAdlari.Keys)
@@ -281,8 +266,6 @@ try {
         Yaz ""
         Yaz "  şu anki sayılar:"
         Tablo $s $s
-        $var = @(Db "select count(*) from pg_database where datname='$TEST_VERITABANI'")[0].ToString().Trim()
-        Yaz ("  T-D2 test veritabanı '$TEST_VERITABANI': " + $(if ($var -eq "1") { "var" } else { "YOK (T-D2 çalıştırılamaz)" }))
         Yaz ""
         Yaz "Ön kontrol tamam. Hiçbir şey başlatılmadı, durdurulmadı ya da gönderilmedi." "Green"
     }

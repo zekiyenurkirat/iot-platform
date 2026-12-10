@@ -57,7 +57,7 @@ function Test-E0 {
     Kontrol "E0" "Flyway sürümü (V6 uygulandı)" ">= 6" $surum ($surum -ge 6)
     $tablo = @(Db "select coalesce(to_regclass('public.rejected_messages')::text,'yok')")[0]
     Kontrol "E0" "rejected_messages tablosu var" "rejected_messages" $tablo ($tablo -eq "rejected_messages")
-    Yaz "  testler çalışıyor: .\mvnw.cmd -B test (jar'lara dokunmaz; yaklaşık 1 dakika) ..."
+    Yaz "  testler çalışıyor: .\mvnw.cmd -B test (jar'lara dokunmaz; Docker ister, yaklaşık 2 dakika) ..."
     $cikti = & .\mvnw.cmd -B test 2>&1 | ForEach-Object { [string]$_ }
     $toplamlar = @($cikti | Where-Object { $_ -match '^\[(INFO|WARNING|ERROR)\] Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+\s*$' })
     $calisan = 0; $kotu = 0; $atlanan = 0
