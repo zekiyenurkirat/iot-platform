@@ -282,7 +282,6 @@ bilgisayardaki bir süreç Kafka'ya yazabilir. Java istemcileri CA'nın ad kıs�
 | U10-2 | Yeni `test-support` modülü | 5 modül | Kapsayıcı kurulumu tek yerde | Kopyalamak |
 | U10-3 | Gerçek Kafka ve Mosquitto testleri | Adımda yalnızca veritabanı ve API isteniyordu | Manuel onay gibi kurallar birim testle korunmuyordu | Elle duman testi |
 | U10-4 | `u7` (TD2) ve `u8` (Entegrasyon) betikleri yeni testleri çalıştırır | Ortam değişkeniyle `iotdb_test` | Testler değişti; eski kanıtlar duruyor | Betikleri bırakmak |
-
 | U10-5 | Testcontainers'ın temizlik yardımcısı Ryuk kapalı | Planda açık kalacaktı | Portu ağa açık ve kimlik sormuyor | Açık bırakmak |
 
 `iotdb_test` veritabanı silinmedi, artık kullanılmıyor.
