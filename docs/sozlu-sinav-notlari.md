@@ -560,3 +560,20 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
   saniyeler içinde olurdu. p95 neden 50 sn değil 27 sn: yalnızca bir bölümün (yaklaşık 1/3) mesajları beklerken bekleme
   süresi 0-50 sn arası dağıldı; mesajların yaklaşık %11'i etkilendi, p95 bu dağılımın yaklaşık ortasına düşer. (Kaba
   hesap: yaklaşık 28 sn; ölçülen 27. En büyük LAG 7663 de 500/3 mesaj/sn × yaklaşık 46 sn ile uyumlu. Bunlar tahmindir.)
+
+## U12: kabul testi
+
+Durum: **cevap bekliyor.** Öğrenci üç soruyu sonra yanıtlayacak; cevaplar gelince eksik ve yanlışlar düzeltilip buraya
+düzeltilmiş, kısa halleriyle yazılacak. Kanıtlar: `docs/test-results/u12-kabul/kabul-sonuc.md`.
+
+### 1. Kabul testi, birim ve entegrasyon testlerinden nasıl ayrılıyor? Yedi senaryonun geçmesi neyi kanıtlar, neyi kanıtlamaz?
+
+Cevap bekliyor.
+
+### 2. Yanlış parolada 401, `viewer` ile eşik güncellemede 403 dönüyor. İkisi neden farklı, yetki denetimi nerede yapılıyor? Yanıtta kullanıcının var olup olmadığı neden anlaşılmıyor?
+
+Cevap bekliyor.
+
+### 3. UC7'de eşiği 55'e çıkarıp 50'ye geri aldınız. Neden geri aldınız, "eski haline döndü" demek ne kadar doğru, kayıtlarda bunun izi var mı? Eşik değişince eski alarmlara ne olur?
+
+Cevap bekliyor.
