@@ -50,6 +50,10 @@ export function fakeApi(): FakeApi {
       }
       if (path === "/api/auth/login") {
         const body = JSON.parse(String(init.body)) as { password: string };
+        // Gerçek API gibi: 72 baytı aşan ya da biçimi geçersiz girdi 400
+        if (new TextEncoder().encode(body.password).length > 72 || body.password === "bicimsiz") {
+          return json({ status: 400 }, 400);
+        }
         return body.password === "dogru"
           ? json({ token: "belirtec", tokenType: "Bearer", expiresIn: 3600, role: api.role })
           : json({ status: 401 }, 401);
