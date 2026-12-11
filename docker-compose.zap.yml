@@ -1,0 +1,20 @@
+# YALNIZCA güvenlik taraması projesi için ek ayarlar (U11c). Demo yığınında kullanılmaz:
+#   docker compose -f docker-compose.yml -f docker-compose.zap.yml -p iot-zap ...
+# Ağ "iç ağ"dır: internete ve bu bilgisayara yol yoktur; tarayıcı yalnızca bu projenin kapsayıcılarına ulaşabilir.
+networks:
+  default:
+    internal: true
+
+services:
+  query-api:
+    environment:
+      # Yalnızca anonim koşuda yükseltilir (enjeksiyon denemeleri parola denetimine ulaşsın); varsayılanı gerçek sınırdır
+      LOGIN_MAX_FAILURES: "${ZAP_LOGIN_MAX_FAILURES:-5}"
+      # Erişim logu: yalnızca yöntem, yol, durum ve istemci türü (başlık ve gövde yazılmaz)
+      SERVER_TOMCAT_ACCESSLOG_ENABLED: "true"
+      SERVER_TOMCAT_ACCESSLOG_DIRECTORY: /tmp
+      SERVER_TOMCAT_ACCESSLOG_PREFIX: erisim
+      SERVER_TOMCAT_ACCESSLOG_SUFFIX: .log
+      SERVER_TOMCAT_ACCESSLOG_ROTATE: "false"
+      SERVER_TOMCAT_ACCESSLOG_BUFFERED: "false"
+      SERVER_TOMCAT_ACCESSLOG_PATTERN: "ZAPLOG %m %U %s %{User-Agent}i"

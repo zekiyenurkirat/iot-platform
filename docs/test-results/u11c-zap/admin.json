@@ -1,0 +1,653 @@
+{
+	"@programName": "ZAP",
+	"@version": "2.17.1",
+	"@generated": "Fri, 11 Dec 2026 09:28:51",
+	"created": "2026-12-11T09:28:51.470455544Z",
+	"insights":[
+		{
+			"level": "Medium",
+			"reason": "Exceeded High",
+			"site": "https://localhost:8443",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "99"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.endpoint.ctype.application/json",
+			"description": "Percentage of endpoints with content type application/json",
+			"statistic": "14"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.endpoint.ctype.application/problem+json",
+			"description": "Percentage of endpoints with content type application/problem+json",
+			"statistic": "86"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "78"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.endpoint.method.POST",
+			"description": "Percentage of endpoints with method POST",
+			"statistic": "18"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.endpoint.method.PUT",
+			"description": "Percentage of endpoints with method PUT",
+			"statistic": "4"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "50"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://localhost:8443",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "10"
+		}
+	],
+	"site":[ 
+		{
+			"@name": "https://localhost:8443",
+			"@host": "localhost",
+			"@port": "8443",
+			"@ssl": "true",
+			"alerts": [ 
+				{
+					"pluginid": "100000",
+					"alertRef": "100000-1",
+					"alert": "A Client Error response code was returned by the server",
+					"name": "A Client Error response code was returned by the server",
+					"riskcode": "0",
+					"confidence": "3",
+					"riskdesc": "Informational (High)",
+					"desc": "<p>A response code of 403 was returned by the server.</p><p>This may indicate that the application is failing to handle unexpected input correctly.</p><p>Raised by the 'Alert on HTTP Response Code Error' script</p>",
+					"instances":[ 
+						{
+							"id": "15",
+							"uri": "https://localhost:8443",
+							"nodeName": "https:\/\/localhost:8443",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "2223",
+							"uri": "https://localhost:8443/",
+							"nodeName": "https:\/\/localhost:8443\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "7",
+							"uri": "https://localhost:8443/7235397175657709500",
+							"nodeName": "https:\/\/localhost:8443\/7235397175657709500",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "16",
+							"uri": "https://localhost:8443/api",
+							"nodeName": "https:\/\/localhost:8443\/api",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2224",
+							"uri": "https://localhost:8443/api/",
+							"nodeName": "https:\/\/localhost:8443\/api\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "9",
+							"uri": "https://localhost:8443/api/779698716773485424",
+							"nodeName": "https:\/\/localhost:8443\/api\/779698716773485424",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "6",
+							"uri": "https://localhost:8443/api/alarms?deviceId=deviceId&from=from&to=to&page=0&size=20",
+							"nodeName": "https:\/\/localhost:8443\/api\/alarms (deviceId,from,page,size,to)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2225",
+							"uri": "https://localhost:8443/api/alarms/",
+							"nodeName": "https:\/\/localhost:8443\/api\/alarms\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "18",
+							"uri": "https://localhost:8443/api/auth",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2227",
+							"uri": "https://localhost:8443/api/auth/",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "10",
+							"uri": "https://localhost:8443/api/auth/1351614121749770480",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/1351614121749770480",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2521",
+							"uri": "https://localhost:8443/api/auth/actuator/health",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/actuator\/health",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2229",
+							"uri": "https://localhost:8443/api/devices/",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "11",
+							"uri": "https://localhost:8443/api/devices/4231176475877585526",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/4231176475877585526",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "22",
+							"uri": "https://localhost:8443/api/devices/id",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2230",
+							"uri": "https://localhost:8443/api/devices/id/",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "12",
+							"uri": "https://localhost:8443/api/devices/id/6854458248676034423",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id\/6854458248676034423",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "5",
+							"uri": "https://localhost:8443/api/devices/id/latest",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id\/latest",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2231",
+							"uri": "https://localhost:8443/api/devices/id/latest/",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id\/latest\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "4",
+							"uri": "https://localhost:8443/api/devices/id/readings?from=from&to=to&page=0&size=20",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id\/readings (from,page,size,to)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2232",
+							"uri": "https://localhost:8443/api/devices/id/readings/",
+							"nodeName": "https:\/\/localhost:8443\/api\/devices\/id\/readings\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "29",
+							"uri": "https://localhost:8443/api/duplicates?cause=http%3A%2F%2Fwww.google.com%2F&deviceId=deviceId&page=0&size=20",
+							"nodeName": "https:\/\/localhost:8443\/api\/duplicates (cause,deviceId,page,size)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "3",
+							"uri": "https://localhost:8443/api/duplicates?cause=TEKRAR_GONDERIM&deviceId=deviceId&page=0&size=20",
+							"nodeName": "https:\/\/localhost:8443\/api\/duplicates (cause,deviceId,page,size)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2235",
+							"uri": "https://localhost:8443/api/duplicates/",
+							"nodeName": "https:\/\/localhost:8443\/api\/duplicates\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "93",
+							"uri": "https://localhost:8443/api/readings?deviceId=deviceId&limit=http%3A%2F%2Fwww.google.com%2F",
+							"nodeName": "https:\/\/localhost:8443\/api\/readings (deviceId,limit)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2",
+							"uri": "https://localhost:8443/api/readings?deviceId=deviceId&limit=50",
+							"nodeName": "https:\/\/localhost:8443\/api\/readings (deviceId,limit)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2236",
+							"uri": "https://localhost:8443/api/readings/",
+							"nodeName": "https:\/\/localhost:8443\/api\/readings\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2516",
+							"uri": "https://localhost:8443/api/rejected-messages?page=0&=",
+							"nodeName": "https:\/\/localhost:8443\/api\/rejected-messages (page)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "28",
+							"uri": "https://localhost:8443/api/rejected-messages?page=http%3A%2F%2Fwww.google.com%2F&size=20",
+							"nodeName": "https:\/\/localhost:8443\/api\/rejected-messages (page,size)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2511",
+							"uri": "https://localhost:8443/api/rejected-messages?=&size=20",
+							"nodeName": "https:\/\/localhost:8443\/api\/rejected-messages (size)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2233",
+							"uri": "https://localhost:8443/api/rejected-messages/",
+							"nodeName": "https:\/\/localhost:8443\/api\/rejected-messages\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2234",
+							"uri": "https://localhost:8443/api/stats/",
+							"nodeName": "https:\/\/localhost:8443\/api\/stats\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "2237",
+							"uri": "https://localhost:8443/api/thresholds/",
+							"nodeName": "https:\/\/localhost:8443\/api\/thresholds\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "13",
+							"uri": "https://localhost:8443/api/thresholds/2173467926233289885",
+							"nodeName": "https:\/\/localhost:8443\/api\/thresholds\/2173467926233289885",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "405",
+							"otherinfo": ""
+						},
+						{
+							"id": "26",
+							"uri": "https://localhost:8443/v3",
+							"nodeName": "https:\/\/localhost:8443\/v3",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "2239",
+							"uri": "https://localhost:8443/v3/",
+							"nodeName": "https:\/\/localhost:8443\/v3\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "14",
+							"uri": "https://localhost:8443/v3/2947948585419113702",
+							"nodeName": "https:\/\/localhost:8443\/v3\/2947948585419113702",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "2240",
+							"uri": "https://localhost:8443/v3/api-docs/",
+							"nodeName": "https:\/\/localhost:8443\/v3\/api-docs\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "407",
+							"uri": "https://localhost:8443/api/auth/login",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/login ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1",
+							"uri": "https://localhost:8443/api/auth/login",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/login ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "401",
+							"otherinfo": ""
+						},
+						{
+							"id": "224",
+							"uri": "https://localhost:8443/api/auth/login",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/login ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "429",
+							"otherinfo": ""
+						},
+						{
+							"id": "2220",
+							"uri": "https://localhost:8443/api/auth/login/",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/login\/ ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "1656",
+							"uri": "https://localhost:8443/computeMetadata/v1/",
+							"nodeName": "https:\/\/localhost:8443\/computeMetadata\/v1\/ ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "1652",
+							"uri": "https://localhost:8443/latest/meta-data/",
+							"nodeName": "https:\/\/localhost:8443\/latest\/meta-data\/ ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "1704",
+							"uri": "https://localhost:8443/metadata/instance",
+							"nodeName": "https:\/\/localhost:8443\/metadata\/instance ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "1711",
+							"uri": "https://localhost:8443/metadata/v1",
+							"nodeName": "https:\/\/localhost:8443\/metadata\/v1 ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "1663",
+							"uri": "https://localhost:8443/opc/v1/instance/",
+							"nodeName": "https:\/\/localhost:8443\/opc\/v1\/instance\/ ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "1671",
+							"uri": "https://localhost:8443/opc/v2/instance/",
+							"nodeName": "https:\/\/localhost:8443\/opc\/v2\/instance\/ ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "1712",
+							"uri": "https://localhost:8443/openstack/latest/meta_data.json",
+							"nodeName": "https:\/\/localhost:8443\/openstack\/latest\/meta_data.json ()({username,password})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "403",
+							"otherinfo": ""
+						},
+						{
+							"id": "0",
+							"uri": "https://localhost:8443/api/thresholds/TEMPERATURE",
+							"nodeName": "https:\/\/localhost:8443\/api\/thresholds\/TEMPERATURE ()({minValue,maxValue})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2221",
+							"uri": "https://localhost:8443/api/thresholds/TEMPERATURE/",
+							"nodeName": "https:\/\/localhost:8443\/api\/thresholds\/TEMPERATURE\/ ()({minValue,maxValue})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						}
+					],
+					"count": "51",
+					"systemic": false,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "",
+					"cweid": "388",
+					"wascid": "20",
+					"sourceid": "34"
+				},
+				{
+					"pluginid": "10111",
+					"alertRef": "10111",
+					"alert": "Authentication Request Identified",
+					"name": "Authentication Request Identified",
+					"riskcode": "0",
+					"confidence": "3",
+					"riskdesc": "Informational (High)",
+					"desc": "<p>The given request has been identified as an authentication request. The 'Other Info' field contains a set of key=value lines which identify any relevant fields. If the request is in a context which has an Authentication Method set to \"Auto-Detect\" then this rule will change the authentication to match the request identified.</p>",
+					"instances":[ 
+						{
+							"id": "8",
+							"uri": "https://localhost:8443/api/auth/login",
+							"nodeName": "https:\/\/localhost:8443\/api\/auth\/login ()({username,password})",
+							"method": "POST",
+							"param": "username",
+							"attack": "",
+							"evidence": "password",
+							"otherinfo": "userParam=username\nuserValue=John Doe\npasswordParam=password"
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>This is an informational alert rather than a vulnerability and so there is nothing to fix.</p>",
+					"otherinfo": "<p>userParam=username</p><p>userValue=John Doe</p><p>passwordParam=password</p>",
+					"reference": "<p>https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-req-id/</p>",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "7"
+				}
+			]
+		}
+	],
+	"sequences":[
+	]
+
+}
