@@ -482,3 +482,32 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 - **Düzeltme (DY-20):** girişte UTF-8 uzunluğu 72 baytı aşan parola 400; deneme sayaçta sayılır. Sınır karakterle
   değil baytla: Türkçe harf 2 bayttır (36 "ş" = 72 bayt). İlk kurulumda `flyway` servisi aynı sınırı denetler.
 - **Risk zaten düşüktü:** yararlanmak için ilk 72 baytın tamamını bilmek gerekirdi.
+
+## Parola sınırı (72 bayt): sorular ve düzeltilmiş cevaplar
+
+### 1. Sınır neden karakterle değil baytla?
+
+- BCrypt'in sınırı bayttır; UTF-8'de Türkçe harf 2 bayttır. 72 **karakterlik** bir sınır 144 bayta kadar geçirirdi:
+  daha kısa görünen Türkçe harfli parola da kesilebilirdi.
+
+### 2. Reddedilen uzun parola neden yine deneme sayacına yazılıyor?
+
+- Uzun parola parola denetimine **hiç gitmez**, yani tahmin kazandırmaz. Sayılması tutarlılık için: aynı adla gönderilen
+  bozuk denemeler de 5'ten sonra 429 alır.
+- **"Her başarısız deneme sayılır" deme:** boş alan ya da 50 karakteri aşan ad denetleyiciye gelmeden 400 alır ve
+  sayılmaz; veritabanı hatasında (503) sayılan deneme geri alınır. Sayaç kullanıcı adına göredir: farklı adlar denemek
+  sınıra takılmaz.
+
+### 3. İlk kurulum denetimi neden yeni bir göçte değil, `flyway` açılışında?
+
+- Uygulanmış göç (V3) değiştirilemez; yeni bir sürümlü göç de **bir kez** çalışır ve `.env` sonradan değişirse
+  denetlemez. (Göçler yalnızca şema değiştirmez: V2 ve V3 veri de ekler; "göç şema içindir" deme.)
+- Açılış denetimi `.env`'deki değeri her `docker compose up`'ta kontrol eder.
+- SQL ile denetlense, hata veren ifade parolayla birlikte veritabanı loguna yazılabilirdi. (Parola göç dosyasında zaten
+  yoktur; yer tutucuyla gelir.)
+
+### Arayüzde kutu sınırı neden 73?
+
+- Tarayıcı, yapıştırılan uzun metni `maxlength`'te **sessizce keser**. 72'de kesilseydi fazla uzun bir parola geçerli
+  bir parolaya dönüşebilirdi. 73 karakter her durumda 72 baytı aşar: API reddeder, ekranda nedeni yazar. Bayt sınırını
+  `maxlength` tek başına uygulayamaz.

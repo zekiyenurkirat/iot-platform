@@ -339,5 +339,6 @@ Tablo 4.5 hata yanıtlarında `GET` uçları için 400 yoktur.
 | U11c-4 | Girişte UTF-8 uzunluğu 72 baytı aşan parola 400; deneme sayılır | En çok 100 karakter; BCrypt 72. bayttan sonrasını sessizce yok sayıyordu | Girilen parolanın tamamı denetlensin | `@Size(max = 72)` (karakter bayt değildir); parolayı önce SHA-256 ile özetlemek (mevcut özetler geçersiz olur) |
 | U11c-5 | `flyway` servisi açılırken `.env`'deki iki parolanın 72 baytı aşmadığı denetlenir | İlk kurulumda sınır yoktu | V3 uygulanmış bir göçtür, değiştirilemez | SQL ile denetlemek (hata veren ifade parolayla birlikte veritabanı loguna yazılabilir) |
 
-`parola-ayarla.ps1` zaten 12-72 harf ve rakam kabul ediyordu. Web arayüzündeki parola kutusu 100 karaktere izin
-vermeyi sürdürür; 72 baytı aşan parola orada genel hata iletisi gösterir.
+`parola-ayarla.ps1` zaten 12-72 harf ve rakam kabul ediyordu. Web arayüzü 400 yanıtında genel hata yerine "Parola çok
+uzun (en fazla 72 bayt)" yazar; parola kutusunun sınırı 100'den 73 karaktere indi (72 olsaydı tarayıcı yapıştırılan uzun
+parolayı sessizce geçerli uzunluğa keserdi).
