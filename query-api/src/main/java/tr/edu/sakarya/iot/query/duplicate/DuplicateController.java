@@ -3,6 +3,8 @@ package tr.edu.sakarya.iot.query.duplicate;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import tr.edu.sakarya.iot.common.validation.ReadingValidator;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,7 +33,7 @@ public class DuplicateController {
                     + "MQTT yeniden teslim etmiş). YENIDEN_OKUMA: aynı Kafka konumunun yeniden işlenmesi. BILINMIYOR: asıl satır V5'ten önce yazılmış. HEPSI: filtre yok.")
     public PageResponse<DuplicateEvent> list(
             @RequestParam(defaultValue = "TEKRAR_GONDERIM") CauseFilter cause,
-            @RequestParam(required = false) String deviceId,
+            @RequestParam(required = false) @Pattern(regexp = ReadingValidator.DEVICE_ID_REGEX) String deviceId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "" + Limits.DEFAULT_PAGE_SIZE) @Min(1) @Max(Limits.MAX_PAGE_SIZE) int size) {
         if (deviceId != null && !devices.exists(deviceId)) {

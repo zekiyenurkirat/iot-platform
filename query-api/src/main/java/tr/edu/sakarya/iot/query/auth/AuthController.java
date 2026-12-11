@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -25,6 +26,7 @@ public class AuthController {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);
 
+    private static final Pattern CONTROL_CHARACTER = Pattern.compile("\\p{Cc}");
     private final LoginService loginService;
     private final TokenService tokenService;
     private final LoginAttempts attempts;
@@ -58,6 +60,10 @@ public class AuthController {
         attempts.tryAcquire(request.username()).ifPresent(remaining -> {
             throw tooMany(remaining);
         });
+        // Denetim karakteri (ör. boş bayt) veritabanına gönderilmez. Deneme yukarıda sayıldı: bu istekler de sınıra takılır
+        if (CONTROL_CHARACTER.matcher(request.username()).find()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kullanıcı adı denetim karakteri içeremez");
+        }
         Optional<UserAccount> found;
         try {
             found = loginService.authenticate(request.username(), request.password());

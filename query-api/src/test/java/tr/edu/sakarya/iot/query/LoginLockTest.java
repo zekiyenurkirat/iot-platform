@@ -77,6 +77,15 @@ class LoginLockTest extends ApiTestBase {
     }
 
     @Test
+    void denetim_karakterli_kullanici_adi_da_sayilir_ve_engellenir() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertEquals(400, login("kilit\\u0000", "yanlis-parola-1").getStatus(), "deneme " + (i + 1));
+        }
+        assertEquals(429, login("kilit\\u0000", "yanlis-parola-1").getStatus());
+        verify(users, never()).findByUsername(anyString());
+    }
+
+    @Test
     void basarili_giris_sayaci_sifirlar() throws Exception {
         account("sifirlanan");
         for (int i = 0; i < 4; i++) {
