@@ -280,3 +280,13 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Sınırlamalar bölümü için öneri cümle: "Web arayüzünün sayfası yalnızca aynı bilgisayardan erişilebilen
   `http://localhost` adresinde şifresiz sunulur; giriş bilgileri, belirteç ve veriler ise tarayıcıdan API'ye doğrudan HTTPS
   ile gider."
+
+## U11c: güvenlik taraması
+
+- Kanıtlar: `test-results/u11c-zap/` (`bulgular.md`, "önce / sonra" tablosu, HTML raporlar). Karar: ADR-0014; fark: DY-19.
+- "Yöntem ve sınırlamalar" `bulgular.md`'den alınır; "sızma testi" yerine "geliştirici tarafından otomatik güvenlik
+  taraması" yazılır.
+- Test sayısı artık 473 (U10'daki 463 + 10).
+- Ekran görüntüleri: ZAP raporunun "Summary of Alerts" bölümü (`admin-ornekli.html` önce, `admin-ornekli-sonra.html`
+  sonra; oluşturulma tarihi görüntüye alınmaz) ve `ozet-sonra.txt`.
+- Uç nokta tablosu (Tablo 4.5'e göre farklarla): `sozlu-sinav-notlari.md`, "API uç noktaları".

@@ -2,6 +2,18 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.9
+
+### Eklendi
+- OWASP ZAP güvenlik taraması (`u11c-zap-taramasi.ps1`, `docker-compose.zap.yml`), sonuçlar ve bulgular (U11c).
+- Bozuk girdi testleri (gerçek PostgreSQL ile).
+
+### Düzeltildi
+- `deviceId` ve kullanıcı adında boş bayt 500 döndürüyordu; artık 400.
+
+### Değişti
+- `deviceId` alan uçlar cihaz adı kuralına uymayan değeri (boş dahil) 400 ile reddeder.
+
 ## v0.8
 
 ### Eklendi

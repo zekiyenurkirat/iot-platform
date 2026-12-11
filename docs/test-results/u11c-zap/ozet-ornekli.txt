@@ -1,0 +1,36 @@
+﻿demo yığını durduruluyor (docker compose down, -v yok)
+proje iot-zap | iç ağ: true | API kapsayıcısında varsayılan yol sayısı: 0 | bilgisayara yayımlanan port: 0
+deneme verisi: okuma=900 alarm=39
+giriş denemesi başarılı (belirteç yazılmaz)
+viewer koşusu: LOGIN_MAX_FAILURES=5
+  viewer-ornekli: çıkış=0 süre=26 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 1	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2700 istek: 200=202, 400=1446, 401=90, 403=530, 404=313, 405=1, 429=115, 500=3
+      GET /api/devices                       200=1
+      GET /api/devices/sensor-001/readings   200=21 400=472
+      GET /api/devices/sensor-001/latest     200=1
+      GET /api/readings                      200=10 400=121 404=121 500=1
+      GET /api/alarms                        200=146 400=465 500=1
+      GET /api/duplicates                    200=21 400=354 404=117 500=1
+      GET /api/stats                         200=1
+      GET /api/thresholds                    200=1
+      GET /api/rejected-messages             403=247
+    5xx yanıtlar: GET /api/alarms 500 x1; GET /api/readings 500 x1; GET /api/duplicates 500 x1
+    viewer-ornekli.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    viewer-ornekli.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+admin koşusu: LOGIN_MAX_FAILURES=5
+  admin-ornekli: çıkış=0 süre=26 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 1	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2716 istek: 200=222, 400=1936, 401=90, 403=34, 404=315, 405=1, 429=115, 500=3
+      GET /api/devices                       200=1
+      GET /api/devices/sensor-001/readings   200=21 400=472
+      GET /api/devices/sensor-001/latest     200=1
+      GET /api/readings                      200=10 400=121 404=121 500=1
+      GET /api/alarms                        200=146 400=465 500=1
+      GET /api/duplicates                    200=21 400=354 404=117 500=1
+      GET /api/stats                         200=1
+      GET /api/thresholds                    200=1
+      GET /api/rejected-messages             200=11 400=244
+    5xx yanıtlar: GET /api/readings 500 x1; GET /api/alarms 500 x1; GET /api/duplicates 500 x1
+    admin-ornekli.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    admin-ornekli.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+iot-zap durduruldu (-v yok). Kalan diskleri: iot-zap_kafkadata, iot-zap_mosquittodata, iot-zap_pgdata
+demo yığını geri açıldı

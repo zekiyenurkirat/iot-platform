@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tr.edu.sakarya.iot.common.model.SensorType;
 import tr.edu.sakarya.iot.query.reading.Reading;
 
@@ -51,6 +53,50 @@ class ValidationTest extends ApiTestBase {
         verify(readings, never()).findByDevice(anyString(), any(), any(), anyInt(), anyLong());
         verify(readings, never()).findLastRecorded(any(), anyInt());
         verify(alarms, never()).find(any(), any(), any(), anyInt(), anyLong());
+    }
+
+    /** deviceId alan bütün uçlar × boş bayt, denetim karakteri, izinsiz karakter, boş ve çok uzun değer. */
+    @Test
+    void gecersiz_cihaz_adi_400_ve_veritabanina_gidilmez() throws Exception {
+        for (String id : List.of("\u0000", "sensor\u0000", "sensor\u0007", "sensor 001", "a".repeat(65))) {
+            for (MockHttpServletRequestBuilder request : List.of(
+                    get("/api/devices/{id}/readings", id), get("/api/devices/{id}/latest", id),
+                    get("/api/readings").param("deviceId", id), get("/api/alarms").param("deviceId", id),
+                    get("/api/duplicates").param("deviceId", id))) {
+                mvc.perform(request.header("Authorization", viewer())).andExpect(status().isBadRequest());
+            }
+        }
+        mvc.perform(get("/api/readings?deviceId=").header("Authorization", viewer())).andExpect(status().isBadRequest());
+
+        verify(devices, never()).exists(anyString());
+        verify(alarms, never()).find(any(), any(), any(), anyInt(), anyLong());
+        verify(duplicates, never()).find(any(), any(), anyInt(), anyLong());
+    }
+
+    @Test
+    void en_uzun_gecerli_cihaz_adi_kabul_edilir() throws Exception {
+        mvc.perform(get("/api/readings").param("deviceId", "a".repeat(64)).header("Authorization", viewer()))
+                .andExpect(status().isNotFound());   // biçimi geçerli, böyle bir cihaz yok
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\\u0000", "viewer\\u0000", "vie\\u0007wer", "satir\\nsonu", "sil\\u007f"})
+    void kullanici_adinda_denetim_karakteri_400_ve_veritabanina_gidilmez(String jsonName) throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + jsonName + "\",\"password\":\"yanlis-parola-1\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(users, never()).findByUsername(anyString());
+    }
+
+    @Test
+    void cok_uzun_kullanici_adi_ve_parola_400() throws Exception {
+        for (String body : List.of("{\"username\":\"" + "a".repeat(51) + "\",\"password\":\"yanlis-parola-1\"}",
+                "{\"username\":\"viewer\",\"password\":\"" + "a".repeat(101) + "\"}")) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(users, never()).findByUsername(anyString());
     }
 
     @Test

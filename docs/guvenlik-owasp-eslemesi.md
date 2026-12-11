@@ -20,6 +20,8 @@ T1-T6, 2. ara raporun Tablo 4.7 numaralarıdır ve eşlemeleri oradakiyle aynıd
 | Eksik ayarla başlamama (U9 bölüm K) | açık hata | API8 | |
 | Gizli değerlerin çıktıda ve imajda olmaması (U9, U11) | 0 isabet | API8 | |
 | Veritabanı rolleri (U9 bölüm D) | `permission denied` | doğrudan maddesi yok | derinlemesine savunma |
+| Bozuk girdi: boş bayt, denetim karakteri, çok uzun değer (`ValidationTest`, `HostileInputPostgresTest`) | 400; 5xx yok | API8 | ZAP bulgusu B1'in testi |
+| OWASP ZAP API taraması, anonim ve iki rol (U11c) | FAIL 0, WARN 0 (düzeltmeden sonra) | API8 (genel tarama) | `test-results/u11c-zap/bulgular.md` |
 
 ## Test edilmeyen ya da uygulanmayan maddeler
 

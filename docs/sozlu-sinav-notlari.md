@@ -417,3 +417,69 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | "Sistem güvenli" | "Yerel kurulum için: MQTT ve API TLS ve kimlik doğrulamalı; Kafka kimlik doğrulamasız (bilinen sınırlama)" |
 | "Manuel onay testi gerçek Kafka ile yapıldı" | "Broker gerçek Mosquitto; Kafka yazımının sonucunu test yönetiyor" |
 | "463 test sistemin doğru olduğunu kanıtlar" | "Denetlenen davranışlar sınandı; yük, ölçekleme ve bağımsız sızma testi yapılmadı" |
+
+## API uç noktaları (OpenAPI tanımından) ve 2. rapordaki Tablo 4.5'e göre fark
+
+| Yöntem ve yol | Ne yapar | Yetki | Tablo 4.5'e göre | Kayıt |
+| --- | --- | --- | --- | --- |
+| `POST /api/auth/login` | Giriş yapar, süreli JWT döndürür | Herkes | Değişti: yanıtta `tokenType`, `role`; 429 deneme sınırı; 400; 503 | DY-11 (U8-5, U8-7), DY-14 (U9-3), DY-19 |
+| `GET /api/devices` | Cihaz listesi | VIEWER, ADMIN | Aynı | |
+| `GET /api/devices/{id}/readings` | Bir cihazın okumaları (zaman aralığı, sayfalı) | VIEWER, ADMIN | Değişti: sayfa boyutu üst sınırı ve biçimsiz `id` 400; yanıtta ek alanlar | DY-11 (U8-5, U8-6), DY-19 |
+| `GET /api/devices/{id}/latest` | Cihazın ölçüm zamanına göre son değeri | VIEWER, ADMIN | Değişti: biçimsiz `id` 400; yanıtta ek alanlar | DY-11 (U8-5), DY-19 |
+| `GET /api/alarms` | Alarmlar (zaman aralığı, cihaz filtresi, sayfalı) | VIEWER, ADMIN | Değişti: `deviceId` filtresi ve sayfalama; 400 | DY-11 (U8-4), DY-19 |
+| `GET /api/thresholds` | Eşik değerleri | VIEWER, ADMIN | Aynı | |
+| `PUT /api/thresholds/{sensorType}` | Eşik değerini günceller | ADMIN | Aynı | |
+| `GET /api/readings` | Son kaydedilen okumalar (tümü ya da bir cihaz) | VIEWER, ADMIN | **Eklendi** | DY-11 (U8-3), DY-19 |
+| `GET /api/duplicates` | Engellenen mükerrerler | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4), DY-19 |
+| `GET /api/stats` | Toplam sayılar | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4) |
+| `GET /api/rejected-messages` | İşleme servisinin reddettiği mesajlar | ADMIN | **Eklendi** | DY-12 (V5-4) |
+
+- Toplam 11 uç: Tablo 4.5'teki 7'nin hepsi duruyor (**kaldırılan yok**), 4 uç eklendi.
+- OpenAPI tanımında olmayan ve belirteç istemeyen yollar: `/v3/api-docs` ve Swagger arayüzü (DY-10; `SWAGGER_ENABLED`).
+- Tanımlı olmayan her yol kapalıdır (`anyRequest().denyAll()`).
+
+## U11c: güvenlik taraması ve B1
+
+- **ZAP ne yapar?** OpenAPI tanımındaki uçlara bozuk ve saldırı benzeri değerler gönderir, yanıtları inceler.
+- **Neden ayrı projede?** Etkin tarama veri değiştirebilir; iç ağ sayesinde başka bir hedefe ulaşamaz.
+- **Bulgu:** boş bayt 500 döndürüyordu; girdi doğrulamasıyla 400 oldu (önce / sonra: `bulgular.md`).
+- **Sınır:** geliştirici taramasıdır; bağımsız sızma testi değildir.
+
+## U11c: sorular ve düzeltilmiş cevaplar
+
+### 1. İlk ZAP koşuları temiz çıktı ama kodda hata vardı. Neden görülmedi?
+
+- ZAP'in ürettiği değerler girdi denetiminde kalıyordu (400/404). `viewer` ve `admin` koşularında `/api/readings`,
+  `/api/alarms`, `/api/duplicates` hiç 200 döndürmedi: sorgular sınanmadan "bulgu yok" denmişti.
+- Erişim logundan fark edildi; API tanımının kopyasına geçerli örnek değerler eklenip yinelenince 500 göründü.
+- Giriş ucundaki aynı hatayı ZAP ikinci turda da bulmadı; **koda bakarak** bulundu.
+- Ders: aracın "temiz" sonucu, isteklerin nereye ulaştığı denetlenmeden yeterli değildir.
+
+### 2. Boş bayt neden 500'e yol açıyordu? Düzeltme neden girdi denetiminde?
+
+- PostgreSQL metinde boş baytı kabul etmez; API önceden reddetmediği için sorgu hata verdi ve 500 döndü.
+- Kötü girdi kapıda reddedilmeli. Veritabanı hatalarını hata işleyicisinde topluca 400'e çevirmek gerçek arızaları da
+  gizlerdi.
+- `deviceId` için **beyaz liste** (yalnızca `[A-Za-z0-9_-]{1,64}`): izin verilen bellidir, unutulan karakter olmaz.
+  Kullanıcı adında ise **kara liste** (yalnızca denetim karakteri yasak): adlarda Türkçe harf gibi karakterler serbest
+  kalsın diye. "Her yerde beyaz liste kullandım" deme.
+
+### 3. Taramayı neden ayrı, iç ağlı projede yaptın? Bu tarama neyi kanıtlamaz?
+
+- Etkin tarama veri değiştirebilir (ör. eşikler): demo verisi korunsun diye ayrı proje ve ayrı diskler. İç ağ sayesinde
+  ZAP internete ve bilgisayardaki başka servislere ulaşamazdı.
+- Sistemin güvenli olduğunu kanıtlamaz: yalnızca ZAP'in **denediği girdilerle bulamadığını** gösterir; açık olmadığını
+  göstermez. Yalnızca sorgulama API'si tarandı (Mosquitto, Kafka, PostgreSQL, web arayüzü değil).
+- Güvenlik altyapısı (TLS, MQTT yetkisi, deneme sınırı, veritabanı rolleri) U9 betiğiyle; rol kuralları (`VIEWER` eşik
+  güncelleyemez) U8 betiği ve U10 testleriyle sınandı. Bunlar elle değil, yazdığımız betik ve testlerdir.
+- İş mantığına yönelik ayrı bir saldırı çalışması yapılmadı. Geliştirici taramasıdır, bağımsız sızma testi değildir.
+
+### 4. Parola alanı 100 karaktere izin veriyor ama BCrypt 72 bayt kullanıyor. 72 bayttan uzun parolada ne olur?
+
+- **Girişte hata vermez, keser:** `matches` yalnızca ilk 72 baytı karşılaştırır (denendi: 72 baytlık parolanın sonuna
+  28 karakter eklenince yine kabul edildi). `encode` ise 72 bayttan uzununu reddeder; `pgcrypto`'nun `crypt`'i sessizce
+  keser.
+- **Risk düşük:** yararlanmak için ilk 72 baytın tamamını bilmek gerekir; `parola-ayarla.ps1` parolayı 12-72 harf ve
+  rakamla sınırlar. `.env`'den V3 ile ilk kurulumda böyle bir sınır yok.
+- **Öneri (yapılmadı):** girişte UTF-8 uzunluğu 72 baytı aşan parola reddedilsin (karakter sayısı yetmez: Türkçe harf
+  2 bayttır).

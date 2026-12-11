@@ -1,0 +1,42 @@
+﻿demo yığını durduruluyor (docker compose down, -v yok)
+proje iot-zap | iç ağ: true | API kapsayıcısında varsayılan yol sayısı: 0 | bilgisayara yayımlanan port: 0
+deneme verisi: okuma=600 alarm=25
+giriş denemesi başarılı (belirteç yazılmaz)
+anonim koşu: LOGIN_MAX_FAILURES=1000000
+  anonim: çıkış=0 süre=32 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 0	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2639 istek: 200=1, 400=37, 401=2600, 404=1
+      GET /api/devices             401=1
+      GET /api/readings            401=243
+      GET /api/alarms              401=586
+      GET /api/stats               401=1
+      GET /api/thresholds          401=1
+      GET /api/rejected-messages   401=247
+    5xx yanıtlar: yok
+    anonim.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    anonim.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+viewer koşusu: LOGIN_MAX_FAILURES=5
+  viewer: çıkış=0 süre=22 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 0	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2633 istek: 200=4, 400=1550, 401=90, 403=543, 404=333, 405=1, 429=112
+      GET /api/devices             200=1
+      GET /api/readings            400=115 404=126
+      GET /api/alarms              400=586
+      GET /api/stats               200=1
+      GET /api/thresholds          200=1
+      GET /api/rejected-messages   403=247
+    5xx yanıtlar: yok
+    viewer.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    viewer.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+admin koşusu: LOGIN_MAX_FAILURES=5
+  admin: çıkış=0 süre=26 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 0	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2641 istek: 200=15, 400=2033, 401=90, 403=55, 404=335, 405=1, 429=112
+      GET /api/devices             200=1
+      GET /api/readings            400=115 404=126
+      GET /api/alarms              400=586
+      GET /api/stats               200=1
+      GET /api/thresholds          200=1
+      GET /api/rejected-messages   200=11 400=244
+    5xx yanıtlar: yok
+    admin.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    admin.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+iot-zap durduruldu (-v yok). Kalan diskleri: iot-zap_kafkadata, iot-zap_mosquittodata, iot-zap_pgdata
+demo yığını geri açıldı

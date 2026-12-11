@@ -27,7 +27,10 @@ public final class ReadingValidator {
             .toList();
 
     /** MQTT konusu sensors/{deviceId}/{sensorType} olduğu için +, # ve / yasaktır; izinli küme dar tutulur. */
-    private static final Pattern DEVICE_ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
+    /** Cihaz adı kuralı; sorgulama API'si de {@code deviceId} girdilerini bununla denetler. */
+    public static final String DEVICE_ID_REGEX = "[A-Za-z0-9_-]{1,64}";
+
+    private static final Pattern DEVICE_ID = Pattern.compile(DEVICE_ID_REGEX);
 
     private static final int MAX_UNIT_LENGTH = 16;
 
