@@ -110,8 +110,8 @@ class LoginTest extends ApiTestBase {
     }
 
     @Test
-    void cok_uzun_parola_500_degil_401() throws Exception {
-        assertEquals(401, login("viewer", "a".repeat(90)).getResponse().getStatus());
+    void cok_uzun_parola_500_degil_400() throws Exception {
+        assertEquals(400, login("viewer", "a".repeat(90)).getResponse().getStatus());
     }
 
     @Test

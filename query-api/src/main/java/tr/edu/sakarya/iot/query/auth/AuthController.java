@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -27,6 +28,8 @@ public class AuthController {
     private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);
 
     private static final Pattern CONTROL_CHARACTER = Pattern.compile("\\p{Cc}");
+    /** BCrypt parolanın yalnızca ilk 72 baytını kullanır; uzunu sessizce kesilmesin diye reddedilir. */
+    private static final int MAX_PASSWORD_BYTES = 72;
     private final LoginService loginService;
     private final TokenService tokenService;
     private final LoginAttempts attempts;
@@ -38,7 +41,7 @@ public class AuthController {
     }
 
     /** {@link #toString()} parolayı gizler. */
-    public record LoginRequest(@NotBlank @Size(max = 50) String username, @NotBlank @Size(max = 100) String password) {
+    public record LoginRequest(@NotBlank @Size(max = 50) String username, @NotBlank String password) {
         @Override
         public String toString() {
             return "LoginRequest[username=" + username + ", password=****]";
@@ -63,6 +66,10 @@ public class AuthController {
         // Denetim karakteri (ör. boş bayt) veritabanına gönderilmez. Deneme yukarıda sayıldı: bu istekler de sınıra takılır
         if (CONTROL_CHARACTER.matcher(request.username()).find()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kullanıcı adı denetim karakteri içeremez");
+        }
+        // Sınır karakterle değil baytla: Türkçe harf UTF-8'de 2 bayttır. Bu deneme de yukarıda sayıldı
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parola en fazla 72 bayt olabilir");
         }
         Optional<UserAccount> found;
         try {

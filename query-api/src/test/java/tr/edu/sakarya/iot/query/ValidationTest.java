@@ -1,5 +1,6 @@
 package tr.edu.sakarya.iot.query;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -23,9 +25,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tr.edu.sakarya.iot.query.auth.UserAccount;
 import tr.edu.sakarya.iot.common.model.SensorType;
 import tr.edu.sakarya.iot.query.reading.Reading;
 
@@ -35,6 +41,9 @@ class ValidationTest extends ApiTestBase {
     private static final Instant T = Instant.parse("2000-01-01T00:00:00Z");
     private static final Reading READING = new Reading(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
             "sensor-001", SensorType.TEMPERATURE, "C", 21.5, T, T.plusSeconds(1));
+
+    @Autowired
+    private PasswordEncoder encoder;
 
     @BeforeEach
     void setUp() {
@@ -84,6 +93,34 @@ class ValidationTest extends ApiTestBase {
     void kullanici_adinda_denetim_karakteri_400_ve_veritabanina_gidilmez(String jsonName) throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + jsonName + "\",\"password\":\"yanlis-parola-1\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(users, never()).findByUsername(anyString());
+    }
+
+    /** BCrypt'in kullandığı 72 baytın tamamı kabul edilir; sınır karakterle değil UTF-8 baytıyla ölçülür. */
+    @ParameterizedTest
+    @CsvSource({"a, 72", "ş, 36"})
+    void tam_72_bayt_parola_kabul_edilir(String letter, int times) throws Exception {
+        String password = letter.repeat(times);
+        assertEquals(72, password.getBytes(StandardCharsets.UTF_8).length);
+        String hash = encoder.encode(password);
+        when(users.findByUsername("uzun")).thenReturn(Optional.of(new UserAccount("uzun", hash, "VIEWER")));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"uzun\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk());
+    }
+
+    /** 73 bayt: düzeltmeden önce, ilk 72 baytı doğru olan parola kabul ediliyordu. */
+    @ParameterizedTest
+    @CsvSource({"a, 72, a", "ş, 36, a", "a, 71, ş", "ş, 36, ş", "a, 100, a"})
+    void yetmis_iki_bayti_asan_parola_400_ve_veritabanina_gidilmez(String letter, int times, String extra)
+            throws Exception {
+        String password = letter.repeat(times) + extra;
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"uzun\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isBadRequest());
 
         verify(users, never()).findByUsername(anyString());
