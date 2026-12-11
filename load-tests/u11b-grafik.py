@@ -44,25 +44,55 @@ ozet = oku("ozet.csv")
 if not ozet:
     sys.exit("grafik: ozet.csv boş")
 
-gruplar = collections.OrderedDict()
+
+
+def gecerli(satir):
+    """Plan kuralı: negatif gecikme görülen koşu geçersiz sayılır (ham ozet.csv'den silinmez, hesaplara girmez)."""
+    return satir["negatif_gecikme"] in ("", "0")
+
+
+gruplar_hepsi = collections.OrderedDict()
 for s in ozet:
-    gruplar.setdefault((s["faz"], s["hedef_hiz"], s["ornek"]), []).append(s)
+    gruplar_hepsi.setdefault((s["faz"], s["hedef_hiz"], s["ornek"]), []).append(s)
+# Grafikler ve ortancalar yalnızca geçerli koşulardan
+gruplar = collections.OrderedDict()
+for anahtar, tum in gruplar_hepsi.items():
+    gecerliler = [s for s in tum if gecerli(s)]
+    if gecerliler:
+        gruplar[anahtar] = gecerliler
+gecersiz = [s for s in ozet if not gecerli(s)]
 
 with open(os.path.join(klasor, "ozet.md"), "w", encoding="utf-8") as f:
     f.write("# U11b ölçüm özeti\n\nTekrarlı koşularda değerler **ortancadır**. Gecikme: `received_at - measured_at` (işlenme) ve "
-            "`commit - measured_at` (görünür olma). LAG yaklaşık 8-10 sn'de bir örneklendi.\n\n")
+            "`commit - measured_at` (görünür olma). LAG yaklaşık 8-10 sn'de bir örneklendi.\n\n"
+            "**Geçerlilik kuralı (plan):** negatif gecikme görülen koşu geçersiz sayılır. Geçersiz koşular hız, gecikme, LAG ve doyum "
+            "sütunlarına girmez; `Koşu` sütunu geçerli/toplam koşu sayısını gösterir. Kayıp ve çift satır saymaları saat "
+            "kullanmadığı için tüm koşulardan toplanır. Ayrıntı: `degerlendirme.md`.\n\n")
     f.write("| Aşama | Hedef/sn | Örnek | Koşu | Gönderilen/sn | Yazılan/sn | p50 / p95 işlenme (ms) | p50 / p95 görünür (ms) | "
             "LAG sonu | Kayıp | Çift | Doyum |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
-    for (faz, hiz, ornek), g in gruplar.items():
+    for (faz, hiz, ornek), tum in gruplar_hepsi.items():
         if faz == "birikim":
             continue
-        kayip = sum(int(float(s["kayip"] or 0)) for s in g)
-        cift = sum(int(float(s["cift_satir"] or 0)) for s in g)
+        g = [s for s in tum if gecerli(s)]
+        kayip = sum(int(float(s["kayip"] or 0)) for s in tum)
+        cift = sum(int(float(s["cift_satir"] or 0)) for s in tum)
         doyum = "-" if faz in ("mukerrer", "cokme") else f"{sum(s['doyum'] == 'evet' for s in g)}/{len(g)}"
-        f.write(f"| {faz} | {hiz} | {ornek} | {len(g)} | {yaz(ortanca(g, 'gonderilen_hiz'))} | {yaz(ortanca(g, 'yazilan_hiz'))} | "
+        kosu = str(len(g)) if len(g) == len(tum) else f"{len(g)}/{len(tum)}"
+        f.write(f"| {faz} | {hiz} | {ornek} | {kosu} | {yaz(ortanca(g, 'gonderilen_hiz'))} | {yaz(ortanca(g, 'yazilan_hiz'))} | "
                 f"{yaz(ortanca(g, 'p50_islenme_ms'))} / {yaz(ortanca(g, 'p95_islenme_ms'))} | "
                 f"{yaz(ortanca(g, 'p50_commit_ms'))} / {yaz(ortanca(g, 'p95_commit_ms'))} | {yaz(ortanca(g, 'lag_gonderim_sonu'))} | "
                 f"{kayip} | {cift} | {doyum} |\n")
+    if gecersiz:
+        f.write("\n## Geçersiz sayılan koşular (negatif gecikme)\n\n| Koşu | Negatif örnek sayısı |\n| --- | --- |\n")
+        for s in gecersiz:
+            f.write(f"| {s['anahtar']} | {s['negatif_gecikme']} |\n")
+        f.write("\nDuyarlılık: aynı basamağın ortancası, geçersiz koşu dahil ve hariç (ms, p95 görünür olma).\n\n"
+                "| Basamak | Tüm koşular | Yalnızca geçerli |\n| --- | --- | --- |\n")
+        for (faz, hiz, ornek), tum in gruplar_hepsi.items():
+            if any(not gecerli(s) for s in tum):
+                f.write(f"| {faz} {hiz}/sn | {yaz(ortanca(tum, 'p95_commit_ms'), 1)} ({len(tum)} koşu) | "
+                        f"{yaz(ortanca([s for s in tum if gecerli(s)], 'p95_commit_ms'), 1)} "
+                        f"({sum(gecerli(s) for s in tum)} koşu) |\n")
     birikim = [s for s in ozet if s["faz"] == "birikim"]
     if birikim:
         f.write("\n## Birikim boşaltma (yalnızca işleme kapasitesi)\n\n| Sıra | Örnek | Biriken | Süre (sn) | Satır/sn | Kayıp |\n"
@@ -120,19 +150,31 @@ if basamak:
 
 lag = oku("lag.csv")
 if lag:
-    seriler = collections.OrderedDict()
+    gecerli_anahtarlar = {s["anahtar"] for s in ozet if gecerli(s)}
+    tum_seriler = collections.OrderedDict()
     for s in lag:
-        if s["anahtar"].startswith(("basamak", "canli")) and s["anahtar"].endswith("t1"):
-            seriler.setdefault(s["anahtar"], []).append((float(s["saniye"]), float(s["lag"])))
-    if seriler:
-        plt.figure(figsize=(11, 5))
-        for ad, d in seriler.items():
-            plt.plot([t for t, _ in d], [v for _, v in d], label=ad)
-        plt.xlabel("saniye")
-        plt.ylabel("Kafka LAG")
-        plt.title("LAG zaman serisi (ilk tekrarlar)")
-        plt.legend(fontsize=7, ncol=2)
-        kaydet("lag.png")
+        if s["anahtar"] in gecerli_anahtarlar and s["anahtar"].startswith(("basamak", "canli")):
+            tum_seriler.setdefault(s["anahtar"], []).append((float(s["saniye"]), float(s["lag"])))
+    # lag-tumu.png: her basamağın ilk tekrarı; lag.png: raporda okunur olsun diye dört seçilmiş koşu
+    secilen = collections.OrderedDict([
+        ("basamak-1000-t1", "1000/sn, 1 örnek"),
+        ("canli-3000-o1-t1", "3000/sn, 1 örnek, 1. tekrar"),
+        ("canli-3000-o1-t3", "3000/sn, 1 örnek, 3. tekrar"),
+        ("canli-3000-o3-t1", "3000/sn, 3 örnek, 1. tekrar"),
+    ])
+    for dosya, anahtarlar, baslik in (
+            ("lag-tumu.png", [a for a in tum_seriler if a.endswith("t1")], "LAG zaman serisi (ilk tekrarlar)"),
+            ("lag.png", [a for a in secilen if a in tum_seriler], "LAG zaman serisi (seçilmiş koşular)")):
+        if anahtarlar:
+            plt.figure(figsize=(11, 5))
+            for a in anahtarlar:
+                d = tum_seriler[a]
+                plt.plot([t for t, _ in d], [v for _, v in d], label=secilen.get(a, a))
+            plt.xlabel("saniye")
+            plt.ylabel("Kafka LAG")
+            plt.title(baslik)
+            plt.legend(fontsize=8, ncol=2 if dosya == "lag-tumu.png" else 1)
+            kaydet(dosya)
 
 canli = [(int(h), int(n), g) for (faz, h, n), g in gruplar.items() if faz == "canli"]
 birikim = [s for s in ozet if s["faz"] == "birikim"]
@@ -140,7 +182,7 @@ if canli or birikim:
     fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4))
     etiket = [f"{h}/sn\n{n} örnek" for h, n, _ in canli]
     a.bar(etiket, [ortanca(g, "p95_commit_ms") or 0 for _, _, g in canli])
-    a.set(ylabel="p95 görünür olma (ms)", title="Canlı: 1 ve 3 örnek")
+    a.set(ylabel="p95 görünür olma (ms, log ölçek)", title="Canlı: 1 ve 3 örnek", yscale="log")
     b.bar([f"{s['tekrar']}. koşu\n{s['ornek']} örnek" for s in birikim], [sayi(s["bosaltma_hizi"]) or 0 for s in birikim])
     b.set(ylabel="satır/sn", title="Birikim boşaltma")
     kaydet("ornek.png")

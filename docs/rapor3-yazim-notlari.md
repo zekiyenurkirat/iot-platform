@@ -317,3 +317,19 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 | BCrypt 72 bayt sınırı | B1 düzeltmesinin ardından girdiler gözden geçirilirken fark edildi | 72 baytı aşan parolada yalnızca ilk 72 bayt karşılaştırılıyordu; risk düşük | Girişte 400 ve arayüzde anlaşılır ileti; ilk kurulumda `flyway` açılış denetimi | `ValidationTest`, `LoginLockTest` (72 bayt kabul, 73 red, Türkçe harf); `flyway` denetimi; `mvn test` 481/481; U9 42/42; arayüz testleri 41/41 |
 
 Test sayısı artık 481 (U10'daki 463 + B1'de 10 + 72 bayt sınırında 8).
+
+## U11b: yük ve ölçeklenebilirlik (3. rapor için notlar)
+
+- Kanıtlar: `test-results/u11b-yuk/` (`ozet.md`, `ozet.csv`, `degerlendirme.md`, `kosu.log`, `kosullar.md`, grafikler).
+  Fark kaydı: DY-21; sorunlar: P27, P28. Yöntem ve sınırlamalar `degerlendirme.md` bölüm 6'dan alınır.
+- Dürüstlük: yalnızca ölçülenler yazılır. Doğrulanmayanlar (3000/sn'de tek örneğin sınırının mekanizması, negatif gecikmenin
+  nedeni, yeniden başlatma politikasının gerçek serviste davranışı) "doğrulanmadı" olarak kalır.
+- Şekiller (öneri): `hiz.png` (N1), `ornek.png` (1 ve 3 örnek, birikim boşaltma), `dayaniklilik.png`; `lag.png` ikinci
+  planda. `lag-tumu.png` rapora girmez.
+- Tablolar: N1/N9/N6 karşılaştırma ve 1/3 örnek karşılaştırma (`degerlendirme.md` bölüm 4); hız basamakları tablosu
+  `ozet.md`'den (geçersiz iki koşu çıkarılmış, `Koşu` sütunu 2/3 gösterir).
+- Tek cümle özet: 1000 mesaj/sn'de görünür olma süresi medyan 11 ms, p95 15 ms; hiçbir koşuda kayıp ya da çift satır yok.
+  Üst sınır bulunmadı: 3000 mesaj/sn'ye kadar hız tutturuldu.
+- "İleride geliştirme" cümlesi: bkz. `degerlendirme.md` bölüm 3.
+- Ekran görüntüsü önerisi: `ozet.md`'nin tablosu (biçimli), `docker volume ls` (demo ve yük diskleri, silmeden önce) ve
+  demo satır sayılarının önce/sonra karşılaştırması (`kosu.log`).

@@ -342,3 +342,21 @@ Tablo 4.5 hata yanıtlarında `GET` uçları için 400 yoktur.
 `parola-ayarla.ps1` zaten 12-72 harf ve rakam kabul ediyordu. Web arayüzü 400 yanıtında genel hata yerine "Parola çok
 uzun (en fazla 72 bayt)" yazar; parola kutusunun sınırı 100'den 73 karaktere indi (72 olsaydı tarayıcı yapıştırılan uzun
 parolayı sessizce geçerli uzunluğa keserdi).
+
+## DY-21: Yük ve ölçeklenebilirlik ölçümü (U11b)
+
+**Raporda:** 2. rapor N1 (yaklaşık 1.000 mesaj/sn) ve N9 (gecikme) der; N9'da sayısal ölçüt yoktur. Yük için k6
+yerine simülatör kullanımı DY-16'dadır. Aşağıdakiler ölçümde farklı yapılanlar ya da eklenenlerdir.
+
+| No | Karar | Plan / rapor | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U11b-2 | N9'a sayısal ölçüt: 1000 mesaj/sn'de görünür olma süresi p95 en çok 1 sn, medyan en çok 250 ms, LAG büyümemeli | 2. raporda sayı yok | "Düşük gecikme" ölçülebilsin; dayanak kısa demo koşuları | Sayı koymadan değerleri yazmak |
+| U11b-3 | İki gecikme tanımı: işlenme (`received_at - measured_at`) ve görünür olma (`commit - measured_at`); ikincisi için yük projesinde `track_commit_timestamp=on` | Planda COMMIT süresi ölçülmüyordu | Veri satırı ne zaman sorguyla görünür oldu; kod değişmez | Servise COMMIT süresi logu eklemek |
+| U11b-4 | Negatif gecikme kuralı **çözümleme aşamasında** uygulandı: 2 koşu geçersiz sayıldı, yeniden ölçülmedi | Plan: negatif görülen koşu geçersiz; koşu sırasında otomatik denetim öngörülmemişti | Betik yalnızca sayıyor; ham satırlar korunur | Koşuyu otomatik tekrarlamak (uzun süre) |
+| U11b-5 | LAG yaklaşık 8-10 sn'de bir örneklendi | Plan: 5 sn | Her örnekleme bir Kafka aracı başlatıyor | Tüketici içinden ölçmek |
+| U11b-6 | Hız taraması en çok 3000 mesaj/sn'de bırakıldı; doyum görülmedi | Plan: doyuma kadar, en çok 3000 | Süre; hedef 1000 | 3000'in üstünü denemek |
+| U11b-7 | Ani çökme `docker kill` ile; Docker bunu elle durdurma sayıp yeniden başlatmadı | Plan: kendiliğinden yeniden başlayıp başlamadığı kaydedilir | `docker kill` tek örneği seçebilir | İçeriden `kill -9` (ayrıca sınanmadı) |
+
+**3. raporda:** performans bölümüne `ozet.md` tablosu, `hiz.png`, `ornek.png`, `dayaniklilik.png` ve N1/N9 karşılaştırma
+tablosu; "Sınırlamalar"a tek dizüstü, tek PostgreSQL, tek MQTT istemcisi; "ileride geliştirme"ye U11b-7 cümlesi
+(`test-results/u11b-yuk/degerlendirme.md`, bölüm 3).
