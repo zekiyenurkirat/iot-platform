@@ -1,0 +1,62 @@
+﻿14:30:05  === U11b DENEME (ölçüm değil) başlıyor; proje iot-yukdeneme ===
+14:30:05  uyku engeli: etkin
+14:30:06  demo yedeği: iot-yedek\iotdb-u11b-oncesi-20261211-143005.dump (2101592 bayt); satır sayıları: 26095 375 24048 4
+14:30:10  demo yığını durduruldu (docker compose down; -v yok)
+14:30:31  iot-yukdeneme ayakta; track_commit_timestamp=on
+14:30:31  koşu basamak-50-t1  hedef=50/sn  örnek=1
+14:31:36    yazılan/sn=50 p95=35.985 ms commit_p95=37.919 ms LAG_sonu=3 kayıp=0 çift=0 doyum=hayir
+14:31:36  koşu basamak-200-t1  hedef=200/sn  örnek=1
+14:32:41    yazılan/sn=200 p95=22.22 ms commit_p95=23.867 ms LAG_sonu=16 kayıp=0 çift=0 doyum=hayir
+14:32:41  sürdürülebilen en yüksek basamak: 200/sn
+14:32:41  koşu canli-200-o1-t1  hedef=200/sn  örnek=1
+14:33:16  === U11b DENEME (ölçüm değil) başlıyor; proje iot-yukdeneme ===
+14:33:16  uyku engeli: etkin
+14:33:23  iot-yukdeneme ayakta; track_commit_timestamp=on
+14:33:23  atlandı (ozet.csv'de var): basamak-50-t1
+14:33:23  atlandı (ozet.csv'de var): basamak-200-t1
+14:33:23  sürdürülebilen en yüksek basamak: 200/sn
+14:33:23  koşu canli-200-o1-t1  hedef=200/sn  örnek=1
+14:34:36    yazılan/sn=200.1 p95=18.314 ms commit_p95=20.162 ms LAG_sonu=5 kayıp=0 çift=0 doyum=hayir
+14:34:36  koşu canli-200-o3-t1  hedef=200/sn  örnek=3
+14:35:54    yazılan/sn=200 p95=16.655 ms commit_p95=18.501 ms LAG_sonu=4 kayıp=0 çift=0 doyum=hayir
+14:35:54  koşu birikim-1-o1  5000 mesaj biriktirilip 1 örnekle boşaltılacak
+14:36:47    biriken (LAG): 5000
+14:37:13    boşaltma: 1.466 sn, 3410.641 satır/sn, kayıp=0
+14:37:13  koşu birikim-2-o3  5000 mesaj biriktirilip 3 örnekle boşaltılacak
+14:38:07    biriken (LAG): 5000
+14:38:31    boşaltma: 1.352 sn, 3698.225 satır/sn, kayıp=0
+14:38:31  koşu birikim-3-o1  5000 mesaj biriktirilip 1 örnekle boşaltılacak
+14:39:23    biriken (LAG): 5000
+14:39:48    boşaltma: 1.33 sn, 3759.398 satır/sn, kayıp=0
+14:39:48  koşu mukerrer-o3  hedef=200/sn  örnek=3
+14:40:51    yazılan/sn=182.5 p95=20.082 ms commit_p95=22.484 ms LAG_sonu=3 kayıp=0 çift=0 doyum=evet
+14:40:51  koşu cokme-o3  hedef=200/sn  örnek=3
+14:41:34    docker kill iot-yukdeneme-processing-2 -> çalışan örnek: 2 (iot-yukdeneme-processing-1, iot-yukdeneme-processing-3)
+14:42:22    bölümler kalan 2 örneğe dağıtıldı: 46.41 sn sonra
+14:42:43    yazılan/sn=156.5 p95=38461.796 ms commit_p95=38529.43 ms LAG_sonu=2119 kayıp=0 çift=0 doyum=evet
+14:42:43  koşu dayaniklilik  hedef=100/sn  örnek=1
+14:44:54    yazılan/sn=100 p95=21.997 ms commit_p95=23.893 ms LAG_sonu=3 kayıp=0 çift=0 doyum=hayir
+14:44:54  bütün koşular tamam
+14:44:58  iot-yukdeneme durduruldu (-v yok); diskleri: iot-yukdeneme_kafkadata, iot-yukdeneme_mosquittodata, iot-yukdeneme_pgdata
+14:45:17  demo yığını geri açıldı; satır sayıları önce=[26095 375 24048 4] şimdi=[26095 375 24048 4] aynı=True
+14:45:23  grafik: ozet.md ve PNG dosyaları yazıldı
+14:46:31  === U11b DENEME (ölçüm değil) başlıyor; proje iot-yukdeneme ===
+14:46:31  uyku engeli (sistem ve ekran): etkin
+14:46:34  demo yığını durduruldu (docker compose down; -v yok)
+14:46:52  iot-yukdeneme ayakta; track_commit_timestamp=on
+14:46:52  atlandı (ozet.csv'de var): basamak-50-t1
+14:46:52  atlandı (ozet.csv'de var): basamak-200-t1
+14:46:52  sürdürülebilen en yüksek basamak: 200/sn
+14:46:52  atlandı (ozet.csv'de var): canli-200-o1-t1
+14:46:52  atlandı (ozet.csv'de var): canli-200-o3-t1
+14:46:52  atlandı (ozet.csv'de var): birikim-1-o1
+14:46:52  atlandı (ozet.csv'de var): birikim-2-o3
+14:46:52  atlandı (ozet.csv'de var): birikim-3-o1
+14:46:52  koşu mukerrer-o3  hedef=200/sn  örnek=3
+14:47:55    yazılan/sn=181.3 p95=21.308 ms commit_p95=23.316 ms LAG_sonu=12 kayıp=0 çift=0 doyum=-
+14:47:55  atlandı (ozet.csv'de var): cokme-o3
+14:47:55  atlandı (ozet.csv'de var): dayaniklilik
+14:47:55  bütün koşular tamam
+14:47:58  iot-yukdeneme durduruldu (-v yok); diskleri: iot-yukdeneme_kafkadata, iot-yukdeneme_mosquittodata, iot-yukdeneme_pgdata
+14:48:17  demo yığını geri açıldı; satır sayıları önce=[26095 375 24048 4] şimdi=[26095 375 24048 4] aynı=True
+14:48:20  grafik: ozet.md ve PNG dosyaları yazıldı

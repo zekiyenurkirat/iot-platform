@@ -1,0 +1,6 @@
+# YALNIZCA yük ölçümü projesi için ek ayar (U11b). Demo yığınında kullanılmaz:
+#   docker compose -f docker-compose.yml -f docker-compose.yuk.yml -p iot-yuk ...
+# Her satırın COMMIT zamanı kaydedilir: "satır ne zaman görünür oldu" kod değiştirmeden ölçülür.
+services:
+  postgres:
+    command: ["postgres", "-c", "track_commit_timestamp=on"]
