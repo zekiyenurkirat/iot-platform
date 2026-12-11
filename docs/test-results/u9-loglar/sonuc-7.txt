@@ -1,0 +1,69 @@
+﻿
+=== N: yayımlanan portlar yalnızca 127.0.0.1 ===
+  [GEÇTİ] iot-mosquitto 8883/tcp | beklenen: 127.0.0.1:8883 | gerçek: 127.0.0.1:8883
+  [GEÇTİ] iot-postgres 5432/tcp | beklenen: 127.0.0.1:5435 | gerçek: 127.0.0.1:5435
+  [GEÇTİ] iot-kafka 9092/tcp | beklenen: 127.0.0.1:9092 | gerçek: 127.0.0.1:9092
+  [GEÇTİ] şifresiz 1883 yayımlanmıyor | beklenen: yok | gerçek: yok
+  [GEÇTİ] broker içinde 1883 dinlemiyor | beklenen: bağlantı reddi | gerçek: Error: Bad file descriptor
+  [GEÇTİ] API 8443 yalnızca bu bilgisayarda | beklenen: 127.0.0.1 | gerçek: 127.0.0.1
+N SONUÇ: GEÇTİ (6 kontrol)
+
+=== M: MQTT TLS, kimlik ve konu yetkisi (2. rapor T5, T6) ===
+  [GEÇTİ] anonim yayın | beklenen: reddedilir | gerçek: Connection error: Connection Refused: not authorised Error: The connection was refused
+  [GEÇTİ] yanlış parola | beklenen: reddedilir | gerçek: Connection error: Connection Refused: not authorised Error: The connection was refused
+  [GEÇTİ] TLS'siz bağlantı | beklenen: reddedilir | gerçek: Error: Protocol error
+  [GEÇTİ] doğru CA ile TLS (openssl s_client) | beklenen: Verify return code: 0 | gerçek: TLSv1.3 Verify return code: 0 (ok)
+  [GEÇTİ] yanlış CA ile TLS | beklenen: doğrulama başarısız | gerçek: verify error:num=20:unable to get local issuer certificate
+  [GEÇTİ] yanlış sunucu adı (baska.ad) | beklenen: doğrulama başarısız | gerçek: verify error:num=62:hostname mismatch
+  [GEÇTİ] ACL: simulator yayını alım servisine ulaşır | beklenen: ulaşır | gerçek: sensors/u9-deneme/TEMPERATURE izinli
+  [GEÇTİ] ACL: simulator başka konuya yazamaz | beklenen: ulaşmaz | gerçek: Timed out
+  [GEÇTİ] ACL: alım servisi yayın yapamaz | beklenen: ulaşmaz | gerçek: Timed out
+  [GEÇTİ] ACL: simulator okuyamaz | beklenen: mesaj almaz | gerçek: Timed out
+M SONUÇ: GEÇTİ (10 kontrol)
+
+=== T: API yalnızca HTTPS (2. rapor T6) ===
+  [GEÇTİ] HTTPS ile erişim (CA güven deposunda) | beklenen: 200 | gerçek: 200
+  [GEÇTİ] şifresiz HTTP isteği | beklenen: yanıt alamaz (200 değil) | gerçek: 400
+  [GEÇTİ] API eski HTTP portunda (8080) dinlemiyor | beklenen: 0 | gerçek: 0
+T SONUÇ: GEÇTİ (3 kontrol)
+
+=== S: CA yalnızca localhost ve 127.0.0.1 için sertifika verebilir ===
+  [GEÇTİ] CA geçerli kullanıcının güven deposunda | beklenen: 1 | gerçek: 1
+  [GEÇTİ] openssl: başka bir ad içeren sertifika | beklenen: reddedilir | gerçek: error 47 at 0 depth lookup: permitted subtree violation
+  [GEÇTİ] Windows (tarayıcının kullandığı depo): başka bir ad | beklenen: reddedilir (ad kısıtı) | gerçek: HasNotPermittedNameConstraint
+  [GEÇTİ] openssl: başka bir IP içeren sertifika | beklenen: reddedilir | gerçek: error 47 at 0 depth lookup: permitted subtree violation
+  [GEÇTİ] Windows (tarayıcının kullandığı depo): başka bir IP | beklenen: reddedilir (ad kısıtı) | gerçek: HasNotPermittedNameConstraint
+  [GEÇTİ] Windows: projenin API sertifikası | beklenen: geçerli | gerçek: geçerli
+S SONUÇ: GEÇTİ (6 kontrol)
+
+=== L: girişte deneme sınırı (5 yanlış, 60 sn) ===
+  [GEÇTİ] olmayan ad: 5 yanlış | beklenen: 401 x5 | gerçek: 401 401 401 401 401
+  [GEÇTİ] olmayan ad: 6. deneme | beklenen: 429 | gerçek: 429 (Retry-After=60)
+  [GEÇTİ] viewer: 5 yanlıştan sonra DOĞRU parola | beklenen: 429 | gerçek: 429 (Retry-After=60)
+  engelin kalkması bekleniyor: 61 sn
+  [GEÇTİ] süre dolunca doğru parolayla giriş | beklenen: 200 | gerçek: 200
+L SONUÇ: GEÇTİ (4 kontrol)
+
+=== D: veritabanı rolleri (en az yetki) ===
+  [GEÇTİ] iot_api okuma yapabilir | beklenen: sayı | gerçek: 0
+  [GEÇTİ] iot_api okuma silemez | beklenen: permission denied | gerçek: permission denied for table readings
+  [GEÇTİ] iot_api okuma ekleyemez | beklenen: permission denied | gerçek: permission denied for table readings
+  [GEÇTİ] iot_api kullanıcı değiştiremez | beklenen: permission denied | gerçek: permission denied for table users
+  [GEÇTİ] iot_processing kullanıcıları göremez | beklenen: permission denied | gerçek: permission denied for table users
+  [GEÇTİ] iot_processing silemez | beklenen: permission denied | gerçek: permission denied for table readings
+  [GEÇTİ] ağ üzerinden süper kullanıcıyla bağlı servis yok | beklenen: 0 | gerçek: 0
+D SONUÇ: GEÇTİ (7 kontrol)
+
+=== K: eksik ayarla başlamaz ===
+  [GEÇTİ] compose: MQTT_HOST_PORT eksik | beklenen: hata, adı yazılır | gerçek: required variable MQTT_HOST_PORT is missing a value: MQTT_HOST_PORT .env dosyasında tanımlı olmalı
+  [GEÇTİ] compose: POSTGRES_HOST_PORT eksik | beklenen: hata, adı yazılır | gerçek: required variable POSTGRES_HOST_PORT is missing a value: POSTGRES_HOST_PORT .env dosyasında tanımlı olmalı
+  [GEÇTİ] compose: API_HOST_PORT eksik | beklenen: hata, adı yazılır | gerçek: required variable API_HOST_PORT is missing a value: API_HOST_PORT .env dosyasında tanımlı olmalı
+  [GEÇTİ] compose: WEB_HOST_PORT eksik | beklenen: hata, adı yazılır | gerçek: required variable WEB_HOST_PORT is missing a value: WEB_HOST_PORT .env dosyasında tanımlı olmalı
+  [GEÇTİ] compose: bütün ayarlar verilince geçerli | beklenen: 0 | gerçek: 0
+K SONUÇ: GEÇTİ (5 kontrol)
+
+=== Gizlilik: parola ve anahtarlar çıktıda geçiyor mu ===
+  [GEÇTİ] gizli değer geçen satır | beklenen: 0 | gerçek: 0
+
+=== ÖZET ===
+  kontrol: 42, geçen: 42, kalan: 0

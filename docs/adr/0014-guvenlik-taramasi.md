@@ -18,6 +18,7 @@ saldırı olur.
 | Girdi | Yayımlanan tanım ve geçerli örnek değerli kopyası | Yalnızca yayımlanan tanım | Sorgu parametreleri sorguya ulaşmıyordu; B1 görünmedi |
 | `deviceId` | Ortak modüldeki kural, 400 | Hata işleyicisinde yakalamak | Kök neden girdi denetimi; işleyici başka hataları gizler |
 | Kullanıcı adı | Denetleyicide, deneme sayıldıktan sonra | `@Pattern` | Sayaçtan önce reddeder |
+| Parola uzunluğu | En çok 72 UTF-8 baytı; denetleyicide, 400 | Karakter sınırı | BCrypt sınırı bayttır |
 
 ## Sonuçlar
 

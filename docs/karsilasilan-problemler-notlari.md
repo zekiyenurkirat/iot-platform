@@ -340,3 +340,11 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
   API tanımına geçerli örnek değerler eklenince üç uçta 500 göründü; giriş ucundaki yol koda bakılarak bulundu.
 - **Çözüm:** Girdi doğrulaması (DY-19). Önce 500'ü gösteren test yazıldı, sonra düzeltildi.
 - **Ders:** "0 bulgu" sonucu, tarayıcının koda ne kadar ulaştığı denetlenmeden yeterli sayılmaz.
+
+## P26. BCrypt uzun parolayı sessizce kesiyordu (U11c)
+
+- **Belirti:** Belirti vermiyordu: 72 baytlık parolanın sonuna ek yapılmış parola da kabul edilirdi.
+- **Neden:** BCrypt parolanın yalnızca ilk 72 baytını kullanır; `matches` fazlası için hata vermez. API 100 karaktere
+  izin veriyordu.
+- **Çözüm:** Girişte bayt sınırı ve ilk kurulumda `flyway` denetimi (DY-20). Önce 73 baytın reddini bekleyen testler
+  yazıldı ve başarısız oldukları görüldü.

@@ -290,3 +290,30 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
 - Ekran görüntüleri: ZAP raporunun "Summary of Alerts" bölümü (`admin-ornekli.html` önce, `admin-ornekli-sonra.html`
   sonra; oluşturulma tarihi görüntüye alınmaz) ve `ozet-sonra.txt`.
 - Uç nokta tablosu (Tablo 4.5'e göre farklarla): `sozlu-sinav-notlari.md`, "API uç noktaları".
+
+## U11c: raporda kullanılacak şekiller (96-98)
+
+**96 ve 97 yan yana** (rapor için tarih satırı çıkarılmış kopyalar: `screenshots/96-u11c-zap-once-rapor.png`,
+`screenshots/97-u11c-zap-sonra-rapor.png`; `admin` koşusunun önceki ve sonraki ZAP özeti). Altına şu cümle:
+
+> Boş bayt girdisi bulgusu (B1) girdi doğrulamasıyla giderildi; yineleme taramasında düşük riskli bulgu kalmadı.
+
+**98 ayrıca** (`screenshots/98-u11c-zap-ozet.png`; yineleme koşularının özeti). Altında kısaca:
+
+- Tarama Docker iç ağında yapıldı (`iç ağ: true`), bilgisayara yayımlanan port sayısı 0, API kapsayıcısında dışarıya
+  giden yol yok.
+- Anonim koşuda korumalı uçların hepsi 401 döndü; veri döndüren tek yanıt yayımlanan API tanımıdır (`/v3/api-docs`),
+  giriş ucu bozuk gövdeye 400 verdi. (Görüntüde `sensor-001` satırlarının boş olması: anonim koşuda tanım örneksizdi,
+  bu iki uç başka cihaz adlarıyla istendi ve 401 döndü.)
+- `/api/rejected-messages`: `VIEWER` 247 kez 403; `ADMIN` 11 kez 200 (geçersiz parametrelerde 400). Rol kuralı
+  taramada da görünüyor.
+
+## Güvenlik incelemesi sırasında bulunan ve giderilen sorunlar (rapor tablosu)
+
+| Sorun | Nasıl bulundu | Etki | Çözüm | Doğrulama |
+| --- | --- | --- | --- | --- |
+| `deviceId` parametresinde boş bayt (B1) | OWASP ZAP taraması (geçerli örnek değerlerle ikinci tur) | Üç uçta 500; iç ayrıntı sızmıyor, veri değişmiyor | `deviceId` alan beş uçta cihaz adı kuralı; 400 | `ValidationTest`, `HostileInputPostgresTest`; ZAP yinelemesinde düşük ve üstü uyarı 0 |
+| Giriş kullanıcı adında boş bayt | Koda bakılarak (ZAP bulmadı) | Belirteçsiz istekle 500 | Denetim karakteri yasağı; 400, deneme sayılır | `ValidationTest`, `LoginLockTest`; demo API'sine istek 400 |
+| BCrypt 72 bayt sınırı | B1 düzeltmesinin ardından girdiler gözden geçirilirken fark edildi | 72 baytı aşan parolada yalnızca ilk 72 bayt karşılaştırılıyordu; risk düşük | Girişte 400 ve arayüzde anlaşılır ileti; ilk kurulumda `flyway` açılış denetimi | `ValidationTest`, `LoginLockTest` (72 bayt kabul, 73 red, Türkçe harf); `flyway` denetimi; `mvn test` 481/481; U9 42/42; arayüz testleri 41/41 |
+
+Test sayısı artık 481 (U10'daki 463 + B1'de 10 + 72 bayt sınırında 8).

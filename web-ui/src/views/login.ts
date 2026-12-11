@@ -16,10 +16,24 @@ const ERRORS = {
   forbidden: "Giriş yapılamadı",
   server: "Giriş yapılamadı (sunucu hatası)",
   locked: "Çok fazla hatalı deneme",
+  passwordTooLong: "Parola çok uzun (en fazla 72 bayt)",
+  badInput: "Kullanıcı adı veya parola geçersiz biçimde",
 };
 
-function describe(failure: unknown): string {
+/** API'nin parola sınırı: BCrypt yalnızca ilk 72 baytı kullanır. Türkçe harf 2 bayttır. */
+const MAX_PASSWORD_BYTES = 72;
+/**
+ * Kutu sınırı bilerek bir fazla: tarayıcı yapıştırılan uzun metni sessizce keser. 72'de kesilseydi fazla uzun parola
+ * geçerli bir parolaya dönüşebilirdi; 73 karakter ise her durumda 72 baytı aşar ve API reddeder.
+ */
+const PASSWORD_MAX_LENGTH = MAX_PASSWORD_BYTES + 1;
+
+function describe(failure: unknown, password: string): string {
   if (!(failure instanceof ApiError)) return ERRORS.server;
+  if (failure.status === 400) {
+    const tooLong = new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES;
+    return tooLong ? ERRORS.passwordTooLong : ERRORS.badInput;
+  }
   if (failure.kind !== "locked") return ERRORS[failure.kind];
   const wait = failure.retryAfter ? `${failure.retryAfter} saniye sonra` : "biraz sonra";
   return `${ERRORS.locked}, ${wait} yeniden deneyin`;
@@ -32,7 +46,7 @@ export function renderLogin(root: HTMLElement, options: LoginOptions): void {
     type: "password",
     autocomplete: "current-password",
     required: "",
-    maxlength: "100",
+    maxlength: String(PASSWORD_MAX_LENGTH),
   });
   const submit = el("button", { type: "submit", class: "button primary" }, "Giriş yap");
   const error = el("p", { class: "form-error", role: "alert" }, "");
@@ -65,7 +79,7 @@ export function renderLogin(root: HTMLElement, options: LoginOptions): void {
       .login(username.value, password.value)
       .then((response) => options.onSuccess(username.value, response))
       .catch((failure: unknown) => {
-        error.textContent = describe(failure);
+        error.textContent = describe(failure, password.value);
         submit.disabled = false;
       });
   });

@@ -27,6 +27,7 @@ function Parola-Metni([securestring]$s) {
 # Veritabani ozetini gunceller, dogrular, sonra .env satirini degistirir. Parola yalnizca bellekte ve ortam degiskeninde.
 function Parola-Uygula([string]$kullanici, [securestring]$yeni, [string]$db, [string]$envDosyasi) {
     $parola = Parola-Metni $yeni
+    # Üst sınır BCrypt'in 72 baytıdır; yalnızca harf ve rakam olduğu için karakter sayısı bayt sayısına eşittir
     if ($parola -cnotmatch '^[A-Za-z0-9]{12,72}$') { throw "Parola 12-72 karakter, yalnizca harf ve rakam olmali" }
     $satirlar = [System.IO.File]::ReadAllLines($envDosyasi)
     $dbKullanici = ($satirlar | Where-Object { $_ -cmatch '^POSTGRES_USER=' } | Select-Object -First 1) -replace '^POSTGRES_USER=', ''

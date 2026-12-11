@@ -184,6 +184,20 @@ services:
       db-roles:
         condition: service_completed_successfully
     command: migrate
+    # BCrypt parolanın yalnızca ilk 72 baytını kullanır: daha uzun parolayla kullanıcı oluşturulmasın. Denetim SQL'de
+    # değil burada: V3 uygulanmış bir göçtür (değiştirilemez) ve hata veren SQL parolayı veritabanı loguna yazardı.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for p in "$$FLYWAY_PLACEHOLDERS_ADMIN_PASSWORD" "$$FLYWAY_PLACEHOLDERS_VIEWER_PASSWORD"; do
+          if [ "$$(printf %s "$$p" | wc -c)" -gt 72 ]; then
+            echo "ADMIN_PASSWORD ve VIEWER_PASSWORD en fazla 72 bayt olabilir (BCrypt siniri)" >&2
+            exit 1
+          fi
+        done
+        exec flyway "$$@"
+      - flyway
     environment:
       FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-iotdb}
       FLYWAY_USER: iot_flyway

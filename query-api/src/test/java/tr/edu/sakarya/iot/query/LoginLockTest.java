@@ -86,6 +86,16 @@ class LoginLockTest extends ApiTestBase {
     }
 
     @Test
+    void yetmis_iki_bayti_asan_parola_da_sayilir_ve_engellenir() throws Exception {
+        account("uzun-parolali");
+        for (int i = 0; i < 5; i++) {
+            assertEquals(400, login("uzun-parolali", "a".repeat(73)).getStatus(), "deneme " + (i + 1));
+        }
+        assertEquals(429, login("uzun-parolali", "dogru-parola-123").getStatus());
+        verify(users, never()).findByUsername(anyString());
+    }
+
+    @Test
     void basarili_giris_sayaci_sifirlar() throws Exception {
         account("sifirlanan");
         for (int i = 0; i < 4; i++) {

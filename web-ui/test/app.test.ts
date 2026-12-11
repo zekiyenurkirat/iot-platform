@@ -55,6 +55,25 @@ describe("giriş", () => {
   });
 
   it.each([
+    ["a".repeat(73), "Parola çok uzun (en fazla 72 bayt)"],
+    ["ş".repeat(37), "Parola çok uzun (en fazla 72 bayt)"], // 37 karakter, 74 bayt: kutu sınırı tek başına yetmez
+    ["bicimsiz", "Kullanıcı adı veya parola geçersiz biçimde"],
+  ])("400 yanıtında genel sunucu hatası yerine nedeni yazar (%#)", async (password, message) => {
+    await login("VIEWER", password);
+
+    expect(text()).toContain(message);
+    expect(text()).not.toContain("sunucu hatası");
+    expect(query<HTMLButtonElement>("form button").disabled).toBe(false);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("parola kutusu sınırı 72 bayttan bir fazladır: yapıştırılan uzun parola geçerli uzunluğa kesilmez", () => {
+    open();
+
+    expect(query<HTMLInputElement>("#password").maxLength).toBe(73);
+  });
+
+  it.each([
     ["network", "API'ye ulaşılamıyor"],
     ["database", "Veritabanına ulaşılamıyor"],
   ] as const)("girişte %s durumu anlaşılır yazılır", async (mode, message) => {

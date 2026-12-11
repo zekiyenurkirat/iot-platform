@@ -15,7 +15,7 @@ için JDK 21 (`JAVA_HOME`) de gerekir.
 Copy-Item .env.example .env
 ```
 
-`.env` içindeki `DEGISTIR` yazan yerlere parola yazın (yalnızca harf ve rakam, en az 12 karakter). Eksik parolaları
+`.env` içindeki `DEGISTIR` yazan yerlere parola yazın (yalnızca harf ve rakam, 12-72 karakter). Eksik parolaları
 rastgele üretip eklemek için: `.\scripts\env-u9-ekle.ps1` (değerleri ekrana yazmaz).
 
 **2. Sertifikalar** (projenin kendi CA'sı; `certs\` klasörü depoya girmez):

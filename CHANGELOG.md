@@ -2,6 +2,16 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.9.1
+
+### Düzeltildi
+- 72 baytı aşan parolada BCrypt yalnızca ilk 72 baytı karşılaştırıyordu; giriş artık 400 döner.
+- Web arayüzü girişte 400 için "sunucu hatası" yerine nedeni yazar; parola kutusu sınırı 73 karakter.
+
+### Eklendi
+- `flyway` açılışında kullanıcı parolaları için 72 bayt denetimi.
+- U11c ZAP görüntüleri (96-98).
+
 ## v0.9
 
 ### Eklendi
