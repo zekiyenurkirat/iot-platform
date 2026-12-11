@@ -1,0 +1,99 @@
+﻿18:59:51  === U11b ölçüm başlıyor; proje iot-yuk ===
+18:59:51  uyku engeli (sistem ve ekran): etkin
+18:59:56  demo yedeği: iot-yedek\iotdb-u11b-oncesi-20261211-185956.dump (2101592 bayt); satır sayıları: 26095 375 24048 4
+19:00:00  demo yığını durduruldu ve kapsayıcıları kaldırıldı (docker compose down; -v yok)
+19:00:17  iot-yuk ayakta; track_commit_timestamp=on
+19:00:17  koşu basamak-50-t1  hedef=50/sn  örnek=1
+19:04:26    yazılan/sn=50 p95=34.506 ms commit_p95=36.483 ms LAG_sonu=2 kayıp=0 çift=0 doyum=hayir
+19:04:27  koşu basamak-50-t2  hedef=50/sn  örnek=1
+19:08:36    yazılan/sn=50 p95=33.478 ms commit_p95=35.607 ms LAG_sonu=1 kayıp=0 çift=0 doyum=hayir
+19:08:36  koşu basamak-50-t3  hedef=50/sn  örnek=1
+19:12:45    yazılan/sn=50 p95=33.349 ms commit_p95=35.345 ms LAG_sonu=1 kayıp=0 çift=0 doyum=hayir
+19:12:45  koşu basamak-200-t1  hedef=200/sn  örnek=1
+19:16:51    yazılan/sn=200 p95=15.157 ms commit_p95=16.664 ms LAG_sonu=5 kayıp=0 çift=0 doyum=hayir
+19:16:51  koşu basamak-200-t2  hedef=200/sn  örnek=1
+19:20:56    yazılan/sn=200 p95=14.984 ms commit_p95=16.348 ms LAG_sonu=3 kayıp=0 çift=0 doyum=hayir
+19:20:56  koşu basamak-200-t3  hedef=200/sn  örnek=1
+19:25:00    yazılan/sn=200 p95=15.903 ms commit_p95=17.67 ms LAG_sonu=4 kayıp=0 çift=0 doyum=hayir
+19:25:00  koşu basamak-500-t1  hedef=500/sn  örnek=1
+19:29:07    yazılan/sn=500 p95=15.591 ms commit_p95=17.603 ms LAG_sonu=10 kayıp=0 çift=0 doyum=hayir
+19:29:07  koşu basamak-500-t2  hedef=500/sn  örnek=1
+19:33:13    yazılan/sn=500 p95=12.873 ms commit_p95=14.152 ms LAG_sonu=8 kayıp=0 çift=0 doyum=hayir
+19:33:13  koşu basamak-500-t3  hedef=500/sn  örnek=1
+19:37:18    yazılan/sn=500 p95=13.529 ms commit_p95=14.907 ms LAG_sonu=9 kayıp=0 çift=0 doyum=hayir
+19:37:18  koşu basamak-1000-t1  hedef=1000/sn  örnek=1
+19:41:23    yazılan/sn=1000.1 p95=13.23 ms commit_p95=14.581 ms LAG_sonu=18 kayıp=0 çift=0 doyum=hayir
+19:41:23  koşu basamak-1000-t2  hedef=1000/sn  örnek=1
+19:45:28    yazılan/sn=1000.1 p95=15.042 ms commit_p95=17.062 ms LAG_sonu=18 kayıp=0 çift=0 doyum=hayir
+19:45:28  koşu basamak-1000-t3  hedef=1000/sn  örnek=1
+19:49:38    yazılan/sn=1000.1 p95=13.257 ms commit_p95=14.61 ms LAG_sonu=18 kayıp=0 çift=0 doyum=hayir
+19:49:38  koşu basamak-1500-t1  hedef=1500/sn  örnek=1
+19:53:48    yazılan/sn=1500.1 p95=13.217 ms commit_p95=14.727 ms LAG_sonu=25 kayıp=0 çift=0 doyum=hayir
+19:53:48  koşu basamak-1500-t2  hedef=1500/sn  örnek=1
+19:57:59    yazılan/sn=1500.1 p95=13.733 ms commit_p95=15.603 ms LAG_sonu=26 kayıp=0 çift=0 doyum=hayir
+19:57:59  koşu basamak-1500-t3  hedef=1500/sn  örnek=1
+20:02:04    yazılan/sn=1500.1 p95=13.137 ms commit_p95=14.512 ms LAG_sonu=24 kayıp=0 çift=0 doyum=hayir
+20:02:04  koşu basamak-2000-t1  hedef=2000/sn  örnek=1
+20:06:09    yazılan/sn=2000.2 p95=11.144 ms commit_p95=13.109 ms LAG_sonu=50 kayıp=0 çift=0 doyum=hayir
+20:06:09  koşu basamak-2000-t2  hedef=2000/sn  örnek=1
+20:10:14    yazılan/sn=2000.2 p95=11.593 ms commit_p95=13.675 ms LAG_sonu=35 kayıp=0 çift=0 doyum=hayir
+20:10:14  koşu basamak-2000-t3  hedef=2000/sn  örnek=1
+20:14:19    yazılan/sn=2000.2 p95=10.999 ms commit_p95=12.947 ms LAG_sonu=43 kayıp=0 çift=0 doyum=hayir
+20:14:19  koşu basamak-2500-t1  hedef=2500/sn  örnek=1
+20:18:28    yazılan/sn=2500.2 p95=14.462 ms commit_p95=16.793 ms LAG_sonu=46 kayıp=0 çift=0 doyum=hayir
+20:18:28  koşu basamak-2500-t2  hedef=2500/sn  örnek=1
+20:22:40    yazılan/sn=2500 p95=15.602 ms commit_p95=18.061 ms LAG_sonu=54 kayıp=0 çift=0 doyum=hayir
+20:22:40  koşu basamak-2500-t3  hedef=2500/sn  örnek=1
+20:26:46    yazılan/sn=2497.9 p95=17.935 ms commit_p95=20.653 ms LAG_sonu=45 kayıp=0 çift=0 doyum=hayir
+20:26:46  koşu basamak-3000-t1  hedef=3000/sn  örnek=1
+20:30:59    yazılan/sn=3000.3 p95=23.199 ms commit_p95=27.436 ms LAG_sonu=51 kayıp=0 çift=0 doyum=hayir
+20:30:59  koşu basamak-3000-t2  hedef=3000/sn  örnek=1
+20:35:03    yazılan/sn=3000.7 p95=32.892 ms commit_p95=39.729 ms LAG_sonu=149 kayıp=0 çift=0 doyum=hayir
+20:35:03  koşu basamak-3000-t3  hedef=3000/sn  örnek=1
+20:39:18    yazılan/sn=3000.1 p95=34.204 ms commit_p95=41.376 ms LAG_sonu=50 kayıp=0 çift=0 doyum=hayir
+20:39:19  sürdürülebilen en yüksek basamak: 3000/sn
+20:39:19  koşu canli-1000-o1-t1  hedef=1000/sn  örnek=1
+20:43:23    yazılan/sn=1000.1 p95=14.071 ms commit_p95=15.929 ms LAG_sonu=19 kayıp=0 çift=0 doyum=hayir
+20:43:23  koşu canli-1000-o1-t2  hedef=1000/sn  örnek=1
+20:47:29    yazılan/sn=1000.1 p95=14.117 ms commit_p95=15.969 ms LAG_sonu=33 kayıp=0 çift=0 doyum=hayir
+20:47:29  koşu canli-1000-o1-t3  hedef=1000/sn  örnek=1
+20:51:34    yazılan/sn=1000.1 p95=13.489 ms commit_p95=15.021 ms LAG_sonu=24 kayıp=0 çift=0 doyum=hayir
+20:51:34  koşu canli-1000-o3-t1  hedef=1000/sn  örnek=3
+20:55:51    yazılan/sn=1000.1 p95=15.149 ms commit_p95=17.294 ms LAG_sonu=24 kayıp=0 çift=0 doyum=hayir
+20:55:51  koşu canli-1000-o3-t2  hedef=1000/sn  örnek=3
+20:59:56    yazılan/sn=1000.1 p95=13.848 ms commit_p95=15.806 ms LAG_sonu=61 kayıp=0 çift=0 doyum=hayir
+20:59:56  koşu canli-1000-o3-t3  hedef=1000/sn  örnek=3
+21:04:02    yazılan/sn=1000.1 p95=14.904 ms commit_p95=17.043 ms LAG_sonu=55 kayıp=0 çift=0 doyum=hayir
+21:04:02  koşu canli-3000-o1-t1  hedef=3000/sn  örnek=1
+21:08:13    yazılan/sn=3000.3 p95=39.53 ms commit_p95=48.216 ms LAG_sonu=103 kayıp=0 çift=0 doyum=hayir
+21:08:13  koşu canli-3000-o1-t2  hedef=3000/sn  örnek=1
+21:12:18    yazılan/sn=3000.5 p95=117.601 ms commit_p95=147.14 ms LAG_sonu=147 kayıp=0 çift=0 doyum=hayir
+21:12:19  koşu canli-3000-o1-t3  hedef=3000/sn  örnek=1
+21:16:24    yazılan/sn=3000.9 p95=453.912 ms commit_p95=525.386 ms LAG_sonu=321 kayıp=0 çift=0 doyum=hayir
+21:16:24  koşu canli-3000-o3-t1  hedef=3000/sn  örnek=3
+21:20:41    yazılan/sn=3000.2 p95=9.473 ms commit_p95=11.959 ms LAG_sonu=72 kayıp=0 çift=0 doyum=hayir
+21:20:41  koşu canli-3000-o3-t2  hedef=3000/sn  örnek=3
+21:24:48    yazılan/sn=3000.2 p95=9.492 ms commit_p95=12.12 ms LAG_sonu=75 kayıp=0 çift=0 doyum=hayir
+21:24:48  koşu canli-3000-o3-t3  hedef=3000/sn  örnek=3
+21:28:56    yazılan/sn=3000.2 p95=9.51 ms commit_p95=12.17 ms LAG_sonu=51 kayıp=0 çift=0 doyum=hayir
+21:28:56  koşu birikim-1-o1  200000 mesaj biriktirilip 1 örnekle boşaltılacak
+21:31:17    biriken (LAG): 200000
+21:32:45    boşaltma: 66.162 sn, 3022.883 satır/sn, kayıp=0
+21:32:45  koşu birikim-2-o3  200000 mesaj biriktirilip 3 örnekle boşaltılacak
+21:35:07    biriken (LAG): 200000
+21:35:57    boşaltma: 26.636 sn, 7508.635 satır/sn, kayıp=0
+21:35:57  koşu birikim-3-o1  200000 mesaj biriktirilip 1 örnekle boşaltılacak
+21:38:18    biriken (LAG): 200000
+21:39:42    boşaltma: 63.08 sn, 3170.577 satır/sn, kayıp=0
+21:39:42  koşu mukerrer-o3  hedef=500/sn  örnek=3
+21:41:34    yazılan/sn=454.1 p95=13.164 ms commit_p95=14.94 ms LAG_sonu=9 kayıp=0 çift=0 doyum=-
+21:41:34  koşu cokme-o3  hedef=500/sn  örnek=3
+21:42:59    docker kill iot-yuk-processing-2 -> çalışan örnek: 2 (iot-yuk-processing-1, iot-yuk-processing-3)
+21:43:51    bölümler kalan 2 örneğe dağıtıldı: 50.487 sn sonra
+21:44:42    yazılan/sn=500 p95=26934.223 ms commit_p95=27070.117 ms LAG_sonu=14 kayıp=0 çift=0 doyum=-
+21:44:42  koşu dayaniklilik  hedef=1500/sn  örnek=1
+22:30:49    yazılan/sn=1500 p95=21.76 ms commit_p95=25.091 ms LAG_sonu=34 kayıp=0 çift=0 doyum=hayir
+22:30:49  bütün koşular tamam
+22:30:53  iot-yuk durduruldu (-v yok); diskleri: iot-yuk_kafkadata, iot-yuk_mosquittodata, iot-yuk_pgdata
+22:31:12  demo yığını geri açıldı; satır sayıları önce=[26095 375 24048 4] şimdi=[26095 375 24048 4] aynı=True
+22:31:16  grafik: ozet.md ve PNG dosyalar─▒ yaz─▒ld─▒

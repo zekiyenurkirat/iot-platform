@@ -348,3 +348,23 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
   izin veriyordu.
 - **Çözüm:** Girişte bayt sınırı ve ilk kurulumda `flyway` denetimi (DY-20). Önce 73 baytın reddini bekleyen testler
   yazıldı ve başarısız oldukları görüldü.
+
+## P27. Yük ölçümünde iki koşuda negatif gecikme (U11b)
+
+- **Belirti:** 42 koşunun ikisinde toplam 10 satırda `received_at` (ya da COMMIT zamanı) `measured_at`'ten önce çıktı;
+  en büyük fark -4 ms.
+- **Neden:** doğrulanmadı. İki saat de aynı sanal makinenin saatidir; dokuz satırın 7 ms içinde kümelenmesi saatin kısa süre
+  geri ayarlanmasına uyuyor.
+- **Ne yapıldı:** planlanan kural uygulandı; iki koşu geçersiz sayıldı ve özet hesaplarından çıkarıldı. Ham veri korundu.
+  Sonuçlar değişmedi (DY-21 U11b-4).
+- **Ders:** geçerlilik kuralı yalnızca yazılı kalırsa uygulanmayabilir; betik negatifi sayıyordu ama ilk özet tablosu
+  koşuları dışlamadan çıkmıştı. Kural çözümleme betiğine konuldu.
+
+## P28. `docker kill` yeniden başlatma politikasını devreye sokmadı (U11b)
+
+- **Belirti:** Ani çökme denemesinde öldürülen işleme örneği `exited` kaldı, `yeniden_baslama=0`; servis `unless-stopped`
+  politikasıyla tanımlı.
+- **Neden:** Docker `docker kill` ile durdurulan kapsayıcıyı elle durdurulmuş sayar. Aynı politikalı geçici kapsayıcıda
+  denendi: `docker kill` sonrası yeniden başlamadı, içeriden `kill -9` ile ölen kapsayıcı yeniden başladı.
+- **Çözüm:** Politika değişmedi. Sonuç "kendiliğinden toparlanma yok" diye değil yöntem notu olarak yazılır; gerçek servis
+  üzerinde içeriden öldürme denemesi ileride yapılacaktır (DY-21 U11b-7).

@@ -72,3 +72,6 @@ web-ui/dist/
 
 # Geliştirme aracının yerel sunucu ayarı
 .claude/launch.json
+
+# Yük ölçümü: başka projenin kapsayıcı dökümü depoya girmez (ozet.md'de yalnızca toplam ortalama)
+docs/test-results/u11b-yuk*/akilli-ev.csv

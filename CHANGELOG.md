@@ -2,6 +2,15 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.10
+
+### Eklendi
+- U11b yük ve ölçeklenebilirlik ölçümü: `load-tests/u11b-yuk.ps1` (ayrı compose projesinde, demo verisine dokunmadan),
+  `load-tests/u11b-grafik.py`, `docker-compose.yuk.yml` (COMMIT zamanı kaydı).
+- Sonuçlar `docs/test-results/u11b-yuk/`: `ozet.md`, `ozet.csv`, `degerlendirme.md`, grafikler. 1000 mesaj/sn karşılandı
+  (kayıp 0, çift 0); 3000 mesaj/sn'ye kadar tek işleme örneğiyle hız tutturuldu; 3 örnekle boşaltma yaklaşık 2,4 kat hızlı.
+- DY-21, P27, P28.
+
 ## v0.9.1
 
 ### Düzeltildi

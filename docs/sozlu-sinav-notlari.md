@@ -511,3 +511,52 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 - Tarayıcı, yapıştırılan uzun metni `maxlength`'te **sessizce keser**. 72'de kesilseydi fazla uzun bir parola geçerli
   bir parolaya dönüşebilirdi. 73 karakter her durumda 72 baytı aşar: API reddeder, ekranda nedeni yazar. Bayt sınırını
   `maxlength` tek başına uygulayamaz.
+
+## U11b: yük ve ölçeklenebilirlik
+
+- **Ölçülen:** 1000 mesaj/sn'de görünür olma süresi medyan 11 ms, p95 15 ms; kayıp 0, çift 0. 3000 mesaj/sn'ye kadar
+  tek işleme örneğiyle hız tutturuldu; doyum bulunmadı (üst sınır bilinmiyor). 3000/sn'de tek örnek tekrarlarla kötüleşti
+  (p95 48 → 147 → 525 ms), 3 örnek 12 ms'de kaldı. Birikim boşaltma: 1 örnek ≈3100, 3 örnek 7509 satır/sn (≈2,4 kat).
+- **Raporda "kanıtladı" deme, "ölçüldü" de:** sonuçlar yalnızca bu koşullar için geçerlidir.
+- **Geçersiz iki koşu** (negatif gecikme) çıkarıldı; yargılar değişmedi. Nedeni doğrulanmadı.
+
+## U11b: sorular ve düzeltilmiş cevaplar
+
+### 1. 1000 mesaj/sn'de kayıp yok, gecikme 15 ms. Bu sistemin gerçek dünyada bu hızı taşıyacağını kanıtlar mı?
+
+- **Hayır.** Öğrencinin saydıkları doğru: tek dizüstü, her şey `127.0.0.1`'de (gerçek ağ yok), sanal sensörler, küçük ve
+  sabit boyutlu mesajlar, tek Kafka broker ve replikasyon yok, 3 dk'lık basamaklar ve 45 dk'lık dayanıklılık.
+- **Eklenecekler:** (a) yük üreticisi, servisler, Kafka ve PostgreSQL **aynı bilgisayarın işlemcisini ve belleğini
+  paylaştı** (simülatör 3000/sn'de bir çekirdeğin yaklaşık %60'ını kullandı); gerçek kurulumda ayrı makineler olur, bu sonucu iki yönde de
+  değiştirebilir. (b) Veri alım servisi tek MQTT istemcisiyle ve tek örnekle çalıştı; yalnızca işleme servisi ölçeklendi.
+  (c) Gecikme `measured_at` (simülatör saati) ile ölçüldü; gerçek cihazların saatleri eşitlenmemiş olabilir, bu yöntem
+  olduğu gibi taşınmaz. (d) Ölçülen gecikme sistemin **içindeki** kısımdır (MQTT alımından COMMIT'e); ağ süresi yoktur.
+- "Gerçek ağda gecikme daha yüksek olur" doğru ama eksik: ağda ayrıca bağlantı kopması, yeniden bağlanma ve mesaj kaybı
+  davranışı da değişir; bunlar bu ölçümde yok.
+
+### 2. 3 işleme servisi neden 3 kat değil yaklaşık 2,4 kat hızlandırdı? Neden 3'ten fazlası yarar sağlamaz?
+
+- **Doğru:** `sensor.readings` konusunun 3 bölümü var; aynı tüketici grubunda bir bölümü yalnızca bir örnek okur. Dördüncü
+  örnek boşta bekler. Üç örnek de aynı bilgisayarı ve aynı PostgreSQL'i paylaşıyor.
+- **Düzeltme: "darboğaz veritabanı" demek ölçümle desteklenmiyor.** PostgreSQL bir çekirdeğin yaklaşık %60'ında (3
+  örnekle %80) çalıştı; doymamıştı. 3 kat olmamasının olası nedenleri: ortak işlemci (simülatör, Kafka, hepsi aynı sanal
+  makinede), bölümler arası dağılım dengesizliği (300 cihaz anahtarla 3 bölüme düşüyor), üç örneğin aynı tabloya eşzamanlı
+  COMMIT'leri. **Hangisinin payı ölçülmedi.** Doğru cümle: "Paylaşılan kaynaklar yüzünden; sınırlayıcı olanı ayrıca
+  ölçmedik."
+- "Daha fazla ölçek için bölüm sayısı ve veritabanı birlikte büyütülmeli": bölüm sayısı kısmı kesin (bölümden fazla
+  örnek işe yaramaz). Veritabanı kısmı bir **varsayım**; sınanmadı. Not: var olan konunun bölüm sayısını artırmak aynı
+  `deviceId`'nin mesajlarını başka bölüme taşır; geçiş sırasında cihaz başına sıra garantisi bozulabilir, bu yüzden
+  planlı yapılır.
+
+### 3. Ani çökmede kayıp ve çift kayıt yok. Hangi iki mekanizma sağlıyor? p95 neden yaklaşık 27 sn?
+
+- **Kayıpsızlık:** offset yalnızca veritabanı COMMIT'inden sonra kaydedilir; ölen örneğin onaylamadığı mesajları başka
+  örnek yeniden okur. **Çiftsizlik:** `UNIQUE(event_id)` ve `ON CONFLICT DO NOTHING`; yeniden okunan mesaj zaten yazılmışsa
+  ikinci satır oluşmaz. Ölçümdeki kanıt: 2 mesaj `YENIDEN_OKUMA` olarak kaydedildi (ölen örnek yazmış ama offset'i
+  kaydedememişti), kayıp 0, çift satır 0.
+- **p95:** öğrencinin açıklaması doğru: Kafka ölen tüketiciyi oturum zaman aşımıyla fark etti (kodda ayarlanmıyor, Kafka
+  varsayılanı 45 sn; ölçülen 50,5 sn bununla uyumlu) ve o süre ölen örneğin bölümünün mesajları bekledi.
+- **Eklenecek:** `docker kill` SIGKILL'dir; örnek gruptan ayrılma isteği gönderemez. Temiz kapatmada yeniden dağıtım
+  saniyeler içinde olurdu. p95 neden 50 sn değil 27 sn: yalnızca bir bölümün (yaklaşık 1/3) mesajları beklerken bekleme
+  süresi 0-50 sn arası dağıldı; mesajların yaklaşık %11'i etkilendi, p95 bu dağılımın yaklaşık ortasına düşer. (Kaba
+  hesap: yaklaşık 28 sn; ölçülen 27. En büyük LAG 7663 de 500/3 mesaj/sn × yaklaşık 46 sn ile uyumlu. Bunlar tahmindir.)
