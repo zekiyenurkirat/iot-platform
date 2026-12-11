@@ -144,6 +144,12 @@ function Bekle-Hazir {
     }
 }
 
+function Demo-Bekle {
+    $son = (Get-Date).AddSeconds(180)
+    while ("$(docker inspect -f '{{.State.Health.Status}}' iot-query-api 2>$null)" -ne "healthy" -and (Get-Date) -lt $son) { Start-Sleep -Seconds 3 }
+    return "$(docker inspect -f '{{.State.Health.Status}}' iot-query-api 2>$null)" -eq "healthy"
+}
+
 # ------------------------------------------------------------------ simülatör (aynı compose projesinde: tek saat)
 $SIM = "$PROJE-sim"
 function Sim-Sil {
@@ -354,19 +360,23 @@ try {
     $etkin = $uyku::SetThreadExecutionState([uint32]2147483651)
     Log "uyku engeli (sistem ve ekran): $(if ($etkin -eq [uint32]2147483651) { 'etkin' } else { 'DOĞRULANAMADI' })"
 
-    if (docker ps -q --filter "label=com.docker.compose.project=iot-platform" --filter "name=iot-postgres") {
-        if (-not (Test-Path -LiteralPath $demoOnce)) {
-            Set-Content -LiteralPath $demoOnce -Value (Sql $demoSayim) -Encoding ASCII
-            $yedek = Join-Path $env:USERPROFILE "iot-yedek"
-            New-Item -ItemType Directory -Force -Path $yedek | Out-Null
-            $ad = "iotdb-u11b-oncesi-{0}.dump" -f (Get-Date -Format "yyyyMMdd-HHmmss")
-            $null = docker exec iot-postgres pg_dump -U $pgUser -Fc -f /tmp/u11b.dump $pgDb
-            if ($LASTEXITCODE -ne 0) { throw "demo yedeği alınamadı" }
-            $null = docker cp "iot-postgres:/tmp/u11b.dump" (Join-Path $yedek $ad)
-            Log "demo yedeği: iot-yedek\$ad ($((Get-Item (Join-Path $yedek $ad)).Length) bayt); satır sayıları: $(Get-Content $demoOnce)"
-        }
+    # Demo açık, durdurulmuş ya da hiç yok olabilir. İlk çalıştırmada açılır (sayım ve yedek için); sonra kapsayıcıları
+    # kaldırılır: durdurulmuş kapsayıcı da adını tutar ve yük projesi aynı adlarla açılamaz
+    if (-not (Test-Path -LiteralPath $demoOnce)) {
+        $null = docker compose up -d 2>&1
+        if (-not (Demo-Bekle)) { throw "demo yığını açılamadı; ölçüm başlamadı" }
+        Set-Content -LiteralPath $demoOnce -Value (Sql $demoSayim) -Encoding ASCII
+        $yedek = Join-Path $env:USERPROFILE "iot-yedek"
+        New-Item -ItemType Directory -Force -Path $yedek | Out-Null
+        $ad = "iotdb-u11b-oncesi-{0}.dump" -f (Get-Date -Format "yyyyMMdd-HHmmss")
+        $null = docker exec iot-postgres pg_dump -U $pgUser -Fc -f /tmp/u11b.dump $pgDb
+        if ($LASTEXITCODE -ne 0) { throw "demo yedeği alınamadı" }
+        $null = docker cp "iot-postgres:/tmp/u11b.dump" (Join-Path $yedek $ad)
+        Log "demo yedeği: iot-yedek\$ad ($((Get-Item (Join-Path $yedek $ad)).Length) bayt); satır sayıları: $(Get-Content $demoOnce)"
+    }
+    if (docker ps -aq --filter "label=com.docker.compose.project=iot-platform") {
         $null = docker compose down 2>&1
-        Log "demo yığını durduruldu (docker compose down; -v yok)"
+        Log "demo yığını durduruldu ve kapsayıcıları kaldırıldı (docker compose down; -v yok)"
     }
 
     Sim-Sil
@@ -410,8 +420,7 @@ finally {
     $null = Dc @("down")
     Log "$PROJE durduruldu (-v yok); diskleri: $((docker volume ls -q | Where-Object { $_ -like "$($PROJE)_*" }) -join ', ')"
     $null = docker compose up -d 2>&1
-    $son = (Get-Date).AddSeconds(180)
-    while ("$(docker inspect -f '{{.State.Health.Status}}' iot-query-api 2>$null)" -ne "healthy" -and (Get-Date) -lt $son) { Start-Sleep -Seconds 3 }
+    $null = Demo-Bekle
     $simdi = Sql $demoSayim
     $onceki = if (Test-Path -LiteralPath $demoOnce) { "$(Get-Content -LiteralPath $demoOnce)" } else { "" }
     Log "demo yığını geri açıldı; satır sayıları önce=[$onceki] şimdi=[$simdi] aynı=$($onceki -eq "$simdi")"
