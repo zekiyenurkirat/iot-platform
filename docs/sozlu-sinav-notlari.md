@@ -476,10 +476,9 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 
 ### 4. Parola alanı 100 karaktere izin veriyor ama BCrypt 72 bayt kullanıyor. 72 bayttan uzun parolada ne olur?
 
-- **Girişte hata vermez, keser:** `matches` yalnızca ilk 72 baytı karşılaştırır (denendi: 72 baytlık parolanın sonuna
-  28 karakter eklenince yine kabul edildi). `encode` ise 72 bayttan uzununu reddeder; `pgcrypto`'nun `crypt`'i sessizce
-  keser.
-- **Risk düşük:** yararlanmak için ilk 72 baytın tamamını bilmek gerekir; `parola-ayarla.ps1` parolayı 12-72 harf ve
-  rakamla sınırlar. `.env`'den V3 ile ilk kurulumda böyle bir sınır yok.
-- **Öneri (yapılmadı):** girişte UTF-8 uzunluğu 72 baytı aşan parola reddedilsin (karakter sayısı yetmez: Türkçe harf
-  2 bayttır).
+- **Kütüphane hata vermez, keser:** `BCryptPasswordEncoder.matches` yalnızca ilk 72 baytı karşılaştırır (denendi:
+  72 baytlık parolanın sonuna 28 karakter eklenince yine eşleşti). `encode` 72 bayttan uzununu reddeder; `pgcrypto`'nun
+  `crypt`'i sessizce keser.
+- **Düzeltme (DY-20):** girişte UTF-8 uzunluğu 72 baytı aşan parola 400; deneme sayaçta sayılır. Sınır karakterle
+  değil baytla: Türkçe harf 2 bayttır (36 "ş" = 72 bayt). İlk kurulumda `flyway` servisi aynı sınırı denetler.
+- **Risk zaten düşüktü:** yararlanmak için ilk 72 baytın tamamını bilmek gerekirdi.

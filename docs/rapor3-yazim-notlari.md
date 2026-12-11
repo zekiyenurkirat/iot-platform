@@ -307,3 +307,13 @@ etkilemediği sözdizim ağacı taraması ve loglarla doğrulandı. E5 compose d
   bu iki uç başka cihaz adlarıyla istendi ve 401 döndü.)
 - `/api/rejected-messages`: `VIEWER` 247 kez 403; `ADMIN` 11 kez 200 (geçersiz parametrelerde 400). Rol kuralı
   taramada da görünüyor.
+
+## Güvenlik incelemesi sırasında bulunan ve giderilen sorunlar (rapor tablosu)
+
+| Sorun | Nasıl bulundu | Etki | Çözüm | Doğrulama |
+| --- | --- | --- | --- | --- |
+| `deviceId` parametresinde boş bayt (B1) | OWASP ZAP taraması (geçerli örnek değerlerle ikinci tur) | Üç uçta 500; iç ayrıntı sızmıyor, veri değişmiyor | `deviceId` alan beş uçta cihaz adı kuralı; 400 | `ValidationTest`, `HostileInputPostgresTest`; ZAP yinelemesinde düşük ve üstü uyarı 0 |
+| Giriş kullanıcı adında boş bayt | Koda bakılarak (ZAP bulmadı) | Belirteçsiz istekle 500 | Denetim karakteri yasağı; 400, deneme sayılır | `ValidationTest`, `LoginLockTest`; demo API'sine istek 400 |
+| BCrypt 72 bayt sınırı | B1 düzeltmesinin ardından girdiler gözden geçirilirken fark edildi | 72 baytı aşan parolada yalnızca ilk 72 bayt karşılaştırılıyordu; risk düşük | Girişte 400; ilk kurulumda `flyway` açılış denetimi | `ValidationTest`, `LoginLockTest` (72 bayt kabul, 73 red, Türkçe harf); `flyway` denetimi; `mvn test` 481/481; U9 42/42 |
+
+Test sayısı artık 481 (U10'daki 463 + B1'de 10 + 72 bayt sınırında 8).

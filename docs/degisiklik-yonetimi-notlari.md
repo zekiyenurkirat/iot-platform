@@ -329,3 +329,15 @@ Tablo 4.5 hata yanıtlarında `GET` uçları için 400 yoktur.
 | U11c-3 | Kullanıcı adında denetim karakteri yasak; 400 ve deneme sayılır | Boş bayt 500, sayılmıyordu | Aynı bulgunun belirteçsiz yolu | Bean doğrulaması (sayaçtan önce reddeder, deneme sayılmazdı) |
 
 **3. raporda:** güvenlik testlerine ZAP taraması ve "önce / sonra" tablosu; "karşılaşılan sorunlar"a B1 (P25).
+
+## DY-20: Parola uzunluğu sınırı 72 bayt (U11c)
+
+**Raporda:** parola uzunluğu için kural yazmaz; parolalar BCrypt ile saklanır.
+
+| No | Karar | Öncesi | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U11c-4 | Girişte UTF-8 uzunluğu 72 baytı aşan parola 400; deneme sayılır | En çok 100 karakter; BCrypt 72. bayttan sonrasını sessizce yok sayıyordu | Girilen parolanın tamamı denetlensin | `@Size(max = 72)` (karakter bayt değildir); parolayı önce SHA-256 ile özetlemek (mevcut özetler geçersiz olur) |
+| U11c-5 | `flyway` servisi açılırken `.env`'deki iki parolanın 72 baytı aşmadığı denetlenir | İlk kurulumda sınır yoktu | V3 uygulanmış bir göçtür, değiştirilemez | SQL ile denetlemek (hata veren ifade parolayla birlikte veritabanı loguna yazılabilir) |
+
+`parola-ayarla.ps1` zaten 12-72 harf ve rakam kabul ediyordu. Web arayüzündeki parola kutusu 100 karaktere izin
+vermeyi sürdürür; 72 baytı aşan parola orada genel hata iletisi gösterir.
