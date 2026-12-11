@@ -316,3 +316,16 @@ Web arayüzü (DY-10, DY-13), `rejected_messages` ve `duplicate_events` tablolar
 | U11-3 | Kapsayıcı bellek sınırları | N6 yalnızca JVM sınırını sayıyor | Toplamın 7,6 GiB altında kalması | Yalnızca JVM sınırı |
 
 N7 notu: "tek komut" bir kereye özgü hazırlığı (`.env`, sertifikalar, CA) içermez; raporda böyle yazılır.
+
+## DY-19: Güvenlik taraması ve girdi doğrulaması (U11c)
+
+**Raporda:** güvenlik doğrulaması T1-T6 senaryolarıdır (Tablo 4.7); otomatik tarama aracı ve girdi biçimi kuralı yazmaz.
+Tablo 4.5 hata yanıtlarında `GET` uçları için 400 yoktur.
+
+| No | Karar | Öncesi | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U11c-1 | OWASP ZAP ile otomatik API taraması; ayrı, iç ağlı compose projesinde | Yalnızca elle yazılmış senaryolar | Tasarlanmamış girdileri de denemek | Yalnızca T1-T6; demo yığınını taramak (veriyi değiştirebilir) |
+| U11c-2 | `deviceId` alan bütün uçlarda `[A-Za-z0-9_-]{1,64}`; uymayan değer 400 | Boş bayt 500; diğer geçersiz değerler 404 ya da (alarmlarda) boş liste | Bulgu B1; cihaz adı kuralı ortak modülde zaten var | Veritabanı hatalarını topluca 400'e çevirmek (başka hataları gizler) |
+| U11c-3 | Kullanıcı adında denetim karakteri yasak; 400 ve deneme sayılır | Boş bayt 500, sayılmıyordu | Aynı bulgunun belirteçsiz yolu | Bean doğrulaması (sayaçtan önce reddeder, deneme sayılmazdı) |
+
+**3. raporda:** güvenlik testlerine ZAP taraması ve "önce / sonra" tablosu; "karşılaşılan sorunlar"a B1 (P25).

@@ -331,3 +331,12 @@ yaratılınca aynı konum artık ayrı satır olur (ADR-0009).
   olmadığı için hep aynı dosyaya yazılıyordu.
 - **Çözüm:** Benzersiz ad doğrudan `entegrasyon-sonuc*.txt` için aranıyor. Önceki sonuç git'ten geri alındı, yeni sonuç
   `-2` adıyla saklandı.
+
+## P25. Boş bayt içeren girdi 500 döndürüyordu (U11c, güvenlik taraması)
+
+- **Belirti:** `deviceId=%00` ve kullanıcı adında boş bayt olan giriş isteği 500 döndürüyordu.
+- **Neden:** PostgreSQL metinde boş baytı kabul etmez; API bu girdiyi sorgudan önce reddetmiyordu.
+- **Nasıl bulundu:** ZAP'in ilk turu temiz çıktı, çünkü ürettiği değerler girdi denetiminde kalıp sorguya ulaşmıyordu.
+  API tanımına geçerli örnek değerler eklenince üç uçta 500 göründü; giriş ucundaki yol koda bakılarak bulundu.
+- **Çözüm:** Girdi doğrulaması (DY-19). Önce 500'ü gösteren test yazıldı, sonra düzeltildi.
+- **Ders:** "0 bulgu" sonucu, tarayıcının koda ne kadar ulaştığı denetlenmeden yeterli sayılmaz.

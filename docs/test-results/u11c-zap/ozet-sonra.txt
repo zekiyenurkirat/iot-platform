@@ -1,0 +1,51 @@
+﻿demo yığını durduruluyor (docker compose down, -v yok)
+proje iot-zap | iç ağ: true | API kapsayıcısında varsayılan yol sayısı: 0 | bilgisayara yayımlanan port: 0
+deneme verisi: okuma=1200 alarm=50
+giriş denemesi başarılı (belirteç yazılmaz)
+anonim koşu: LOGIN_MAX_FAILURES=1000000
+  anonim-sonra: çıkış=0 süre=33 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 0	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2639 istek: 200=1, 400=37, 401=2600, 404=1
+      GET /api/devices                       401=1
+      GET /api/devices/sensor-001/readings   
+      GET /api/devices/sensor-001/latest     
+      GET /api/readings                      401=243
+      GET /api/alarms                        401=586
+      GET /api/duplicates                    401=473
+      GET /api/stats                         401=1
+      GET /api/thresholds                    401=1
+      GET /api/rejected-messages             401=247
+    5xx yanıtlar: yok
+    anonim-sonra.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    anonim-sonra.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+viewer koşusu: LOGIN_MAX_FAILURES=5
+  viewer-ornekli-sonra: çıkış=0 süre=25 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 0	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2700 istek: 200=83, 400=1802, 401=90, 403=530, 404=79, 405=1, 429=115
+      GET /api/devices                       200=1
+      GET /api/devices/sensor-001/readings   200=21 400=472
+      GET /api/devices/sensor-001/latest     200=1
+      GET /api/readings                      200=10 400=241 404=2
+      GET /api/alarms                        200=27 400=585
+      GET /api/duplicates                    200=21 400=470 404=2
+      GET /api/stats                         200=1
+      GET /api/thresholds                    200=1
+      GET /api/rejected-messages             403=247
+    5xx yanıtlar: yok
+    viewer-ornekli-sonra.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    viewer-ornekli-sonra.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+admin koşusu: LOGIN_MAX_FAILURES=5
+  admin-ornekli-sonra: çıkış=0 süre=25 sn | FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 0	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 114
+    erişim logunda 2716 istek: 200=103, 400=2292, 401=90, 403=34, 404=81, 405=1, 429=115
+      GET /api/devices                       200=1
+      GET /api/devices/sensor-001/readings   200=21 400=472
+      GET /api/devices/sensor-001/latest     200=1
+      GET /api/readings                      200=10 400=241 404=2
+      GET /api/alarms                        200=27 400=585
+      GET /api/duplicates                    200=21 400=470 404=2
+      GET /api/stats                         200=1
+      GET /api/thresholds                    200=1
+      GET /api/rejected-messages             200=11 400=244
+    5xx yanıtlar: yok
+    admin-ornekli-sonra.html -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+    admin-ornekli-sonra.json -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)
+iot-zap durduruldu (-v yok). Kalan diskleri: iot-zap_kafkadata, iot-zap_mosquittodata, iot-zap_pgdata
+demo yığını geri açıldı

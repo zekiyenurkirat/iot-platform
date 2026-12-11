@@ -13,13 +13,17 @@
   viewer ve admin koşularını, geçerli örnek değerlerle zenginleştirilmiş API tanımıyla yapar. ZAP'in kendi ürettiği
   değerler girdi denetiminde (400/404) kaldığı için sorgu parametreleri aksi halde sorguya ulaşmaz. Servis değişmez.
 
+.PARAMETER Sonra
+  Düzeltme sonrası yineleme: anonim (yayımlanan tanım) + viewer ve admin (örnek değerli tanım). Dosya adlarına
+  "-sonra" eklenir; önceki sonuçların üzerine yazılmaz.
+
 .PARAMETER SadeceHazirlik
   Projeyi açar, ağın iç ağ olduğunu ve girişin çalıştığını denetler; tarama yapmaz.
 
 .EXAMPLE
   .\scripts\u11c-zap-taramasi.ps1
 #>
-param([switch]$SadeceHazirlik, [switch]$Ornekli)
+param([switch]$SadeceHazirlik, [switch]$Ornekli, [switch]$Sonra)
 
 . (Join-Path $PSScriptRoot "ortak.ps1")
 $ErrorActionPreference = "Continue"
@@ -30,7 +34,7 @@ $calisma = Join-Path $kok ".tmp\zap-wrk"          # ZAP'in yazdığı ham dosyal
 $PROJE = "iot-zap"
 $IMAJ = "zaproxy/zap-stable:latest"
 $satirlar = New-Object System.Collections.Generic.List[string]
-$ozetAdi = if ($Ornekli) { "ozet-ornekli.txt" } else { "ozet.txt" }
+$ozetAdi = if ($Sonra) { "ozet-sonra.txt" } elseif ($Ornekli) { "ozet-ornekli.txt" } else { "ozet.txt" }
 
 function Yaz([string]$m) { $satirlar.Add($m); Write-Host $m }
 function Dc([string[]]$argumanlar) {
@@ -78,14 +82,14 @@ function Ornekli-Tanim([string]$hedef) {
     [IO.File]::WriteAllText($hedef, ($tanim | ConvertTo-Json -Depth 40), (New-Object System.Text.UTF8Encoding($false)))
 }
 
-function Tara([string]$ad, [string]$belirtec) {
+function Tara([string]$ad, [string]$belirtec, [bool]$ornekliTanim) {
     New-Item -ItemType Directory -Force -Path $calisma | Out-Null
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "docker"
     $argumanlar = @("run", "--rm", "--network", "container:iot-query-api", "-v", "${calisma}:/zap/wrk:rw")
     if ($belirtec) { $argumanlar += @("-e", "ZAP_AUTH_HEADER_VALUE") }
     $tanim = @("-t", "https://localhost:8443/v3/api-docs")
-    if ($Ornekli) {
+    if ($ornekliTanim) {
         Ornekli-Tanim (Join-Path $calisma "tanim-ornekli.json")
         $tanim = @("-t", "tanim-ornekli.json", "-O", "https://localhost:8443")
     }
@@ -159,20 +163,20 @@ try {
 
     if (-not $SadeceHazirlik) {
         # 1) anonim: giriş deneme sınırı yalnızca bu koşuda yükseltilir
-        if (-not $Ornekli) {
+        if ($Sonra -or -not $Ornekli) {
         $env:ZAP_LOGIN_MAX_FAILURES = "1000000"
         $null = Dc @("up", "-d", "--force-recreate", "--no-deps", "query-api"); Remove-Item Env:ZAP_LOGIN_MAX_FAILURES
         Api-Hazir
         Yaz "anonim koşu: LOGIN_MAX_FAILURES=$(docker exec iot-query-api printenv LOGIN_MAX_FAILURES)"
-        Tara "anonim" ""
+        Tara $(if ($Sonra) { "anonim-sonra" } else { "anonim" }) "" $false
         }
         # 2-3) belirteçli koşular gerçek sınırla; her koşu temiz bir API kapsayıcısıyla (boş erişim logu)
         foreach ($x in @(@("viewer", "VIEWER_PASSWORD"), @("admin", "ADMIN_PASSWORD"))) {
             $null = Dc @("up", "-d", "--force-recreate", "--no-deps", "query-api")
             Api-Hazir
             Yaz "$($x[0]) koşusu: LOGIN_MAX_FAILURES=$(docker exec iot-query-api printenv LOGIN_MAX_FAILURES)"
-            $ad = if ($Ornekli) { "$($x[0])-ornekli" } else { $x[0] }
-            Tara $ad (Belirtec-Al $x[0] $x[1])
+            $ad = if ($Sonra) { "$($x[0])-ornekli-sonra" } elseif ($Ornekli) { "$($x[0])-ornekli" } else { $x[0] }
+            Tara $ad (Belirtec-Al $x[0] $x[1]) ($Ornekli -or $Sonra)
         }
     }
 }

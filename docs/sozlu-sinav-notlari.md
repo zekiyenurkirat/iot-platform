@@ -417,3 +417,30 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | "Sistem güvenli" | "Yerel kurulum için: MQTT ve API TLS ve kimlik doğrulamalı; Kafka kimlik doğrulamasız (bilinen sınırlama)" |
 | "Manuel onay testi gerçek Kafka ile yapıldı" | "Broker gerçek Mosquitto; Kafka yazımının sonucunu test yönetiyor" |
 | "463 test sistemin doğru olduğunu kanıtlar" | "Denetlenen davranışlar sınandı; yük, ölçekleme ve bağımsız sızma testi yapılmadı" |
+
+## API uç noktaları (OpenAPI tanımından) ve 2. rapordaki Tablo 4.5'e göre fark
+
+| Yöntem ve yol | Ne yapar | Yetki | Tablo 4.5'e göre | Kayıt |
+| --- | --- | --- | --- | --- |
+| `POST /api/auth/login` | Giriş yapar, süreli JWT döndürür | Herkes | Değişti: yanıtta `tokenType`, `role`; 429 deneme sınırı; 400; 503 | DY-11 (U8-5, U8-7), DY-14 (U9-3), DY-19 |
+| `GET /api/devices` | Cihaz listesi | VIEWER, ADMIN | Aynı | |
+| `GET /api/devices/{id}/readings` | Bir cihazın okumaları (zaman aralığı, sayfalı) | VIEWER, ADMIN | Değişti: sayfa boyutu üst sınırı ve biçimsiz `id` 400; yanıtta ek alanlar | DY-11 (U8-5, U8-6), DY-19 |
+| `GET /api/devices/{id}/latest` | Cihazın ölçüm zamanına göre son değeri | VIEWER, ADMIN | Değişti: biçimsiz `id` 400; yanıtta ek alanlar | DY-11 (U8-5), DY-19 |
+| `GET /api/alarms` | Alarmlar (zaman aralığı, cihaz filtresi, sayfalı) | VIEWER, ADMIN | Değişti: `deviceId` filtresi ve sayfalama; 400 | DY-11 (U8-4), DY-19 |
+| `GET /api/thresholds` | Eşik değerleri | VIEWER, ADMIN | Aynı | |
+| `PUT /api/thresholds/{sensorType}` | Eşik değerini günceller | ADMIN | Aynı | |
+| `GET /api/readings` | Son kaydedilen okumalar (tümü ya da bir cihaz) | VIEWER, ADMIN | **Eklendi** | DY-11 (U8-3), DY-19 |
+| `GET /api/duplicates` | Engellenen mükerrerler | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4), DY-19 |
+| `GET /api/stats` | Toplam sayılar | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4) |
+| `GET /api/rejected-messages` | İşleme servisinin reddettiği mesajlar | ADMIN | **Eklendi** | DY-12 (V5-4) |
+
+- Toplam 11 uç: Tablo 4.5'teki 7'nin hepsi duruyor (**kaldırılan yok**), 4 uç eklendi.
+- OpenAPI tanımında olmayan ve belirteç istemeyen yollar: `/v3/api-docs` ve Swagger arayüzü (DY-10; `SWAGGER_ENABLED`).
+- Tanımlı olmayan her yol kapalıdır (`anyRequest().denyAll()`).
+
+## U11c: güvenlik taraması ve B1
+
+- **ZAP ne yapar?** OpenAPI tanımındaki uçlara bozuk ve saldırı benzeri değerler gönderir, yanıtları inceler.
+- **Neden ayrı projede?** Etkin tarama veri değiştirebilir; iç ağ sayesinde başka bir hedefe ulaşamaz.
+- **Bulgu:** boş bayt 500 döndürüyordu; girdi doğrulamasıyla 400 oldu (önce / sonra: `bulgular.md`).
+- **Sınır:** geliştirici taramasıdır; bağımsız sızma testi değildir.

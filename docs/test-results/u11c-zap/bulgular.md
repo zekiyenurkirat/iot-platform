@@ -39,7 +39,7 @@ sınanmamıştı. İkinci turda API tanımının geçici bir kopyasına her para
 
 | No | Bulgu | ZAP düzeyi | Sınıf | Açıklama |
 | --- | --- | --- | --- | --- |
-| B1 | `deviceId=%00` (boş bayt) verilince `/api/readings`, `/api/alarms`, `/api/duplicates` 500 döndürüyor | Düşük (güven: yüksek) | **Karar bekliyor** | Aşağıda |
+| B1 | `deviceId=%00` (boş bayt) verilince `/api/readings`, `/api/alarms`, `/api/duplicates` 500 döndürüyordu | Düşük (güven: yüksek) | **Düzeltildi** | Aşağıda |
 | B2 | Sunucu istemci hatası kodu döndürdü (400/401/403/404/405/429) | Bilgi | Yanlış alarm | Bu yanıtlar beklenen davranıştır: girdi, kimlik ve yetki denetimleri isteği reddediyor |
 | B3 | Kimlik doğrulama isteği tespit edildi | Bilgi | Yanlış alarm | Açık değil; ZAP giriş ucunu tanıdığını bildiriyor |
 
@@ -52,8 +52,29 @@ sınanmamıştı. İkinci turda API tanımının geçici bir kopyasına her para
   deneme sınırına takılmıyor; koddan çıkarılan bir sonuçtur, art arda istekle sınanmadı.
 - **Etki:** Yanıt yalnızca zaman, durum, hata adı ve yol içeriyor; iç ayrıntı sızmıyor. Veri değişmiyor. Sorgular
   parametreli olduğu için SQL enjeksiyonu değil. Sonuç: girdi doğrulama eksikliği ve sunucu logunda gereksiz hata kaydı.
-- **Doğrulama:** Demo API'sinde okuma istekleriyle yinelendi: üç uç ve giriş 500; satır sayıları değişmedi.
-  `/api/devices/%00/latest` 400 döndürüyor.
+- **Doğrulama (düzeltmeden önce):** Demo API'sinde okuma istekleriyle yinelendi: üç uç ve giriş 500; satır sayıları
+  değişmedi. `/api/devices/%00/latest` 400 döndürüyordu (Tomcat yol içindeki boş baytı kendisi reddediyor).
+
+### B1 düzeltmesi ve sonrası
+
+- **Çözüm:** `deviceId` alan beş uçta ortak modüldeki cihaz adı kuralı (`[A-Za-z0-9_-]{1,64}`); girişte kullanıcı
+  adında denetim karakteri yasağı. İkisi de 400 döner; giriş denemesi sayaçta sayılır.
+- **Aynı sorunun başka yerde olup olmadığı:** `HostileInputPostgresTest`, metin alan bütün girdilere (yol, sorgu,
+  gövde) boş bayt, denetim karakteri, eşsiz vekil karakter ve 100-5000 karakter gönderir. Düzeltmeden önce yalnızca
+  dört girdi 500 verdi (üç `deviceId` ve `username`); sonrasında hiçbiri 5xx vermiyor.
+- **Testler:** `mvn test` 473/473 (atlanan yok); U8 API betiği 63/63; U9 güvenlik betiği 42/42.
+
+| Koşu | WARN önce → sonra | 500 önce → sonra | 200 önce → sonra | 400 önce → sonra | 404 önce → sonra |
+| --- | --- | --- | --- | --- | --- |
+| `anonim` | 0 → 0 | 0 → 0 | 1 → 1 | 37 → 37 | 1 → 1 |
+| `viewer-ornekli` | 1 → 0 | 3 → 0 | 202 → 83 | 1446 → 1802 | 313 → 79 |
+| `admin-ornekli` | 1 → 0 | 3 → 0 | 222 → 103 | 1936 → 2292 | 315 → 81 |
+
+Sonraki koşuların adları `-sonra` ekiyle: `anonim-sonra`, `viewer-ornekli-sonra`, `admin-ornekli-sonra`
+(`ozet-sonra.txt`; betik `-Sonra`). Her biri FAIL 0, WARN 0, geçen kural 114; süre 33 sn, 25 sn, 25 sn.
+
+200 ve 404 sayılarının azalmasının nedeni: ZAP'in bozduğu `deviceId` değerleri artık sorguya ulaşmadan biçim
+denetiminde 400 alıyor. Önceki turda bu değerler sorguya ulaşmış ve enjeksiyon bulgusu çıkmamıştı.
 
 ## Yöntem ve sınırlamalar
 
