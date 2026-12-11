@@ -444,3 +444,42 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 - **Neden ayrı projede?** Etkin tarama veri değiştirebilir; iç ağ sayesinde başka bir hedefe ulaşamaz.
 - **Bulgu:** boş bayt 500 döndürüyordu; girdi doğrulamasıyla 400 oldu (önce / sonra: `bulgular.md`).
 - **Sınır:** geliştirici taramasıdır; bağımsız sızma testi değildir.
+
+## U11c: sorular ve düzeltilmiş cevaplar
+
+### 1. İlk ZAP koşuları temiz çıktı ama kodda hata vardı. Neden görülmedi?
+
+- ZAP'in ürettiği değerler girdi denetiminde kalıyordu (400/404). `viewer` ve `admin` koşularında `/api/readings`,
+  `/api/alarms`, `/api/duplicates` hiç 200 döndürmedi: sorgular sınanmadan "bulgu yok" denmişti.
+- Erişim logundan fark edildi; API tanımının kopyasına geçerli örnek değerler eklenip yinelenince 500 göründü.
+- Giriş ucundaki aynı hatayı ZAP ikinci turda da bulmadı; **koda bakarak** bulundu.
+- Ders: aracın "temiz" sonucu, isteklerin nereye ulaştığı denetlenmeden yeterli değildir.
+
+### 2. Boş bayt neden 500'e yol açıyordu? Düzeltme neden girdi denetiminde?
+
+- PostgreSQL metinde boş baytı kabul etmez; API önceden reddetmediği için sorgu hata verdi ve 500 döndü.
+- Kötü girdi kapıda reddedilmeli. Veritabanı hatalarını hata işleyicisinde topluca 400'e çevirmek gerçek arızaları da
+  gizlerdi.
+- `deviceId` için **beyaz liste** (yalnızca `[A-Za-z0-9_-]{1,64}`): izin verilen bellidir, unutulan karakter olmaz.
+  Kullanıcı adında ise **kara liste** (yalnızca denetim karakteri yasak): adlarda Türkçe harf gibi karakterler serbest
+  kalsın diye. "Her yerde beyaz liste kullandım" deme.
+
+### 3. Taramayı neden ayrı, iç ağlı projede yaptın? Bu tarama neyi kanıtlamaz?
+
+- Etkin tarama veri değiştirebilir (ör. eşikler): demo verisi korunsun diye ayrı proje ve ayrı diskler. İç ağ sayesinde
+  ZAP internete ve bilgisayardaki başka servislere ulaşamazdı.
+- Sistemin güvenli olduğunu kanıtlamaz: yalnızca ZAP'in **denediği girdilerle bulamadığını** gösterir; açık olmadığını
+  göstermez. Yalnızca sorgulama API'si tarandı (Mosquitto, Kafka, PostgreSQL, web arayüzü değil).
+- Güvenlik altyapısı (TLS, MQTT yetkisi, deneme sınırı, veritabanı rolleri) U9 betiğiyle; rol kuralları (`VIEWER` eşik
+  güncelleyemez) U8 betiği ve U10 testleriyle sınandı. Bunlar elle değil, yazdığımız betik ve testlerdir.
+- İş mantığına yönelik ayrı bir saldırı çalışması yapılmadı. Geliştirici taramasıdır, bağımsız sızma testi değildir.
+
+### 4. Parola alanı 100 karaktere izin veriyor ama BCrypt 72 bayt kullanıyor. 72 bayttan uzun parolada ne olur?
+
+- **Girişte hata vermez, keser:** `matches` yalnızca ilk 72 baytı karşılaştırır (denendi: 72 baytlık parolanın sonuna
+  28 karakter eklenince yine kabul edildi). `encode` ise 72 bayttan uzununu reddeder; `pgcrypto`'nun `crypt`'i sessizce
+  keser.
+- **Risk düşük:** yararlanmak için ilk 72 baytın tamamını bilmek gerekir; `parola-ayarla.ps1` parolayı 12-72 harf ve
+  rakamla sınırlar. `.env`'den V3 ile ilk kurulumda böyle bir sınır yok.
+- **Öneri (yapılmadı):** girişte UTF-8 uzunluğu 72 baytı aşan parola reddedilsin (karakter sayısı yetmez: Türkçe harf
+  2 bayttır).
