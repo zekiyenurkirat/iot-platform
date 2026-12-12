@@ -599,3 +599,56 @@ Kanıtlar: `docs/test-results/u12-kabul/kabul-sonuc.md`.
 - **Düzeltme:** yeni eşik değişiklikten sonra **ölçülen** değil, sonra **işlenen** okumalara uygulanır. İşleme servisi
   eşikleri her toplu işlemin başında okur (`BatchProcessor.java:121`); birikmiş, önceden ölçülmüş mesajlar da yeni eşikle
   değerlendirilir. UC7'de eşik 55 iken veri akmadığı için 55'e göre alarm üretilmedi.
+
+## U12b: panelden eşik yönetimi
+
+**Not:** VIEWER'a düzenleme kutusunu göstermemek güvenlik değil kullanıcı kolaylığıdır; yetki kontrolü sunucuda yapılır,
+kanıtı 108 (Swagger'dan VIEWER PUT → 403).
+
+### 1. Panel 3 saniyede bir yenileniyor. Yazdığınız eşik neden silinmiyor? İki yönetici aynı anda değiştirirse ne olur?
+
+Cevap bekliyor.
+
+### 2. Logdaki "eski değer" neden güncellemeyle aynı SQL ifadesinde, satır kilitlenerek okunuyor? Bu log bir denetim kaydının yerini tutar mı?
+
+Cevap bekliyor.
+
+### 3. `demo.ps1` MQTT parolasını nereden alıyor? Neden terminalde değişken tanımlanmıyor, ekrana yazılan komutta neden parola yok?
+
+Cevap bekliyor.
+
+## Piyasadaki IoT platformlarıyla karşılaştırma
+
+Diğer platformlar hakkındaki maddeler resmi belge sayfalarından alındı (ThingsBoard sayfaları araç özetinden okundu,
+birebir metin değil). Raporda kaynak gösterilecekse sayfalar önce tarayıcıda açılıp doğrulanmalı. Sözlüde "bizde yok,
+çünkü kapsam veri toplama, tekilleştirme ve ölçüm" demek dürüst cevaptır.
+
+| Konu | Olgun platformlarda | Bizde olan | Bizde olmayan |
+| --- | --- | --- | --- |
+| Eşik ve alarm yönetimi | ThingsBoard: kurallar cihaz profili ya da tek cihaz düzeyinde; "süre boyunca" ve "art arda N kez" koşulları; önem derecesi [1] | Sensör tipi başına alt ve üst eşik; API ve panelden değiştirme | Cihaz başına eşik, süre koşulu, önem derecesi |
+| Zaman serisi grafikleri | ThingsBoard: panolarda grafik bileşenleri, zaman penceresi ve toplulaştırma [2] | Tablolar, sayaç kartları, zaman aralığı sorgusu (API) | Grafik yok |
+| Alarm yaşam döngüsü | ThingsBoard: aktif/temizlenmiş ve onaylanmış/onaylanmamış durumları, kişiye atama [3] | Eşik dışı her okuma için bir alarm satırı | Onaylama, kapanma, atama; art arda alarmları birleştirme |
+| Bildirim | ThingsBoard: web, mobil, SMS, e-posta, Slack, Teams [4] | Panelde alarm listesi (kullanıcı bakarsa görür) | Dışarıya bildirim |
+| Cihaz yönetimi ve cihaz başına kimlik | ThingsBoard: erişim belirteci, MQTT kullanıcı/parola ya da X.509 [5]; AWS IoT: her cihaza ayrı sertifika önerilir, iptal edilebilir [6] | İlk mesajda otomatik cihaz kaydı; TLS, parola ve ACL | Bütün sanal sensörler **tek** MQTT kullanıcısıyla bağlanır: o parolayı bilen herhangi bir `deviceId` adına yazabilir. Cihaz ekleme, silme, devre dışı bırakma yok |
+| Cihaza komut | ThingsBoard RPC [7]; Azure IoT Hub "direct methods" (istek-yanıt) [8] | Yok; veri tek yönlü (cihazdan sunucuya) | Komut ve yapılandırma gönderme |
+| Denetim kaydı | ThingsBoard: kullanıcı işlemleri kim, ne zaman, başarılı mı diye kaydedilir ve süzülür [9] | Eşik değişikliği logda eski ve yeni değerle; `updated_at` | Kalıcı, sorgulanabilir denetim tablosu (kapsayıcı yenilenince log silinir) |
+| Yüksek erişilebilirlik | ThingsBoard küme: durumsuz servisler, bölüm yeniden dağıtımı, 3 düğümlü Kafka ve ZooKeeper [10] | İşleme servisi 3 örnek çalışabilir (U11b'de ölçüldü) | Tek Kafka aracısı, tek PostgreSQL, tek Mosquitto, tek alım servisi: biri durursa zincir durur |
+
+**4. raporun "ileride geliştirme" maddeleri için kısa öneri (öncelik sırasıyla):**
+
+1. Cihaz başına kimlik: her cihaza ayrı sertifika ya da kullanıcı, yalnızca kendi konusuna yazma izni (güvenlikteki en büyük açık).
+2. Alarm yaşam döngüsü ve süre koşulu: onaylama/kapanma; tek bir arızanın yüzlerce alarm üretmesini azaltır.
+3. Zaman serisi grafikleri (panelde ya da Grafana).
+4. Kalıcı denetim tablosu (kim, ne zaman, eski değer, yeni değer).
+5. Bildirim (e-posta ya da mesajlaşma).
+6. Yüksek erişilebilirlik: 3 Kafka aracısı ve çoğaltma, PostgreSQL yedek sunucu, broker kümesi.
+7. Cihaza komut (kapsamı en çok büyüten; en düşük öncelik).
+
+Kaynak sayfalar:
+[1] https://thingsboard.io/docs/user-guide/alarm-rules/ · [2] https://thingsboard.io/docs/user-guide/dashboards/ ·
+[3] https://thingsboard.io/docs/user-guide/alarms/ · [4] https://thingsboard.io/docs/user-guide/notifications/ ·
+[5] https://thingsboard.io/docs/user-guide/device-credentials/ ·
+[6] https://docs.aws.amazon.com/iot/latest/developerguide/x509-client-certs.html ·
+[7] https://thingsboard.io/docs/user-guide/rpc/ ·
+[8] https://learn.microsoft.com/en-us/azure/iot-hub/iot-hub-devguide-direct-methods ·
+[9] https://thingsboard.io/docs/user-guide/audit-log/ · [10] https://thingsboard.io/docs/reference/msa/
