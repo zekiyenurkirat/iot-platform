@@ -607,15 +607,60 @@ kanıtı 108 (Swagger'dan VIEWER PUT → 403).
 
 ### 1. Panel 3 saniyede bir yenileniyor. Yazdığınız eşik neden silinmiyor? İki yönetici aynı anda değiştirirse ne olur?
 
-Cevap bekliyor.
+- Eşik tablosu baştan çizilmez; yalnızca dokunulmamış kutular ve "son güncellenme" güncellenir. 118'de panel yenilendi,
+  60 silinmedi. İki yönetici aynı anda kaydederse güncellemeler sıraya girer, son kaydeden geçerli olur, ikisi de logda
+  eski → yeni ile görünür. Ekrandaki değerin eskidiğini fark eden bir sürüm kontrolü yok. *(Öğrenci: doğru.)*
+- **Düzeltme:** güncellemeleri sıraya koymak `UPDATE`'in kendisinde zaten vardır. `FOR UPDATE`'in ek işi, logdaki "eski"
+  değerin doğru okunmasıdır.
+- **Ekleme:** dokunulmamış kutu sunucuyu izlediği için, öteki yöneticinin **diğer** alandaki değişikliği ezilmez (son 3
+  saniye dışında). Aynı alanı ikisi de yazdıysa son kaydeden kazanır. İleride: `updated_at` ile sürüm kontrolü (409).
 
 ### 2. Logdaki "eski değer" neden güncellemeyle aynı SQL ifadesinde, satır kilitlenerek okunuyor? Bu log bir denetim kaydının yerini tutar mı?
 
-Cevap bekliyor.
+- Ayrı `SELECT` sonra `UPDATE` olsaydı araya giren güncelleme logdaki eski değeri yanlış yapardı. Log denetim kaydının
+  yerini tutmaz: kapsayıcı yeniden oluşturulunca silinir, değiştirilebilir, sorgulaması zordur; gerçek denetim kaydı ayrı
+  ve değiştirilemez yerde tutulur. *(Öğrenci: doğru.)*
+- **Düzeltme:** "aynı adımda okunduğu için" yetmez; belirleyici olan **satır kilididir** (`FOR UPDATE`). Kilitsiz alt
+  sorgu, aynı ifadenin içinde bile ifade başladığı andaki eski görüntüyü okur. Testte `FOR UPDATE` kaldırılınca logdaki
+  eski değer yanlış çıktı ve test düştü (`QueryApiPostgresTest`).
 
 ### 3. `demo.ps1` MQTT parolasını nereden alıyor? Neden terminalde değişken tanımlanmıyor, ekrana yazılan komutta neden parola yok?
 
-Cevap bekliyor.
+- Parola `.env`'den Compose aracılığıyla doğrudan simülatör kapsayıcısına ortam değişkeni olarak geçer; betik parolayı
+  okumaz. Komut satırında olsaydı ekranda, geçmişte ve süreç listesinde görünürdü. *(Öğrenci: doğru.)*
+- **Küçük düzeltme:** PowerShell geçmişi yalnızca elle yazılan komutları tutar; betiğin kendi çalıştırdığı komut oraya
+  düşmez. Süreç listesi ve ekrana yazdığımız satır için söylenen doğrudur.
+- **Ekleme (sınır):** ortam değişkeni, Docker'a erişebilen biri tarafından `docker inspect` ile okunabilir ve `.env`
+  diskte düz metindir. Gerçek kurulumda gizli bilgi kasası kullanılır.
+
+## Mükerrer ne demek
+
+- Aynı **değer** değil, aynı **olay** (aynı `eventId`). Farklı zamanda ölçülen iki 40 °C iki ayrı kayıttır; aynı olayın
+  iki kez teslim edilen kopyası tek kayıttır.
+- **Örnek:** 60 °C ölçüldü, alarm üretildi, sıcaklık düşürüldü. Sonra aynı ölçümün kopyası gelirse mükerrer engelleme
+  olmasaydı ikinci bir satır ve **şimdiki zamanlı** ikinci bir alarm oluşurdu (panelde alarm zamanı kaydın oluşturulma
+  zamanıdır): sıcaklık yeniden yükselmiş gibi görünürdü.
+- **Kararı kim verir:** Kafka değil. İşleme servisi `INSERT ... ON CONFLICT (event_id) DO NOTHING` yapar; `UNIQUE` kısıt
+  satırı reddeder, servis de alarm üretmez ve kopyayı `duplicate_events`'e kaydeder. Kafka'nın idempotent producer'ı
+  yalnızca aynı üreticinin kendi yeniden denemelerini tekilleştirir.
+- **Sınır:** gönderen, aynı olayı aynı `eventId` ile yinelemelidir. Cihaz aynı ölçüme yeni bir kimlik üretirse bunu
+  anlayamayız; iki farklı ölçüme aynı kimliği verirse ikincisi mükerrer sayılır.
+
+## Piyasadaki platformlarla mükerrer karşılaştırması
+
+| | AWS IoT Core | ThingsBoard "deduplication" düğümü | Bizim sistem |
+| --- | --- | --- | --- |
+| Teslim ve ölçüt | Yalnızca QoS 0 ve 1; QoS 2 yok. QoS 1'de ileti `PUBACK` gelene kadar yeniden gönderilir [11] | Aynı kaynaktan (originator) belirlenen **zaman penceresinde** gelen iletiler biriktirilir [12] | Olayın kimliği (`eventId`) |
+| Farklı ölçüm atılır mı | — | `FIRST` ve `LAST` stratejilerinde **evet**: penceredeki öteki iletiler atılır (belgedeki örnekte 22,1 / 22,4 / 22,7'den yalnızca 22,7 çıkar). `ALL` atmaz, hepsini tek iletide birleştirir | Hayır: yalnızca aynı `eventId`'nin kopyaları |
+
+- AWS belgesi, aracının nadiren aynı iletiyi farklı paket kimliğiyle yeniden gönderebileceğini de yazar [11].
+- **Dikkat:** "AWS tekilleştirmeyi uygulamaya bırakıyor" cümlesi okunan sayfada **yazmıyor**. Söylenecekse "belgede AWS
+  IoT Core'un tekilleştirme yaptığı yazmıyor; bu yüzden uygulamanın buna hazır olması gerektiğini çıkarıyorum" denir.
+- ThingsBoard düğümünün amacı yinelenenleri bastırmaktır; belge ileti içeriğine ya da kimliğine bakıldığını söylemiyor.
+  Bu, düğümün hatası değil, farklı bir ihtiyaca (sık gelen veriyi seyreltme) uygun olmasıdır.
+
+[11] https://docs.aws.amazon.com/iot/latest/developerguide/mqtt.html ·
+[12] https://thingsboard.io/docs/user-guide/rule-engine-2-0/nodes/transformation/deduplication/
 
 ## Piyasadaki IoT platformlarıyla karşılaştırma
 

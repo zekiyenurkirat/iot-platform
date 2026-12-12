@@ -51,4 +51,6 @@ isteniyor: özet sayılar, son kaydedilen okumalar, alarmlar, engellenen mükerr
   kartlar ve başka bir yöneticinin değişikliği de görünmezdi.
 - Onay için tarayıcının `confirm` penceresi kullanılır (ek kod ve kütüphane yok). Metin düğümü (XSS), CSP ve belirtecin
   `sessionStorage`'da tutulması değişmedi.
+- Onaydan önce eski ileti silinir ve bir ekran çizimi beklenir (`requestAnimationFrame` + `setTimeout`): `confirm` açıkken
+  tarayıcı ekranı yeniden çizmeyebilir (kabul testinde bulunan kusur, DY-22 U12b-4).
 - Sınır: iyimser kilit yoktur; iki yönetici aynı anda kaydederse son yazan geçerli olur, log ikisini de gösterir.

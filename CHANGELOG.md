@@ -5,13 +5,17 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 ## v0.12
 
 ### Eklendi
-- Web panelinde "Eşikler" sekmesi: `VIEWER` görür, `ADMIN` onay vererek değiştirir; arayüz testleri 41'den 61'e.
+- Web panelinde "Eşikler" sekmesi: `VIEWER` görür, `ADMIN` onay vererek değiştirir; arayüz testleri 41'den 62'ye.
 - `scripts/demo.ps1`: demo simülatörünü tek komutla çalıştırır, çalıştırdığı komutu ekrana yazar (`-Yardim`).
 - DY-22.
 
 ### Değişti
 - "Eşik güncellendi" log satırı eski ve yeni sınırları yazar (`TEMPERATURE 10–50 → 10–55, kullanıcı=admin`).
 - `mvn test` 482 test (eşik logu ve eşzamanlı güncelleme testi eklendi).
+
+### Düzeltildi
+- Kabul testinde bulunan kusur: eşik onay penceresi açıkken önceki hata mesajı ekranda kalıyordu.
+- UC7 arayüzden yapıldı (görüntüler 116-123).
 
 ## v0.11
 
