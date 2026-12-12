@@ -33,7 +33,7 @@ import tr.edu.sakarya.iot.testsupport.TestPostgres;
 class AuthorizationPostgresTest {
 
     private static final String[] PROTECTED = {"/api/devices", "/api/readings", "/api/alarms", "/api/thresholds",
-            "/api/duplicates", "/api/stats", "/api/rejected-messages"};
+            "/api/duplicates", "/api/stats", "/api/rejected-messages", "/api/alarm-events"};
     private static final String NEW_LIMITS = "{\"minValue\":-5,\"maxValue\":99}";
 
     @DynamicPropertySource

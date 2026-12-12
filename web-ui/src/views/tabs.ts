@@ -1,7 +1,26 @@
 import type { ApiClient } from "../api/client";
-import type { Alarm, CauseFilter, Duplicate, Page, Reading, Rejected, Role, Threshold } from "../api/types";
+import type {
+  Alarm,
+  AlarmEvent,
+  CauseFilter,
+  Duplicate,
+  EventStatus,
+  Page,
+  Reading,
+  Rejected,
+  Role,
+  Threshold,
+} from "../api/types";
 import { el } from "../ui/dom";
-import { CAUSE_NAMES, SENSOR_NAMES, formatAlarmMessage, formatTime, formatValue } from "../ui/format";
+import {
+  CAUSE_NAMES,
+  EVENT_STATUS_NAMES,
+  SENSOR_NAMES,
+  formatAlarmMessage,
+  formatCount,
+  formatTime,
+  formatValue,
+} from "../ui/format";
 import type { Cell } from "../ui/table";
 
 export const PAGE_SIZE = 20;
@@ -10,6 +29,8 @@ export interface TabQuery {
   deviceId: string;
   page: number;
   cause: CauseFilter;
+  /** Yalnızca alarm olaylarında; boş: hepsi. */
+  status: EventStatus | "";
 }
 
 export interface TabData {
@@ -21,7 +42,7 @@ export interface TabData {
 }
 
 export interface Tab {
-  id: "readings" | "alarms" | "duplicates" | "rejected" | "thresholds";
+  id: "readings" | "alarms" | "alarm-events" | "duplicates" | "rejected" | "thresholds";
   label: string;
   headers: string[];
   emptyText: string;
@@ -73,6 +94,37 @@ const ALARMS: Tab = {
         SENSOR_NAMES[a.sensorType],
         formatValue(a.value, a.unit),
         formatAlarmMessage(a.message),
+      ]),
+    };
+  },
+};
+
+/** Tarih ve saat iki satıra bölünmesin. */
+const time = (iso: string): HTMLElement => el("span", { class: "nowrap" }, formatTime(iso));
+
+const ALARM_EVENTS: Tab = {
+  id: "alarm-events",
+  label: "Alarm olayları",
+  headers: ["Cihaz", "Tip", "Başlangıç", "Son görülme", "Bitiş", "En düşük", "En yüksek", "Ölçüm sayısı", "Durum"],
+  emptyText: "Bu süzgeçlerle alarm olayı yok.",
+  note:
+    "Art arda gelen eşik dışı okumalar tek olaydır. AKTİF: sonrasında eşik içi okuma gelmedi. " +
+    "Yalnızca en son 5.000 alarm kaydından hesaplanır.",
+  async load(client, query) {
+    const extra = query.status ? { ...paged(query), status: query.status } : paged(query);
+    const page = await client.get<Page<AlarmEvent>>(`/api/alarm-events?${parameters(query, extra)}`);
+    return {
+      totalItems: page.totalItems,
+      rows: page.items.map((e) => [
+        e.deviceId,
+        SENSOR_NAMES[e.sensorType],
+        time(e.startedAt),
+        time(e.lastSeenAt),
+        e.endedAt === null ? "—" : time(e.endedAt),
+        formatValue(e.minValue, e.unit),
+        formatValue(e.maxValue, e.unit),
+        formatCount(e.readingCount),
+        el("span", { class: `badge badge-${e.status.toLowerCase()}` }, EVENT_STATUS_NAMES[e.status]),
       ]),
     };
   },
@@ -137,6 +189,6 @@ const THRESHOLDS: Tab = {
 /** Reddedilenler yalnızca yöneticiye gösterilir; asıl engel API'dedir (403). */
 export function tabsFor(role: Role): Tab[] {
   return role === "ADMIN"
-    ? [READINGS, ALARMS, DUPLICATES, REJECTED, THRESHOLDS]
-    : [READINGS, ALARMS, DUPLICATES, THRESHOLDS];
+    ? [READINGS, ALARMS, ALARM_EVENTS, DUPLICATES, REJECTED, THRESHOLDS]
+    : [READINGS, ALARMS, ALARM_EVENTS, DUPLICATES, THRESHOLDS];
 }

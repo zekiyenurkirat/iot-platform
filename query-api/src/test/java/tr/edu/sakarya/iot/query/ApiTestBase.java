@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tr.edu.sakarya.iot.query.alarm.AlarmRepository;
+import tr.edu.sakarya.iot.query.alarmevent.AlarmEventRepository;
 import tr.edu.sakarya.iot.query.auth.TokenService;
 import tr.edu.sakarya.iot.query.auth.UserRepository;
 import tr.edu.sakarya.iot.query.config.JwtConfig;
@@ -50,6 +51,8 @@ public abstract class ApiTestBase {
     protected ReadingRepository readings;
     @MockitoBean
     protected AlarmRepository alarms;
+    @MockitoBean
+    protected AlarmEventRepository alarmEvents;
     @MockitoBean
     protected ThresholdRepository thresholds;
     @MockitoBean

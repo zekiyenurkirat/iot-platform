@@ -376,3 +376,21 @@ DY-10 ile eklenen web arayüzü yalnızca **okuyordu**.
 
 **3. raporda:** ekran görüntüleri bölümüne Eşikler sekmesi; "arayüz yoktur" ifadesi DY-10 ile birlikte düzeltilir; UC7'nin
 arayüzden de yapılabildiği yazılır.
+
+## DY-23: Alarm olayları özeti (U12c)
+
+**Raporda:** 2. raporda alarm için yalnızca alarm kayıtları ve `GET /api/alarms` vardır (F8: her eşik dışı okuma bir
+alarm). "Olay" kavramı, `GET /api/alarm-events` ucu ve panel sekmesi yoktur.
+
+| No | Karar | Plan / rapor | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U12c-1 | Yeni uç `GET /api/alarm-events` (VIEWER, ADMIN; `deviceId`, `status`, sayfalı) ve "Alarm olayları" sekmesi | 2. raporda yok (kapsama ek) | Süren tek bir arıza onlarca alarm satırı olur; kullanıcı arıza sayısını ve sürüp sürmediğini görebilsin | Yalnız alarm listesi |
+| U12c-2 | Olaylar sorgu anında hesaplanır; tablo, göç ve işleme servisi değişikliği yok (ADR-0015) | — | F8 ve mevcut zincir değişmesin; geç gelen veri kendiliğinden doğru yerine otursun | İşleme servisinin tuttuğu olay tablosu |
+| U12c-3 | Olayda en düşük ve en yüksek değer iki ayrı alan | Plan önerisi "en uç değer" (ileti metninden) idi; öğrenci değiştirdi | Metin ayrıştırmak kırılgan | İleti metnindeki sınırdan tek uç değer |
+| U12c-5 | Olaylar yalnızca **en son 5000 alarm kaydından** hesaplanır | Planda sınır yoktu; p95 1 sn aşılırsa zaman penceresi önerilecekti | 16,5 milyon okumada sınırsız hesap 51-62 sn sürdü; sınırla en çok 320 ms. Zaman penceresi yoğun veride maliyeti sınırlamaz (öğrencinin kararı) | Zaman penceresi (`from`); sınırsız + sorgu zaman aşımı; olay tablosu |
+| U12c-6 | **Kabul testinde bulunan ve düzeltilen kusur:** girdi hatalarında (400) açıklama Türkçe ve alanı söyler (bütün uçlar) | İleti dili ölçütü yoktu; Spring varsayılanı "Validation failure" | Öteki hata iletileriyle tutarlılık; kullanıcı neyi düzelteceğini bilsin | Varsayılan iletiler |
+| U12c-4 | `demo.ps1 -Olay` ve `-Temizle` | — (kolaylık) | Rastgele %5 anomali belirgin olay üretmez | Komutları elle yazmak |
+
+**3. raporda:** ekran görüntülerine "Alarm olayları" sekmesi; API uç noktası sayısı ve Tablo 4.5'e göre fark; algoritma
+bölümüne gruplama sözde kodu; performans sınırı.
+

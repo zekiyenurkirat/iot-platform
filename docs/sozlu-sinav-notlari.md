@@ -433,8 +433,9 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | `GET /api/duplicates` | Engellenen mükerrerler | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4), DY-19 |
 | `GET /api/stats` | Toplam sayılar | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4) |
 | `GET /api/rejected-messages` | İşleme servisinin reddettiği mesajlar | ADMIN | **Eklendi** | DY-12 (V5-4) |
+| `GET /api/alarm-events` | Art arda eşik dışı okumaların olay özeti (en son 5000 alarm) | VIEWER, ADMIN | **Eklendi** | DY-23 |
 
-- Toplam 11 uç: Tablo 4.5'teki 7'nin hepsi duruyor (**kaldırılan yok**), 4 uç eklendi.
+- Toplam 12 uç: Tablo 4.5'teki 7'nin hepsi duruyor (**kaldırılan yok**), 5 uç eklendi.
 - OpenAPI tanımında olmayan ve belirteç istemeyen yollar: `/v3/api-docs` ve Swagger arayüzü (DY-10; `SWAGGER_ENABLED`).
 - Tanımlı olmayan her yol kapalıdır (`anyRequest().denyAll()`).
 
@@ -697,3 +698,35 @@ Kaynak sayfalar:
 [7] https://thingsboard.io/docs/user-guide/rpc/ ·
 [8] https://learn.microsoft.com/en-us/azure/iot-hub/iot-hub-devguide-direct-methods ·
 [9] https://thingsboard.io/docs/user-guide/audit-log/ · [10] https://thingsboard.io/docs/reference/msa/
+
+## U12c: alarm olayları
+
+Kanıtlar: `docs/adr/0015-alarm-olaylari.md`.
+
+### 1. Bir "alarm olayı" nasıl belirleniyor? Geç işlenen bir okuma sonucu nasıl etkiler?
+
+- Aynı cihazın (dolayısıyla aynı türün) ölçüm zamanına göre sıralanan, aralarında eşik içi okuma olmayan art arda
+  eşik dışı okumaları tek olaydır; sonrasında eşik içi okuma gelince TEMİZLENDİ, bitiş o okumanın ölçüm zamanıdır. Sorgu
+  anında hesaplandığı için geç gelen okuma ölçüm zamanına göre yerine oturur: eşik içiyse olayı bölebilir, eşik dışıysa
+  uzatabilir; liste değişebilir. *(Öğrenci: doğru.)*
+- **Ekleme:** "eşik dışı" = alarm kaydı olan okuma (işlendiği andaki eşik). Geç gelen eşik içi okuma açık olayı
+  kapatabilir de; geç gelen eşik dışı okuma, iki normal okumanın arasına düşerse **yeni** bir olay oluşturur.
+
+### 2. Neden ayrı bir olay tablosu yerine sorgu anında hesaplanıyor? Bunun bedeli ne, sınırı nerede?
+
+- İşleme hattına, alarm tablosuna ve mükerrer mantığına dokunmamak için; göç yok, F8 ve eski kanıtlar geçerli. Bedel her
+  sorguda hesaplama: 16,5 milyon okumada sınırsız 51-62 sn, son 5000 alarmla medyan 79 ms. Sınır: eski olaylar ve cihaz
+  süzgecinde eski kayıtlar görünmez. İleride artımlı özet tablosu. *(Öğrenci: doğru.)*
+- **Düzeltme:** "her zaman kaynaktan hesaplandığı için tutarsızlık yok" tam değil: alarm kayıtlarıyla çelişen ayrı bir
+  kopya yoktur, ama 5000 sınırına denk gelen olayın başlangıcı ve ölçüm sayısı eksik çıkar.
+- **Ekleme:** 79 ms yalnızca SQL süresidir (atılacak veritabanında, tek kullanıcı); en kötü 317 ms, ilk soğuk sorgu
+  yaklaşık 1,5 sn.
+
+### 3. "AKTİF" ne demek, ne demek değil? Mükerrer gönderimler ölçüm sayısına neden girmiyor?
+
+- AKTİF: o olaydan sonra o cihazdan eşik içi okuma gelmedi; değerin şu an kesin eşik dışı olduğu demek değil, cihaz
+  susmuş olabilir, "son görülme"ye bakılır. Mükerrer mesaj `UNIQUE(event_id)` yüzünden okuma ve alarm satırı oluşturmaz,
+  olaylar alarmlardan hesaplandığı için sayıya girmez; kabul testinde 17 mükerrer gönderildi, ölçüm sayıları 5'te kaldı.
+  *(Öğrenci: doğru.)*
+- **Ekleme:** "gelmedi" = veritabanına henüz ulaşmadı; işleme gecikiyorsa da AKTİF görünür. Susan cihazın açık olayı çok
+  eskirse 5000 sınırının dışına düşüp listeden kaybolabilir.

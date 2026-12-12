@@ -1,9 +1,9 @@
 import { ApiError, type ApiClient } from "../api/client";
-import type { CauseFilter, Device, Stats } from "../api/types";
+import type { CauseFilter, Device, EventStatus, Stats } from "../api/types";
 import type { Session } from "../auth/session";
 import { startPoller } from "../refresh/poller";
 import { el } from "../ui/dom";
-import { CAUSE_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format";
+import { CAUSE_NAMES, EVENT_STATUS_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format";
 import { table } from "../ui/table";
 import { createCards } from "./cards";
 import { PAGE_SIZE, tabsFor, type Tab, type TabData, type TabQuery } from "./tabs";
@@ -37,7 +37,7 @@ export interface Dashboard {
 export function renderDashboard(root: HTMLElement, options: DashboardOptions): Dashboard {
   const { client, session, now } = options;
   const tabs = tabsFor(session.role);
-  const query: TabQuery = { deviceId: "", page: 0, cause: "TEKRAR_GONDERIM" };
+  const query: TabQuery = { deviceId: "", page: 0, cause: "TEKRAR_GONDERIM", status: "" };
   let active: Tab = tabs[0];
   let ticks = 0;
   let destroyed = false;
@@ -62,6 +62,13 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     el("option", { value: "HEPSI" }, "Hepsi"),
   );
   const causeFilter = el("label", { class: "filter" }, "Neden ", causeSelect);
+  const statusSelect = el(
+    "select",
+    { id: "status" },
+    el("option", { value: "" }, "Hepsi"),
+    ...Object.entries(EVENT_STATUS_NAMES).map(([value, name]) => el("option", { value }, name)),
+  );
+  const statusFilter = el("label", { class: "filter" }, "Durum ", statusSelect);
   const deviceFilter = el("label", { class: "filter" }, "Cihaz ", deviceSelect);
   const tabButtons = tabs.map((tab) => el("button", { type: "button", role: "tab", "data-tab": tab.id }, tab.label));
   const note = el("p", { class: "note" });
@@ -75,7 +82,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     "main",
     {},
     cards.element,
-    el("div", { class: "filters" }, deviceFilter, causeFilter),
+    el("div", { class: "filters" }, deviceFilter, causeFilter, statusFilter),
     el("div", { class: "tabs", role: "tablist" }, ...tabButtons),
     el("section", { class: "panel", role: "tabpanel" }, note, content, pager),
   );
@@ -102,6 +109,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       button.setAttribute("aria-selected", String(button.dataset.tab === active.id));
     }
     causeFilter.hidden = active.id !== "duplicates";
+    statusFilter.hidden = active.id !== "alarm-events";
     deviceFilter.hidden = active.id === "thresholds"; // eşikler sensör tipine aittir, cihaza değil
     note.textContent = active.note ?? "";
     content.replaceChildren(el("p", { class: "empty" }, "Yükleniyor…"));
@@ -196,6 +204,11 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
   });
   causeSelect.addEventListener("change", () => {
     query.cause = causeSelect.value as CauseFilter;
+    query.page = 0;
+    change();
+  });
+  statusSelect.addEventListener("change", () => {
+    query.status = statusSelect.value as EventStatus | "";
     query.page = 0;
     change();
   });
