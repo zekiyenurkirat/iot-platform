@@ -433,8 +433,9 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 | `GET /api/duplicates` | Engellenen mükerrerler | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4), DY-19 |
 | `GET /api/stats` | Toplam sayılar | VIEWER, ADMIN | **Eklendi** | DY-12 (V5-4) |
 | `GET /api/rejected-messages` | İşleme servisinin reddettiği mesajlar | ADMIN | **Eklendi** | DY-12 (V5-4) |
+| `GET /api/alarm-events` | Art arda eşik dışı okumaların olay özeti (en son 5000 alarm) | VIEWER, ADMIN | **Eklendi** | DY-23 |
 
-- Toplam 11 uç: Tablo 4.5'teki 7'nin hepsi duruyor (**kaldırılan yok**), 4 uç eklendi.
+- Toplam 12 uç: Tablo 4.5'teki 7'nin hepsi duruyor (**kaldırılan yok**), 5 uç eklendi.
 - OpenAPI tanımında olmayan ve belirteç istemeyen yollar: `/v3/api-docs` ve Swagger arayüzü (DY-10; `SWAGGER_ENABLED`).
 - Tanımlı olmayan her yol kapalıdır (`anyRequest().denyAll()`).
 
@@ -697,3 +698,20 @@ Kaynak sayfalar:
 [7] https://thingsboard.io/docs/user-guide/rpc/ ·
 [8] https://learn.microsoft.com/en-us/azure/iot-hub/iot-hub-devguide-direct-methods ·
 [9] https://thingsboard.io/docs/user-guide/audit-log/ · [10] https://thingsboard.io/docs/reference/msa/
+
+## U12c: alarm olayları
+
+Kanıtlar: `docs/adr/0015-alarm-olaylari.md`.
+
+### 1. Bir "alarm olayı" nasıl belirleniyor? Geç işlenen bir okuma sonucu nasıl etkiler?
+
+Cevap bekliyor.
+
+### 2. Neden ayrı bir olay tablosu yerine sorgu anında hesaplanıyor? Bunun bedeli ne, sınırı nerede?
+
+Cevap bekliyor.
+
+### 3. "AKTİF" ne demek, ne demek değil? Mükerrer gönderimler ölçüm sayısına neden girmiyor?
+
+Cevap bekliyor.
+

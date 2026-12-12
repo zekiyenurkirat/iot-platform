@@ -18,6 +18,18 @@ Betik yığının açık olduğunu denetler, çalıştırdığı komutu ekrana y
 (`docker compose run --rm simulator --count=600 --rate=20 --anomaly-rate=0.05 --duplicate-rate=0.2`).
 Açıklama için `.\scripts\demo.ps1 -Yardim`.
 
+Alarm olayları (panelde "Alarm olayları" sekmesi):
+
+```powershell
+.\scripts\demo.ps1 -Olay
+```
+
+Her cihazda art arda 5 eşik dışı okuma olur: 10 AKTİF olay. Ardından kapatmak için:
+
+```powershell
+.\scripts\demo.ps1 -Temizle
+```
+
 Beklenen:
 - "Kaydedilen okuma" tam 600 artar.
 - "Engellenen mükerrer", simülatör özetindeki "mükerrer gönderilen" kadar artar (yaklaşık 120).

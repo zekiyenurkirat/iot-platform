@@ -2,6 +2,19 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.13
+
+### Eklendi
+- `GET /api/alarm-events`: art arda gelen eşik dışı okumaları "olay" olarak özetler (yalnızca okuma; göç yok).
+- Web panelinde "Alarm olayları" sekmesi (AKTİF / TEMİZLENDİ); yalnızca sekme açıkken sorgulanır.
+- `scripts/demo.ps1 -Olay` ve `-Temizle`.
+- ADR-0015, DY-23.
+- ZAP yineleme taraması (`docs/test-results/u12c-zap/`): yeni uçta bulgu yok.
+
+### Sınırlar
+- Alarm olayları en son 5000 alarm kaydından hesaplanır (16,5 milyon okumada en çok 320 ms; sınırsız 51-62 sn).
+- `mvn test` 504 test, arayüz testleri 66, U8 API 77/77, U9 42/42.
+
 ## v0.12
 
 ### Eklendi
