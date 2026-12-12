@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -213,4 +214,36 @@ class ValidationTest extends ApiTestBase {
             mvc.perform(get("/api/alarm-events").header("Authorization", who)).andExpect(status().isOk());
         }
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "/api/alarm-events?deviceId=sensor-001%21 | Geçersiz cihaz kimliği",
+            "/api/alarm-events?status=HATA | Geçersiz durum değeri (AKTIF ya da TEMIZLENDI olmalı)",
+            "/api/alarm-events?size=101 | Geçersiz sayfa boyutu (1 ile 100 arasında olmalı)",
+            "/api/alarm-events?page=-1 | Geçersiz sayfa numarası (0 ya da daha büyük bir tam sayı olmalı)",
+            "/api/alarms?from=dun | Geçersiz zaman (ISO-8601 olmalı, ör. 2000-01-01T00:00:00Z)",
+            "/api/duplicates?cause=HATA | Geçersiz neden değeri",
+            "/api/readings?limit=201 | Geçersiz kayıt sayısı (1 ile 200 arasında olmalı)",
+            "/api/devices/iki%20kelime/latest | Geçersiz cihaz kimliği"})
+    void girdi_hatasi_turkce_ve_alani_soyler(String path, String detail) throws Exception {
+        String body = mvc.perform(get(java.net.URI.create(path)).header("Authorization", viewer()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(detail))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertEquals(false, body.contains("HATA") || body.contains("dun"), "gönderilen değer geri yazılmaz");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "TEMPERATURE | bozuk | İstek gövdesi okunamadı: geçerli bir JSON olmalı",
+            "TEMPERATURE | {} | Geçersiz istek gövdesi: alanları denetleyin",
+            "PRESSURE | {\"minValue\":1,\"maxValue\":2} | Geçersiz sensör tipi (TEMPERATURE, HUMIDITY ya da VIBRATION olmalı)"})
+    void govde_ve_yol_hatasi_turkce(String type, String content, String detail) throws Exception {
+        mvc.perform(put("/api/thresholds/" + type).header("Authorization", admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(content))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(detail));
+    }
 }
+
