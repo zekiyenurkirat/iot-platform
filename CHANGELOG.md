@@ -2,6 +2,14 @@
 
 Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` ve `docs/degisiklik-yonetimi-notlari.md` içindedir.
 
+## v0.11
+
+### Eklendi
+- U12 kabul testi: 2. raporun Tablo 3.3'ündeki UC3-UC7 yedi senaryo olarak sınandı, yedisi de beklenen sonucu verdi.
+  Sonuçlar `docs/test-results/u12-kabul/kabul-sonuc.md`, görüntüler 99-113.
+- Alarm demosu (600 okuma, 32 alarm) veritabanından doğrulandı, görüntüler 114-115.
+- U12 sözlü sınav notları.
+
 ## v0.10
 
 ### Eklendi
