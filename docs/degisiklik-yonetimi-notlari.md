@@ -360,3 +360,19 @@ yerine simülatör kullanımı DY-16'dadır. Aşağıdakiler ölçümde farklı 
 **3. raporda:** performans bölümüne `ozet.md` tablosu, `hiz.png`, `ornek.png`, `dayaniklilik.png` ve N1/N9 karşılaştırma
 tablosu; "Sınırlamalar"a tek dizüstü, tek PostgreSQL, tek MQTT istemcisi; "ileride geliştirme"ye U11b-7 cümlesi
 (`test-results/u11b-yuk/degerlendirme.md`, bölüm 3).
+
+## DY-22: Panelden eşik yönetimi (U12b)
+
+**Raporda:** 2. rapor, "REST API Tasarımı ve Arayüz Prototipi": "Projede grafik kullanıcı arayüzü bulunmaz; sisteme erişim
+arayüzü REST API'dir." Eşik güncelleme yalnızca `PUT /api/thresholds/{sensorType}` ile tasarlanmıştı (Tablo 4.5, UC7).
+DY-10 ile eklenen web arayüzü yalnızca **okuyordu**.
+
+| No | Karar | Plan / rapor | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| U12b-1 | Web panelinde "Eşikler" sekmesi: `VIEWER` görür, `ADMIN` alt ve üst sınırı onay vererek değiştirir | 2. rapor: eşik güncelleme yalnızca API'den; arayüz salt okunurdu | UC7 belirteç kopyalamadan, kullanıcı gözüyle yapılabilsin; yetki denetimi değişmedi, sunucuda | Yalnız Swagger ile sürdürmek |
+| U12b-2 | "Eşik güncellendi" log satırı eski ve yeni değeri yazar; eski değer aynı SQL ifadesinde satır kilitlenerek okunur | Ayrıntı yoktu (sapma değil, ekleme) | Kimin neyi neden neye çevirdiği logdan okunabilsin | Denetim tablosu (yeni göç); ileride geliştirme |
+| U12b-3 | `scripts/demo.ps1`: demo simülatörünü tek komutla çalıştırır | Sapma değil (kolaylık) | Sunumda uzun komutu yazmadan, çalışan komutu göstererek | Komutu kontrol listesinden kopyalamak |
+| U12b-4 | **Kabul testinde bulunan ve düzeltilen kusur:** geçerli değerlerle "Kaydet"te, onay penceresi açıkken önceki hata mesajı ekranda kalıyordu (görüntü 119). Doğrulama geçince ileti silinir ve pencere bir ekran çiziminden sonra açılır | Kabul ölçütünde yoktu | Kullanıcı, düzelttiği hatanın sürdüğünü sanmasın | Yazmaya başlayınca iletiyi silmek (istenmedi); tarayıcı penceresi yerine sayfa içi onay kutusu (daha çok kod) |
+
+**3. raporda:** ekran görüntüleri bölümüne Eşikler sekmesi; "arayüz yoktur" ifadesi DY-10 ile birlikte düzeltilir; UC7'nin
+arayüzden de yapılabildiği yazılır.

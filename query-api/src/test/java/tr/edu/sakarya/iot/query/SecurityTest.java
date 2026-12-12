@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import tr.edu.sakarya.iot.common.model.SensorType;
 import tr.edu.sakarya.iot.query.threshold.Threshold;
+import tr.edu.sakarya.iot.query.threshold.ThresholdChange;
 
 /** Kimlik doğrulama ve yetki: 2. raporun T1, T2, T3 senaryoları. */
 class SecurityTest extends ApiTestBase {
@@ -94,7 +95,8 @@ class SecurityTest extends ApiTestBase {
     @Test
     void admin_esik_guncelleyebilir() throws Exception {
         when(thresholds.update(SensorType.TEMPERATURE, 10, 50))
-                .thenReturn(Optional.of(new Threshold(SensorType.TEMPERATURE, 10, 50, Instant.parse("2000-01-01T00:00:00Z"))));
+                .thenReturn(Optional.of(new ThresholdChange(10, 45,
+                        new Threshold(SensorType.TEMPERATURE, 10, 50, Instant.parse("2000-01-01T00:00:00Z")))));
 
         mvc.perform(put("/api/thresholds/TEMPERATURE").header("Authorization", admin())
                         .contentType(MediaType.APPLICATION_JSON).content(UPDATE))

@@ -304,6 +304,24 @@ td:first-child {
   border-radius: 6px;
 }
 
+.threshold-input {
+  width: 7rem;
+  text-align: right;
+}
+
+.threshold-status {
+  margin: 0.25rem 0 0.5rem;
+  font-weight: 700;
+}
+
+.threshold-status:empty {
+  display: none;
+}
+
+.thresholds td {
+  vertical-align: middle;
+}
+
 /* Alçak ekran (ör. 1280 x 720 projeksiyon): kartlar sıkışır, tablodan daha çok satır görünür; yazı küçülmez */
 @media (max-height: 820px) {
   header {

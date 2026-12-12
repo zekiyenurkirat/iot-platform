@@ -8,6 +8,10 @@ export const formatCount = (value: number): string => count.format(value);
 export const formatValue = (value: number, unit: string): string =>
   `${decimal.format(value)} ${unit === "C" ? "°C" : unit}`;
 
+/** Eşik sınırı: binlik ayırıcı yok, ondalıklar yuvarlanmaz (kutuya yazılan değer sunucudakiyle aynı kalsın). */
+const limit = new Intl.NumberFormat("tr-TR", { useGrouping: false, maximumFractionDigits: 10 });
+export const formatLimit = (value: number): string => limit.format(value);
+
 const two = (n: number): string => String(n).padStart(2, "0");
 
 /** UTC ISO-8601 zamanı bu bilgisayarın saatine çevirir: "gg.aa ss:dd:ss". */
@@ -20,6 +24,12 @@ export const SENSOR_NAMES: Record<SensorType, string> = {
   TEMPERATURE: "Sıcaklık",
   HUMIDITY: "Nem",
   VIBRATION: "Titreşim",
+};
+
+export const SENSOR_UNITS: Record<SensorType, string> = {
+  TEMPERATURE: "°C",
+  HUMIDITY: "%",
+  VIBRATION: "mm/s",
 };
 
 export const CAUSE_NAMES: Record<Cause, string> = {

@@ -41,3 +41,16 @@ isteniyor: özet sayılar, son kaydedilen okumalar, alarmlar, engellenen mükerr
 4. Her turda toplam sayılar `count(*)` ile hesaplanır; büyük veride maliyeti ölçülmedi.
 5. Sunum `vite preview` ile yapılır; kalıcı yayın (Compose içinde) U11'de ele alınacak.
 6. Reddetme nedeni teknik ayrıntı içerebilir (İngilizce ayrıştırıcı iletisi).
+
+## Ek (U12b): eşik yönetimi
+
+- "Eşikler" sekmesi panele yazma işlemi ekler (`PUT /api/thresholds/{sensorType}`). `VIEWER`'a kutu ve düğme
+  gösterilmemesi güvenlik değil kullanım kolaylığıdır; yetkiyi API denetler (`SecurityConfig`).
+- Panel 3 saniyede bir yenilendiği için eşik tablosu bir kez kurulur ve yerinde güncellenir; kullanıcının değiştirip
+  kaydetmediği kutulara dokunulmaz (`views/thresholds.ts`). Alternatif, sekme açıkken yenilemeyi durdurmaktı; o zaman
+  kartlar ve başka bir yöneticinin değişikliği de görünmezdi.
+- Onay için tarayıcının `confirm` penceresi kullanılır (ek kod ve kütüphane yok). Metin düğümü (XSS), CSP ve belirtecin
+  `sessionStorage`'da tutulması değişmedi.
+- Onaydan önce eski ileti silinir ve bir ekran çizimi beklenir (`requestAnimationFrame` + `setTimeout`): `confirm` açıkken
+  tarayıcı ekranı yeniden çizmeyebilir (kabul testinde bulunan kusur, DY-22 U12b-4).
+- Sınır: iyimser kilit yoktur; iki yönetici aynı anda kaydederse son yazan geçerli olur, log ikisini de gösterir.

@@ -26,14 +26,21 @@ public class ThresholdRepository {
                 .list();
     }
 
-    /** İşleme servisi yeni değeri bir sonraki toplu işlemde görür (ADR-0007). */
-    public Optional<Threshold> update(SensorType type, double min, double max) {
-        return jdbc.sql("UPDATE thresholds SET min_value = :min, max_value = :max, updated_at = now() "
-                        + "WHERE sensor_type = :type RETURNING " + COLUMNS)
+    /**
+     * Eşiği günceller ve eski sınırları da döndürür. Eski satır aynı SQL ifadesinde {@code FOR UPDATE} ile kilitlenerek
+     * okunur: aynı anda başka bir güncelleme varsa onun bitmesi beklenir ve "eski" değer onun yazdığı değer olur.
+     * İşleme servisi yeni değeri bir sonraki toplu işlemde görür (ADR-0007).
+     */
+    public Optional<ThresholdChange> update(SensorType type, double min, double max) {
+        return jdbc.sql("UPDATE thresholds t SET min_value = :min, max_value = :max, updated_at = now() "
+                        + "FROM (SELECT sensor_type, min_value, max_value FROM thresholds WHERE sensor_type = :type "
+                        + "FOR UPDATE) old "
+                        + "WHERE t.sensor_type = old.sensor_type "
+                        + "RETURNING t.sensor_type, t.min_value, t.max_value, t.updated_at, old.min_value, old.max_value")
                 .param("min", min)
                 .param("max", max)
                 .param("type", type.name())
-                .query((rs, row) -> map(rs))
+                .query((rs, row) -> new ThresholdChange(rs.getDouble(5), rs.getDouble(6), map(rs)))
                 .optional();
     }
 

@@ -1,5 +1,5 @@
 import type { ApiClient } from "../api/client";
-import type { Alarm, CauseFilter, Duplicate, Page, Reading, Rejected, Role } from "../api/types";
+import type { Alarm, CauseFilter, Duplicate, Page, Reading, Rejected, Role, Threshold } from "../api/types";
 import { el } from "../ui/dom";
 import { CAUSE_NAMES, SENSOR_NAMES, formatAlarmMessage, formatTime, formatValue } from "../ui/format";
 import type { Cell } from "../ui/table";
@@ -16,10 +16,12 @@ export interface TabData {
   rows: Cell[][];
   /** Sayfalı listelerde toplam kayıt; sayfasız listede null. */
   totalItems: number | null;
+  /** Yalnızca eşik sekmesinde: satırlar tabloya değil, düzenlenebilir eşik görünümüne gider. */
+  thresholds?: Threshold[];
 }
 
 export interface Tab {
-  id: "readings" | "alarms" | "duplicates" | "rejected";
+  id: "readings" | "alarms" | "duplicates" | "rejected" | "thresholds";
   label: string;
   headers: string[];
   emptyText: string;
@@ -122,7 +124,19 @@ const REJECTED: Tab = {
   },
 };
 
+const THRESHOLDS: Tab = {
+  id: "thresholds",
+  label: "Eşikler",
+  headers: [],
+  emptyText: "",
+  async load(client) {
+    return { rows: [], totalItems: null, thresholds: await client.get<Threshold[]>("/api/thresholds") };
+  },
+};
+
 /** Reddedilenler yalnızca yöneticiye gösterilir; asıl engel API'dedir (403). */
 export function tabsFor(role: Role): Tab[] {
-  return role === "ADMIN" ? [READINGS, ALARMS, DUPLICATES, REJECTED] : [READINGS, ALARMS, DUPLICATES];
+  return role === "ADMIN"
+    ? [READINGS, ALARMS, DUPLICATES, REJECTED, THRESHOLDS]
+    : [READINGS, ALARMS, DUPLICATES, THRESHOLDS];
 }

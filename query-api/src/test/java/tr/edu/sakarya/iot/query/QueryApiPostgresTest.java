@@ -1,6 +1,8 @@
 package tr.edu.sakarya.iot.query;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -9,10 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -34,6 +40,7 @@ import tr.edu.sakarya.iot.testsupport.TestPostgres;
         "server.ssl.enabled=false",
         "app.jwt.secret=yalnizca-test-anahtari-0123456789abcdef"})
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class QueryApiPostgresTest {
 
     @DynamicPropertySource
@@ -128,6 +135,77 @@ class QueryApiPostgresTest {
                                 + temperature.get("maxValue").doubleValue() + "}"))
                 .andExpect(status().isOk());
         System.out.println("U8-DB | giris (pgcrypto ozeti + Spring BCrypt), son deger, son kaydedilen, sayfa, alarm, mukerrer, sayilar, ret, esik: tamam");
+    }
+
+    /**
+     * Log, eşiğin eski ve yeni değerini yazar. İkinci yarı: başka bir işlem eşiği değiştirip henüz COMMIT etmemişken
+     * gelen güncelleme beklemeli ve "eski" olarak O işlemin yazdığı değeri loglamalıdır (kilitlenerek okuma).
+     */
+    @Test
+    void esik_logu_eski_ve_yeni_degeri_yazar_es_zamanli_guncellemede_de(CapturedOutput output) throws Exception {
+        TestPostgres db = TestPostgres.get();
+        DriverManagerDataSource owner = new DriverManagerDataSource(db.jdbcUrl(TestPostgres.DATABASE),
+                TestPostgres.ADMIN_USER, db.adminPassword());
+        jdbc = JdbcClient.create(owner);
+        String password = "Parola" + UUID.randomUUID().toString().replace("-", "");
+        String admin = "u12b-" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.sql("INSERT INTO users (username, password_hash, role) VALUES (:u, crypt(:p, gen_salt('bf', 10)), 'ADMIN')")
+                .param("u", admin).param("p", password).update();
+        String bearer = "Bearer " + json.readTree(mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + admin + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("token").stringValue();
+        double[] before = jdbc.sql("SELECT min_value, max_value FROM thresholds WHERE sensor_type = 'VIBRATION'")
+                .query((rs, row) -> new double[] {rs.getDouble(1), rs.getDouble(2)}).single();
+        try {
+            jdbc.sql("UPDATE thresholds SET min_value = 1, max_value = 20 WHERE sensor_type = 'VIBRATION'").update();
+            putVibration(bearer, "{\"minValue\":2,\"maxValue\":20.5}");
+            assertTrue(output.getOut().contains("Eşik güncellendi: VIBRATION 1–20 → 2–20.5, kullanıcı=" + admin));
+
+            CompletableFuture<Void> update;
+            try (var other = owner.getConnection()) {
+                other.setAutoCommit(false);
+                try (var statement = other.createStatement()) {
+                    statement.executeUpdate(
+                            "UPDATE thresholds SET min_value = 3, max_value = 30 WHERE sensor_type = 'VIBRATION'");
+                }
+                update = CompletableFuture.runAsync(() -> {
+                    try {
+                        putVibration(bearer, "{\"minValue\":4,\"maxValue\":40}");
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+                awaitBlockedUpdate();
+                assertFalse(update.isDone(), "diğer işlem bitmeden güncelleme tamamlanmamalı");
+                other.commit();
+            }
+            update.get(10, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertTrue(output.getOut().contains("Eşik güncellendi: VIBRATION 3–30 → 4–40, kullanıcı=" + admin),
+                    "eski değer, beklenen işlemin yazdığı değer olmalı");
+        } finally {
+            jdbc.sql("UPDATE thresholds SET min_value = :min, max_value = :max WHERE sensor_type = 'VIBRATION'")
+                    .param("min", before[0]).param("max", before[1]).update();
+        }
+    }
+
+    private void putVibration(String bearer, String body) throws Exception {
+        mvc.perform(put("/api/thresholds/VIBRATION").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+    }
+
+    /** Güncelleme veritabanında kilit bekleyene kadar (en çok 5 sn) bekler. */
+    private void awaitBlockedUpdate() throws InterruptedException {
+        for (int i = 0; i < 100; i++) {
+            long waiting = jdbc.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                    + "AND query LIKE 'UPDATE thresholds t %'").query(Long.class).single();
+            if (waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("güncelleme kilit beklemedi");
     }
 
     private JsonNode read(String path, String bearer) throws Exception {

@@ -11,8 +11,12 @@
 Mükerrer **ve alarm** görünsün (yaklaşık 40 saniye; veritabanına gerçek satır ekler):
 
 ```powershell
-docker compose run --rm simulator --count=600 --rate=20 --duplicate-rate=0.2 --anomaly-rate=0.05
+.\scripts\demo.ps1
 ```
+
+Betik yığının açık olduğunu denetler, çalıştırdığı komutu ekrana yazar ve aynen çalıştırır
+(`docker compose run --rm simulator --count=600 --rate=20 --anomaly-rate=0.05 --duplicate-rate=0.2`).
+Açıklama için `.\scripts\demo.ps1 -Yardim`.
 
 Beklenen:
 - "Kaydedilen okuma" tam 600 artar.
@@ -23,6 +27,8 @@ Beklenen:
 
 ## Gösterilebilecek diğer noktalar
 
+- Panelde "Eşikler" sekmesi: `viewer` yalnızca görür, `admin` değiştirir (onay sorulur). Demoda değiştirilirse eski değere
+  döndürülür; değişiklik `docker compose logs query-api` içinde eski ve yeni değerle görünür.
 - Swagger: `https://127.0.0.1:8443/swagger-ui/index.html` (belirteçsiz istek 401, `viewer` ile eşik güncelleme 403).
 - `docker compose stats --no-stream` (bellek).
 

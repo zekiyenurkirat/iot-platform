@@ -599,3 +599,101 @@ Kanıtlar: `docs/test-results/u12-kabul/kabul-sonuc.md`.
 - **Düzeltme:** yeni eşik değişiklikten sonra **ölçülen** değil, sonra **işlenen** okumalara uygulanır. İşleme servisi
   eşikleri her toplu işlemin başında okur (`BatchProcessor.java:121`); birikmiş, önceden ölçülmüş mesajlar da yeni eşikle
   değerlendirilir. UC7'de eşik 55 iken veri akmadığı için 55'e göre alarm üretilmedi.
+
+## U12b: panelden eşik yönetimi
+
+**Not:** VIEWER'a düzenleme kutusunu göstermemek güvenlik değil kullanıcı kolaylığıdır; yetki kontrolü sunucuda yapılır,
+kanıtı 108 (Swagger'dan VIEWER PUT → 403).
+
+### 1. Panel 3 saniyede bir yenileniyor. Yazdığınız eşik neden silinmiyor? İki yönetici aynı anda değiştirirse ne olur?
+
+- Eşik tablosu baştan çizilmez; yalnızca dokunulmamış kutular ve "son güncellenme" güncellenir. 118'de panel yenilendi,
+  60 silinmedi. İki yönetici aynı anda kaydederse güncellemeler sıraya girer, son kaydeden geçerli olur, ikisi de logda
+  eski → yeni ile görünür. Ekrandaki değerin eskidiğini fark eden bir sürüm kontrolü yok. *(Öğrenci: doğru.)*
+- **Düzeltme:** güncellemeleri sıraya koymak `UPDATE`'in kendisinde zaten vardır. `FOR UPDATE`'in ek işi, logdaki "eski"
+  değerin doğru okunmasıdır.
+- **Ekleme:** dokunulmamış kutu sunucuyu izlediği için, öteki yöneticinin **diğer** alandaki değişikliği ezilmez (son 3
+  saniye dışında). Aynı alanı ikisi de yazdıysa son kaydeden kazanır. İleride: `updated_at` ile sürüm kontrolü (409).
+
+### 2. Logdaki "eski değer" neden güncellemeyle aynı SQL ifadesinde, satır kilitlenerek okunuyor? Bu log bir denetim kaydının yerini tutar mı?
+
+- Ayrı `SELECT` sonra `UPDATE` olsaydı araya giren güncelleme logdaki eski değeri yanlış yapardı. Log denetim kaydının
+  yerini tutmaz: kapsayıcı yeniden oluşturulunca silinir, değiştirilebilir, sorgulaması zordur; gerçek denetim kaydı ayrı
+  ve değiştirilemez yerde tutulur. *(Öğrenci: doğru.)*
+- **Düzeltme:** "aynı adımda okunduğu için" yetmez; belirleyici olan **satır kilididir** (`FOR UPDATE`). Kilitsiz alt
+  sorgu, aynı ifadenin içinde bile ifade başladığı andaki eski görüntüyü okur. Testte `FOR UPDATE` kaldırılınca logdaki
+  eski değer yanlış çıktı ve test düştü (`QueryApiPostgresTest`).
+
+### 3. `demo.ps1` MQTT parolasını nereden alıyor? Neden terminalde değişken tanımlanmıyor, ekrana yazılan komutta neden parola yok?
+
+- Parola `.env`'den Compose aracılığıyla doğrudan simülatör kapsayıcısına ortam değişkeni olarak geçer; betik parolayı
+  okumaz. Komut satırında olsaydı ekranda, geçmişte ve süreç listesinde görünürdü. *(Öğrenci: doğru.)*
+- **Küçük düzeltme:** PowerShell geçmişi yalnızca elle yazılan komutları tutar; betiğin kendi çalıştırdığı komut oraya
+  düşmez. Süreç listesi ve ekrana yazdığımız satır için söylenen doğrudur.
+- **Ekleme (sınır):** ortam değişkeni, Docker'a erişebilen biri tarafından `docker inspect` ile okunabilir ve `.env`
+  diskte düz metindir. Gerçek kurulumda gizli bilgi kasası kullanılır.
+
+## Mükerrer ne demek
+
+- Aynı **değer** değil, aynı **olay** (aynı `eventId`). Farklı zamanda ölçülen iki 40 °C iki ayrı kayıttır; aynı olayın
+  iki kez teslim edilen kopyası tek kayıttır.
+- **Örnek:** 60 °C ölçüldü, alarm üretildi, sıcaklık düşürüldü. Sonra aynı ölçümün kopyası gelirse mükerrer engelleme
+  olmasaydı ikinci bir satır ve **şimdiki zamanlı** ikinci bir alarm oluşurdu (panelde alarm zamanı kaydın oluşturulma
+  zamanıdır): sıcaklık yeniden yükselmiş gibi görünürdü.
+- **Kararı kim verir:** Kafka değil. İşleme servisi `INSERT ... ON CONFLICT (event_id) DO NOTHING` yapar; `UNIQUE` kısıt
+  satırı reddeder, servis de alarm üretmez ve kopyayı `duplicate_events`'e kaydeder. Kafka'nın idempotent producer'ı
+  yalnızca aynı üreticinin kendi yeniden denemelerini tekilleştirir.
+- **Sınır:** gönderen, aynı olayı aynı `eventId` ile yinelemelidir. Cihaz aynı ölçüme yeni bir kimlik üretirse bunu
+  anlayamayız; iki farklı ölçüme aynı kimliği verirse ikincisi mükerrer sayılır.
+
+## Piyasadaki platformlarla mükerrer karşılaştırması
+
+| | AWS IoT Core | ThingsBoard "deduplication" düğümü | Bizim sistem |
+| --- | --- | --- | --- |
+| Teslim ve ölçüt | Yalnızca QoS 0 ve 1; QoS 2 yok. QoS 1'de ileti `PUBACK` gelene kadar yeniden gönderilir [11] | Aynı kaynaktan (originator) belirlenen **zaman penceresinde** gelen iletiler biriktirilir [12] | Olayın kimliği (`eventId`) |
+| Farklı ölçüm atılır mı | — | `FIRST` ve `LAST` stratejilerinde **evet**: penceredeki öteki iletiler atılır (belgedeki örnekte 22,1 / 22,4 / 22,7'den yalnızca 22,7 çıkar). `ALL` atmaz, hepsini tek iletide birleştirir | Hayır: yalnızca aynı `eventId`'nin kopyaları |
+
+- AWS belgesi, aracının nadiren aynı iletiyi farklı paket kimliğiyle yeniden gönderebileceğini de yazar [11].
+- **Dikkat:** "AWS tekilleştirmeyi uygulamaya bırakıyor" cümlesi okunan sayfada **yazmıyor**. Söylenecekse "belgede AWS
+  IoT Core'un tekilleştirme yaptığı yazmıyor; bu yüzden uygulamanın buna hazır olması gerektiğini çıkarıyorum" denir.
+- ThingsBoard düğümünün amacı yinelenenleri bastırmaktır; belge ileti içeriğine ya da kimliğine bakıldığını söylemiyor.
+  Bu, düğümün hatası değil, farklı bir ihtiyaca (sık gelen veriyi seyreltme) uygun olmasıdır.
+
+[11] https://docs.aws.amazon.com/iot/latest/developerguide/mqtt.html ·
+[12] https://thingsboard.io/docs/user-guide/rule-engine-2-0/nodes/transformation/deduplication/
+
+## Piyasadaki IoT platformlarıyla karşılaştırma
+
+Diğer platformlar hakkındaki maddeler resmi belge sayfalarından alındı (ThingsBoard sayfaları araç özetinden okundu,
+birebir metin değil). Raporda kaynak gösterilecekse sayfalar önce tarayıcıda açılıp doğrulanmalı. Sözlüde "bizde yok,
+çünkü kapsam veri toplama, tekilleştirme ve ölçüm" demek dürüst cevaptır.
+
+| Konu | Olgun platformlarda | Bizde olan | Bizde olmayan |
+| --- | --- | --- | --- |
+| Eşik ve alarm yönetimi | ThingsBoard: kurallar cihaz profili ya da tek cihaz düzeyinde; "süre boyunca" ve "art arda N kez" koşulları; önem derecesi [1] | Sensör tipi başına alt ve üst eşik; API ve panelden değiştirme | Cihaz başına eşik, süre koşulu, önem derecesi |
+| Zaman serisi grafikleri | ThingsBoard: panolarda grafik bileşenleri, zaman penceresi ve toplulaştırma [2] | Tablolar, sayaç kartları, zaman aralığı sorgusu (API) | Grafik yok |
+| Alarm yaşam döngüsü | ThingsBoard: aktif/temizlenmiş ve onaylanmış/onaylanmamış durumları, kişiye atama [3] | Eşik dışı her okuma için bir alarm satırı | Onaylama, kapanma, atama; art arda alarmları birleştirme |
+| Bildirim | ThingsBoard: web, mobil, SMS, e-posta, Slack, Teams [4] | Panelde alarm listesi (kullanıcı bakarsa görür) | Dışarıya bildirim |
+| Cihaz yönetimi ve cihaz başına kimlik | ThingsBoard: erişim belirteci, MQTT kullanıcı/parola ya da X.509 [5]; AWS IoT: her cihaza ayrı sertifika önerilir, iptal edilebilir [6] | İlk mesajda otomatik cihaz kaydı; TLS, parola ve ACL | Bütün sanal sensörler **tek** MQTT kullanıcısıyla bağlanır: o parolayı bilen herhangi bir `deviceId` adına yazabilir. Cihaz ekleme, silme, devre dışı bırakma yok |
+| Cihaza komut | ThingsBoard RPC [7]; Azure IoT Hub "direct methods" (istek-yanıt) [8] | Yok; veri tek yönlü (cihazdan sunucuya) | Komut ve yapılandırma gönderme |
+| Denetim kaydı | ThingsBoard: kullanıcı işlemleri kim, ne zaman, başarılı mı diye kaydedilir ve süzülür [9] | Eşik değişikliği logda eski ve yeni değerle; `updated_at` | Kalıcı, sorgulanabilir denetim tablosu (kapsayıcı yenilenince log silinir) |
+| Yüksek erişilebilirlik | ThingsBoard küme: durumsuz servisler, bölüm yeniden dağıtımı, 3 düğümlü Kafka ve ZooKeeper [10] | İşleme servisi 3 örnek çalışabilir (U11b'de ölçüldü) | Tek Kafka aracısı, tek PostgreSQL, tek Mosquitto, tek alım servisi: biri durursa zincir durur |
+
+**4. raporun "ileride geliştirme" maddeleri için kısa öneri (öncelik sırasıyla):**
+
+1. Cihaz başına kimlik: her cihaza ayrı sertifika ya da kullanıcı, yalnızca kendi konusuna yazma izni (güvenlikteki en büyük açık).
+2. Alarm yaşam döngüsü ve süre koşulu: onaylama/kapanma; tek bir arızanın yüzlerce alarm üretmesini azaltır.
+3. Zaman serisi grafikleri (panelde ya da Grafana).
+4. Kalıcı denetim tablosu (kim, ne zaman, eski değer, yeni değer).
+5. Bildirim (e-posta ya da mesajlaşma).
+6. Yüksek erişilebilirlik: 3 Kafka aracısı ve çoğaltma, PostgreSQL yedek sunucu, broker kümesi.
+7. Cihaza komut (kapsamı en çok büyüten; en düşük öncelik).
+
+Kaynak sayfalar:
+[1] https://thingsboard.io/docs/user-guide/alarm-rules/ · [2] https://thingsboard.io/docs/user-guide/dashboards/ ·
+[3] https://thingsboard.io/docs/user-guide/alarms/ · [4] https://thingsboard.io/docs/user-guide/notifications/ ·
+[5] https://thingsboard.io/docs/user-guide/device-credentials/ ·
+[6] https://docs.aws.amazon.com/iot/latest/developerguide/x509-client-certs.html ·
+[7] https://thingsboard.io/docs/user-guide/rpc/ ·
+[8] https://learn.microsoft.com/en-us/azure/iot-hub/iot-hub-devguide-direct-methods ·
+[9] https://thingsboard.io/docs/user-guide/audit-log/ · [10] https://thingsboard.io/docs/reference/msa/
