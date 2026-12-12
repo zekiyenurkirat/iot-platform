@@ -322,6 +322,33 @@ td:first-child {
   vertical-align: middle;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Durum yazıyla da belirtilir; renk tek ipucu değildir */
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-aktif {
+  background: var(--critical);
+  border-color: var(--critical);
+  color: #ffffff;
+}
+
+.badge-temizlendi {
+  background: #e3f1e6;
+  border-color: #2e6b3f;
+  color: #1f5130;
+}
+
 /* Alçak ekran (ör. 1280 x 720 projeksiyon): kartlar sıkışır, tablodan daha çok satır görünür; yazı küçülmez */
 @media (max-height: 820px) {
   header {

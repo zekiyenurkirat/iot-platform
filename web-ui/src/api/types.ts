@@ -78,6 +78,22 @@ export interface Threshold {
   updatedAt: string;
 }
 
+export type EventStatus = "AKTIF" | "TEMIZLENDI";
+
+export interface AlarmEvent {
+  deviceId: string;
+  sensorType: SensorType;
+  unit: string;
+  startedAt: string;
+  lastSeenAt: string;
+  /** Olayı kapatan ilk eşik içi okumanın zamanı; olay sürüyorsa null. */
+  endedAt: string | null;
+  minValue: number;
+  maxValue: number;
+  readingCount: number;
+  status: EventStatus;
+}
+
 export interface Page<T> {
   items: T[];
   page: number;

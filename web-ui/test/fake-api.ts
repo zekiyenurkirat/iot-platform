@@ -97,6 +97,34 @@ export function fakeApi(): FakeApi {
           },
         ]);
       }
+      if (path.startsWith("/api/alarm-events")) {
+        const base = { deviceId: "sensor-001", sensorType: "TEMPERATURE", unit: "C" };
+        return page(
+          [
+            {
+              ...base,
+              startedAt: "2000-01-01T00:00:05Z",
+              lastSeenAt: "2000-01-01T00:00:09Z",
+              endedAt: null,
+              minValue: 61.5,
+              maxValue: 79,
+              readingCount: 5,
+              status: "AKTIF",
+            },
+            {
+              ...base,
+              startedAt: "2000-01-01T00:00:01Z",
+              lastSeenAt: "2000-01-01T00:00:02Z",
+              endedAt: "2000-01-01T00:00:03Z",
+              minValue: 70,
+              maxValue: 70,
+              readingCount: 1,
+              status: "TEMIZLENDI",
+            },
+          ],
+          2,
+        );
+      }
       if (path.startsWith("/api/alarms")) {
         return page(
           [

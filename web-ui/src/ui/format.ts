@@ -1,4 +1,4 @@
-import type { Cause, Role, SensorType } from "../api/types";
+import type { Cause, EventStatus, Role, SensorType } from "../api/types";
 
 const count = new Intl.NumberFormat("tr-TR");
 const decimal = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
@@ -36,6 +36,11 @@ export const CAUSE_NAMES: Record<Cause, string> = {
   TEKRAR_GONDERIM: "Tekrar gönderim",
   YENIDEN_OKUMA: "Yeniden okuma",
   BILINMIYOR: "Bilinmiyor",
+};
+
+export const EVENT_STATUS_NAMES: Record<EventStatus, string> = {
+  AKTIF: "AKTİF",
+  TEMIZLENDI: "TEMİZLENDİ",
 };
 
 export const ROLE_NAMES: Record<Role, string> = {
