@@ -17,9 +17,9 @@ Başlangıç (testten önce, salt okunur sorguyla): `readings` 26695, `alarms` 4
 | 121 | `admin` | Üst eşik 50, "Kaydet" | Onay penceresi: "TEMPERATURE 10–55 → 10–50 olarak değiştirilsin mi?" | Beklenenle aynı |
 | 122 | `admin` | Onayda "Tamam" | "Sıcaklık eşiği kaydedildi: 10–50"; tabloda 50 | Beklenenle aynı (14:39:01) |
 | 123 | (terminal) | `query-api` logu | İki satır: `10–50 → 10–55` ve `10–55 → 10–50`, `kullanıcı=admin` | Beklenenle aynı; log saatleri (11:37:27 ve 11:39:01 UTC) arayüzdeki saatlerle aynı an |
-| 124 | `admin` | Düzeltmeyi doğrulama: alt 60 → "Kaydet" (hata); alt 10, üst 55 → "Kaydet"; pencere açıkken görüntü al; "İptal" | Pencerenin arkasında hata mesajı **yok**; "İptal" sonrası "Kaydedilmedi."; eşik değişmez | [YAPILACAK: öğrenci doğrulayacak] |
+| 124 | `admin` | Düzeltmeyi doğrulama: alt 60 → "Kaydet" (hata); alt 10, üst 55 → "Kaydet"; pencere açıkken görüntü al; "İptal" | Pencerenin arkasında hata mesajı **yok**; "İptal" sonrası "Kaydedilmedi."; eşik değişmez | Beklenenle aynı. Onay penceresi açıkken arkada hata mesajı yok (görüntü 124); "İptal" sonrası "Kaydedilmedi."; eşik 10-50'de kaldı ("son güncellenme" 14:39:01) |
 
-`Gerçekleşen` sütunu öğrencinin bildirdiği sonuçlardır; görüntüler (`docs/screenshots/116` ... `123`), veritabanı ve logla karşılaştırılmıştır.
+`Gerçekleşen` sütunu öğrencinin bildirdiği sonuçlardır; görüntüler (`docs/screenshots/116` ... `124`), veritabanı ve logla karşılaştırılmıştır.
 
 ## Kabul testinde bulunan ve düzeltilen kusur
 
@@ -32,7 +32,7 @@ Başlangıç (testten önce, salt okunur sorguyla): `readings` 26695, `alarms` 4
   çizmeyebilir. Yazarken iletinin kalması bilinçli olarak değiştirilmedi.
 - **Test:** `thresholds.test.ts`, "doğrulama geçince önceki uyarı, onay penceresi açılmadan önce silinir". Silme satırı
   kaldırılınca bu test düşer (denendi). Arayüz testleri 62/62. Ekranın gerçekten yeniden çizildiğini bu test ortamı
-  gösteremez; onu 124 gösterecek.
+  gösteremez; bunu 124 numaralı kabul adımı gösterdi.
 
 ## Test sonrası denetim (asistan doldurur)
 

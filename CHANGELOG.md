@@ -15,7 +15,7 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 
 ### Düzeltildi
 - Kabul testinde bulunan kusur: eşik onay penceresi açıkken önceki hata mesajı ekranda kalıyordu.
-- UC7 arayüzden yapıldı (görüntüler 116-123).
+- UC7 arayüzden yapıldı (görüntüler 116-123); kusurun düzeltildiği 124 ile doğrulandı.
 
 ## v0.11
 
