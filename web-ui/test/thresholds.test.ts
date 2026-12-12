@@ -32,7 +32,7 @@ async function save(type: string, min: string, max: string): Promise<void> {
   minInput.value = min;
   maxInput.value = max;
   row(type).querySelector("button")!.click();
-  await settle();
+  await settle(50); // onay penceresinden önce bir ekran çizimi beklenir
 }
 
 beforeEach(() => {
@@ -103,6 +103,28 @@ describe("eşikler sekmesi", () => {
     expect(puts()).toEqual([]);
   });
 
+  it("doğrulama geçince önceki uyarı, onay penceresi açılmadan önce silinir", async () => {
+    let shownAtConfirm: string | null = null;
+    confirm.mockImplementation(() => {
+      shownAtConfirm = status();
+      return false;
+    });
+    await openThresholds("ADMIN");
+    await save("TEMPERATURE", "60", "50");
+    expect(status()).toBe("Alt eşik üst eşikten küçük olmalı.");
+
+    const [min, max] = inputs("TEMPERATURE");
+    min.value = "10";
+    max.value = "55";
+    row("TEMPERATURE").querySelector("button")!.click();
+
+    expect(status()).toBe("");
+    expect(confirm).not.toHaveBeenCalled(); // önce ekran çizilir, sonra pencere açılır
+    await settle(50);
+    expect(shownAtConfirm).toBe("");
+    expect(status()).toBe("Kaydedilmedi.");
+  });
+
   it("virgüllü ondalık kabul edilir", async () => {
     await openThresholds("ADMIN");
 
@@ -154,7 +176,7 @@ describe("eşikler sekmesi", () => {
 
     max.value = "60";
     row("TEMPERATURE").querySelector("button")!.click();
-    await settle();
+    await settle(50);
     // Onaydaki "eski" değer en son sunucudan gelendir
     expect(confirm).toHaveBeenCalledWith("TEMPERATURE 12–52 → 12–60 olarak değiştirilsin mi?");
   });

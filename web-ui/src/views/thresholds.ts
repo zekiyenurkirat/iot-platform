@@ -43,6 +43,9 @@ const SAVE_ERRORS: Record<Exclude<ErrorKind, "unauthorized">, string> = {
 /** İki ondalığa kadar; virgül ya da nokta. "1.000" gibi binlik yazım yanlışlıkla 1 sayılmasın diye kabul edilmez. */
 const NUMBER = /^-?\d+([.,]\d{1,2})?$/;
 
+/** Bir sonraki ekran çizimini bekler: confirm penceresi açıkken tarayıcı ekranı yeniden çizmez. */
+const painted = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
 interface Row {
   element: HTMLTableRowElement;
   server: Threshold;
@@ -99,6 +102,9 @@ export function createThresholdView(options: ThresholdViewOptions): ThresholdVie
     if (newMin === minValue && newMax === maxValue) return show(THRESHOLD_MESSAGES.unchanged, false);
     const range = (a: number, b: number): string => `${formatLimit(a)}–${formatLimit(b)}`;
     const question = `${sensorType} ${range(minValue, maxValue)} → ${range(newMin, newMax)} olarak değiştirilsin mi?`;
+    // Doğrulama geçti: önceki uyarı onay penceresinin arkasında kalmasın
+    show("", false);
+    await painted();
     if (!window.confirm(question)) return show("Kaydedilmedi.", false);
 
     button.disabled = true;
