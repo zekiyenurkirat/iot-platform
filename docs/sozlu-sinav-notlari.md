@@ -193,7 +193,7 @@ Aşağıda cevapların özü ve **Düzeltme / ekleme** notları var.
   *(Öğrenci: doğru; terim: kullanıcı adı tespiti, "user enumeration".)*
 - **Ekleme:** sahte özet aynı maliyetle (10) üretilmiş olmalı; maliyet 4 olsaydı fark yine görünürdü (mutasyon denemesinde test yakaladı). Ölçüm: yanlış parola 80 ms,
   olmayan kullanıcı 79 ms.
-- **Dürüstlük:** "aynı süre" değil "yaklaşık aynı süre"; ve girişte deneme sınırı yok, parola tahmini yavaşlatılıyor ama engellenmiyor.
+- **Dürüstlük:** "aynı süre" değil "yaklaşık aynı süre"; U8 sırasında girişte deneme sınırı yoktu (U9'da eklendi: 5 yanlış denemeden sonra 429).
 
 ## U7: ön testler
 
@@ -563,17 +563,39 @@ söylediklerinin yanında, eklenen/düzeltilen noktalar **Düzeltme** olarak iş
 
 ## U12: kabul testi
 
-Durum: **cevap bekliyor.** Öğrenci üç soruyu sonra yanıtlayacak; cevaplar gelince eksik ve yanlışlar düzeltilip buraya
-düzeltilmiş, kısa halleriyle yazılacak. Kanıtlar: `docs/test-results/u12-kabul/kabul-sonuc.md`.
+Kanıtlar: `docs/test-results/u12-kabul/kabul-sonuc.md`.
 
 ### 1. Kabul testi, birim ve entegrasyon testlerinden nasıl ayrılıyor? Yedi senaryonun geçmesi neyi kanıtlar, neyi kanıtlamaz?
 
-Cevap bekliyor.
+- Birim testi tek parçayı yalıtılmış sınar. Entegrasyon testi parçaların gerçek PostgreSQL, Kafka ve Mosquitto kapsayıcılarıyla
+  (Testcontainers) birlikte çalışmasını sınar. Kabul testi sistemi kullanıcı gözünden, 2. rapordaki kullanım senaryolarına
+  (Tablo 3.3) göre sınar.
+- Yedi senaryonun geçmesi, bu senaryoların bu veride beklenen sonucu verdiğini gösterir. Bütün durumları, farklı veri ve
+  yükleri ve gerçek kullanıcılar için kullanım kolaylığını kanıtlamaz; testi geliştirici yaptı. *(Öğrenci: doğru.)*
+- **Ekleme:** kabul testi normalde müşteri ya da kullanıcı tarafından yapılır; burada öyle olmaması açık bir sınırdır. Test el
+  ile yapıldı, kendiliğinden yinelenmez. Kapsam UC3-UC7'dir; UC1 ve UC2 önceki adımlarda sınandı; 429 ve TLS U9'da sınandı.
 
-### 2. Yanlış parolada 401, `viewer` ile eşik güncellemede 403 dönüyor. İkisi neden farklı, yetki denetimi nerede yapılıyor? Yanıtta kullanıcının var olup olmadığı neden anlaşılmıyor?
+### 2. Yanlış parolada 401, `viewer` ile eşik güncellemede 403 neden farklı? Yetki denetimi nerede? Kullanıcının var olup olmadığı neden anlaşılmıyor?
 
-Cevap bekliyor.
+- **401:** kimlik doğrulanamadı (yanlış parola; belirteç yok, süresi dolmuş ya da değiştirilmiş). **403:** kimlik biliniyor,
+  rol yetmiyor. Denetim API'de, uç nokta düzeyinde role göre yapılır: `SecurityConfig.java` içinde
+  `PUT /api/thresholds/**` yalnızca `ADMIN`; listede olmayan yollar `denyAll`. Arayüzde düğme gizlemek güvenlik değildir.
+- Yanlış adda da yanlış parolada da ileti aynıdır; kullanıcı yoksa sahte özetle aynı maliyette BCrypt karşılaştırması
+  yapılır (`LoginService.java`). *(Öğrenci: doğru.)*
+- **Düzeltme:** yanıt süresi "aynı" değil "yaklaşık aynı" (ölçüm: yanlış parola 80 ms, olmayan kullanıcı 79 ms).
+- **Ekleme:** 5 yanlış denemeden sonra 429 (60 sn) her ad için uygulanır, olmayan adlar da sayılır; kilit de kullanıcının
+  varlığını ele vermez. Bedeli: biri bir kullanıcının adını bilerek onu geçici olarak kilitleyebilir. Sayaç bellektedir,
+  servis yeniden başlayınca sıfırlanır.
 
-### 3. UC7'de eşiği 55'e çıkarıp 50'ye geri aldınız. Neden geri aldınız, "eski haline döndü" demek ne kadar doğru, kayıtlarda bunun izi var mı? Eşik değişince eski alarmlara ne olur?
+### 3. Eşiği neden geri aldınız? "Eski haline döndü" ne kadar doğru, izi var mı? Eski alarmlara ne olur?
 
-Cevap bekliyor.
+- Demo verisi ve sonraki denemeler 50'lik eşiğe göre olduğu için geri alındı. Değer eski haline döndü, `updated_at` değişti;
+  API logunda iki güncelleme satırı var. *(Öğrenci: doğru.)*
+- **Düzeltme ("izlenebilir" sınırlıdır):** `updated_at` yalnızca **son** değişikliği gösterir, eşik geçmişi tablosu yoktur.
+  Log satırı eski değeri yazmaz ve kapsayıcı günlüğü kapsayıcı yeniden oluşturulunca silinir. Kalıcı bir denetim kaydı
+  değildir; "ileride geliştirme" olarak yazılabilir.
+- Eski alarmlar yeniden hesaplanmaz, silinmez. **Düzeltme:** `alarms` tablosunda ayrı bir eşik sütunu yoktur; o anki eşik
+  yalnızca ileti metninde durur ("ust esik 50.0").
+- **Düzeltme:** yeni eşik değişiklikten sonra **ölçülen** değil, sonra **işlenen** okumalara uygulanır. İşleme servisi
+  eşikleri her toplu işlemin başında okur (`BatchProcessor.java:121`); birikmiş, önceden ölçülmüş mesajlar da yeni eşikle
+  değerlendirilir. UC7'de eşik 55 iken veri akmadığı için 55'e göre alarm üretilmedi.

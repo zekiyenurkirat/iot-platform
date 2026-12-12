@@ -57,7 +57,7 @@ Gözlemler:
 
 ## Test sonrası denetim
 
-Salt okunur sorgularla yapıldı (alarm demosu henüz çalıştırılmadı).
+Salt okunur sorgularla, alarm demosu çalıştırılmadan önce yapıldı.
 
 | Ne | Beklenen | Gerçekleşen |
 | --- | --- | --- |
@@ -74,9 +74,31 @@ Salt okunur sorgularla yapıldı (alarm demosu henüz çalıştırılmadı).
 
 UC3-UC7'nin yedi senaryosunun yedisi beklenen sonucu verdi. Yetkisiz istekler reddedildi (401, 403), yetkili `admin` eşiği güncelledi ve geri aldı, veri tablolarına başka hiçbir değişiklik olmadı.
 
-Bekleyen: alarm demosu (`--anomaly-rate=0.05`) kabul testinden sonra ayrıca çalıştırılacak; demo sonrası sayılar o zaman bu dosyaya "demo sonrası" başlığıyla eklenecek. [YAPILACAK: alarm demosu sonrası satır sayıları ve panel görüntüsü]
-
 Sınırlar:
 - Kabul testi demo verisinde, tek makinede, el ile yapıldı; yük altında değil. Yük sonuçları U11b'dedir.
 - UC4 ve UC5'te yalnızca bir cihazın (`sensor-001`) sorguları sınandı; cihaz listesinin tamamı veritabanıyla sayı olarak doğrulandı.
 - Test dışında kalan senaryolar (UC1 ve UC2) önceki adımlarda sınanmıştır.
+
+## Alarm demosu (kabul testinden sonra)
+
+Kabul testinin parçası değildir; alarm üretimini göstermek için ayrıca, öğrenci tarafından çalıştırıldı.
+
+```
+docker compose run --rm simulator --count=600 --rate=20 --anomaly-rate=0.05 --duplicate-rate=0
+```
+
+Simülatör özeti (görüntü 114): 600 benzersiz gönderildi, 0 mükerrer, 600 `PUBACK`, hata 0, onaysız 0, süre 31,10 sn, ortalama 19,3 mesaj/sn, sonuç `TAMAM`.
+
+| Ne | Demo öncesi | Demo sonrası (veritabanı) | Panelde (görüntü 115) |
+| --- | --- | --- | --- |
+| `readings` | 26095 | 26695 (+600) | 26.695 (+600) |
+| `alarms` | 375 | 407 (+32) | 407 (+32), "Sayfa 1 / 21" |
+| `duplicate_events` | 24048 | 24048 (+0) | "Engellenen mükerrer" +0 |
+| `rejected_messages` | 4 | 4 (+0) | 4 (+0) |
+| Eşikler | 10-50, 20-80, 0-10 | Değişmedi | |
+
+Veritabanı doğrulaması (salt okunur):
+- Yeni 600 okumanın 600'ü ayrı `eventId` taşıyor, 10 cihazdan geliyor.
+- Yeni okumalardan eşik dışında kalan 32'dir ve 32 alarm kaydı vardır; her biri ayrı bir okumaya bağlıdır (`uq_alarms_reading_id`). Eşik dışı olup alarmsız kalan okuma yoktur.
+- Türlere göre: nem 14 (90,79-99,42 %), sıcaklık 11 (60,92-79,89 °C), titreşim 7 (21,42-28,44 mm/s). Toplam 32.
+- Oran 32/600 = %5,3 (ayar %5; simülatör rastgele seçtiği için tam 30 olması beklenmez).
