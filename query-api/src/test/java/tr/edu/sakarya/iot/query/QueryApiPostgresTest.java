@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Tag;
@@ -28,6 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tr.edu.sakarya.iot.query.auth.TokenService;
 import tr.edu.sakarya.iot.testsupport.TestPostgres;
 
 /**
@@ -53,6 +57,8 @@ class QueryApiPostgresTest {
     private JdbcClient jdbc;
     @Autowired
     private JsonMapper json;
+    @Autowired
+    private TokenService tokens;
 
     @Test
     void gercek_veritabaniyla_giris_okuma_alarm_ve_esik() throws Exception {
@@ -135,6 +141,50 @@ class QueryApiPostgresTest {
                                 + temperature.get("maxValue").doubleValue() + "}"))
                 .andExpect(status().isOk());
         System.out.println("U8-DB | giris (pgcrypto ozeti + Spring BCrypt), son deger, son kaydedilen, sayfa, alarm, mukerrer, sayilar, ret, esik: tamam");
+    }
+
+    /**
+     * F10: alarm listesi alarmın OLUŞMA zamanına (alarms.created_at) göre süzülür; from dahil, to hariçtir.
+     * Ölçüm zamanları bilerek aralığın dışındadır: süzme ölçüm zamanına bakarsa sonuç boş gelir ve test kalır.
+     */
+    @Test
+    void alarm_listesi_olusma_zamanina_gore_suzulur_from_dahil_to_haric() throws Exception {
+        TestPostgres db = TestPostgres.get();
+        jdbc = JdbcClient.create(new DriverManagerDataSource(db.jdbcUrl(TestPostgres.DATABASE), TestPostgres.ADMIN_USER,
+                db.adminPassword()));
+        String device = "f10-" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.sql("INSERT INTO devices (device_id, sensor_type, unit) VALUES (:d, 'TEMPERATURE', 'C')")
+                .param("d", device).update();
+        String from = "2000-02-01T10:00:00Z";
+        String to = "2000-02-01T11:00:00Z";
+        UUID before = alarm(device, "2000-02-01T09:59:59.999Z");
+        UUID atFrom = alarm(device, from);
+        UUID inside = alarm(device, "2000-02-01T10:30:00Z");
+        UUID atTo = alarm(device, to);
+        UUID after = alarm(device, "2000-02-01T11:00:00.001Z");
+
+        String path = "/api/alarms?deviceId=" + device;
+        assertAlarms(path + "&from=" + from + "&to=" + to, inside, atFrom);
+        assertAlarms(path + "&from=" + from, after, atTo, inside, atFrom);
+        assertAlarms(path + "&to=" + to, inside, atFrom, before);
+    }
+
+    /** Ölçüm zamanı sabit ve aralık dışında; alarmın oluşma zamanı parametreden gelir. */
+    private UUID alarm(String device, String createdAt) {
+        UUID eventId = insert(device, 90, "1999-01-01T00:00:00Z");
+        jdbc.sql("INSERT INTO alarms (reading_id, message, created_at) "
+                        + "SELECT id, 'deneme alarmi', :c FROM readings WHERE event_id = :e")
+                .param("c", Instant.parse(createdAt).atOffset(ZoneOffset.UTC)).param("e", eventId).update();
+        return eventId;
+    }
+
+    /** Beklenen alarmlar en yeniden eskiye; hem dönen kayıtlar hem totalItems denetlenir. */
+    private void assertAlarms(String path, UUID... expected) throws Exception {
+        JsonNode page = read(path, "Bearer " + tokens.issue("viewer", "VIEWER"));
+        List<String> actual = new ArrayList<>();
+        page.get("items").forEach(item -> actual.add(item.get("eventId").stringValue()));
+        assertEquals(Arrays.stream(expected).map(UUID::toString).toList(), actual, path);
+        assertEquals(expected.length, page.get("totalItems").longValue(), path);
     }
 
     /**
