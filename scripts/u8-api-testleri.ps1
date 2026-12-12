@@ -163,7 +163,7 @@ function Test-Api {
 
     Baslik "T1: belirteçsiz istek"
     foreach ($yol in @("/api/devices", "/api/readings", "/api/alarms", "/api/thresholds", "/api/duplicates", "/api/stats",
-            "/api/rejected-messages")) { Kod-Kontrol "T1" "GET $yol" 401 (Istek "GET" $yol) }
+            "/api/rejected-messages", "/api/alarm-events")) { Kod-Kontrol "T1" "GET $yol" 401 (Istek "GET" $yol) }
     Bolum-Bitti "T1"
 
     Baslik "Giriş"
@@ -290,6 +290,42 @@ function Test-Api {
     Kontrol "V5" "reddedilen listesi toplamı = veritabanı" $red ($rm.Govde | ConvertFrom-Json).totalItems (($rm.Govde | ConvertFrom-Json).totalItems -eq $red)
     Kod-Kontrol "V5" "GET /api/duplicates?cause=HATA" 400 (Istek "GET" "/api/duplicates?cause=HATA" $viewer)
     Bolum-Bitti "V5"
+
+    Baslik "AE: alarm olayları — bağımsız bir sorguyla karşılaştırma"
+    # Karşılaştırma sorgusu API'ninkinden FARKLI yöntem kullanır: bütün okumalar üzerinde pencere fonksiyonu
+    $beklenenOlay = DbSayi ("with s as (select r.device_id, (a.id is not null) as disi, " +
+        "row_number() over (partition by r.device_id order by r.measured_at, r.id) - " +
+        "row_number() over (partition by r.device_id, (a.id is not null) order by r.measured_at, r.id) as grp " +
+        "from readings r left join alarms a on a.reading_id = r.id) " +
+        "select count(*) from (select 1 from s where disi group by device_id, grp) x")
+    $beklenenAktif = DbSayi ("select count(*) from (select distinct on (device_id) id from readings " +
+        "order by device_id, measured_at desc, id desc) s join alarms a on a.reading_id = s.id")
+    $e = Istek "GET" "/api/alarm-events?size=100" $viewer
+    Kod-Kontrol "AE" "VIEWER ile GET /api/alarm-events" 200 $e
+    Kod-Kontrol "AE" "ADMIN ile GET /api/alarm-events" 200 (Istek "GET" "/api/alarm-events?size=1" $admin)
+    $ej = $e.Govde | ConvertFrom-Json
+    Kontrol "AE" "olay sayısı = bağımsız sorgu" $beklenenOlay $ej.totalItems ($ej.totalItems -eq $beklenenOlay)
+    $toplam = 0
+    for ($s = 0; $s -lt [math]::Ceiling($ej.totalItems / 100); $s++) {
+        $sj2 = (Istek "GET" "/api/alarm-events?size=100&page=$s" $viewer).Govde | ConvertFrom-Json
+        foreach ($olay in @($sj2.items)) { $toplam += $olay.readingCount }
+    }
+    $alarmSayisi = DbSayi "select count(*) from alarms"
+    Kontrol "AE" "alarm sayısı sınırın (5000) altında: karşılaştırmalar geçerli" "<= 5000" $alarmSayisi ($alarmSayisi -le 5000)
+    Kontrol "AE" "olaylardaki ölçüm sayılarının toplamı = alarm sayısı (mükerrer sayılmaz)" $alarmSayisi $toplam ($toplam -eq $alarmSayisi)
+    $ak = (Istek "GET" "/api/alarm-events?status=AKTIF&size=1" $viewer).Govde | ConvertFrom-Json
+    Kontrol "AE" "status=AKTIF sayısı = son okuması alarmlı cihaz sayısı" $beklenenAktif $ak.totalItems ($ak.totalItems -eq $beklenenAktif)
+    $te = (Istek "GET" "/api/alarm-events?status=TEMIZLENDI&size=1" $viewer).Govde | ConvertFrom-Json
+    $kalanOlay = $beklenenOlay - $beklenenAktif
+    Kontrol "AE" "status=TEMIZLENDI = toplam - aktif" $kalanOlay $te.totalItems ($te.totalItems -eq $kalanOlay)
+    $ck = (Istek "GET" "/api/alarm-events?deviceId=$cihaz&size=100" $viewer).Govde | ConvertFrom-Json
+    $baskaCihaz = @(@($ck.items) | Where-Object { $_ -and $_.deviceId -ne $cihaz }).Count
+    Kontrol "AE" "cihaz süzgecinde başka cihaz yok" 0 $baskaCihaz ($baskaCihaz -eq 0)
+    $sinirDisi = @(@($ej.items) | Where-Object { $_ -and ($_.minValue -gt $_.maxValue -or $_.readingCount -lt 1) }).Count
+    Kontrol "AE" "her olayda en düşük <= en yüksek ve en az 1 ölçüm" 0 $sinirDisi ($sinirDisi -eq 0)
+    foreach ($yol in @("/api/alarm-events?status=HATA", "/api/alarm-events?size=101", "/api/alarm-events?page=-1",
+            "/api/alarm-events?deviceId=iki%20kelime")) { Kod-Kontrol "AE" "GET $yol" 400 (Istek "GET" $yol $viewer) }
+    Bolum-Bitti "AE"
 
     Baslik "CORS (tarayıcı arayüzü için)"
     $onDenetim = @{ "Origin" = "http://localhost:5173"; "Access-Control-Request-Method" = "GET"; "Access-Control-Request-Headers" = "authorization" }

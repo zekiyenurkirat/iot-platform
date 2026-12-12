@@ -20,16 +20,21 @@
 .PARAMETER SadeceHazirlik
   Projeyi açar, ağın iç ağ olduğunu ve girişin çalıştığını denetler; tarama yapmaz.
 
+.PARAMETER Klasor
+  Sonuçların yazılacağı docs\test-results altındaki klasör. Yeni bir uç eklendikten sonraki yineleme eski
+  kanıtların üzerine yazmasın diye ayrı klasör verilir (ör. -Sonra -Klasor u12c-zap).
+
 .EXAMPLE
   .\scripts\u11c-zap-taramasi.ps1
 #>
-param([switch]$SadeceHazirlik, [switch]$Ornekli, [switch]$Sonra)
+param([switch]$SadeceHazirlik, [switch]$Ornekli, [switch]$Sonra,
+    [ValidatePattern('^[a-z0-9-]+$')][string]$Klasor = "u11c-zap")
 
 . (Join-Path $PSScriptRoot "ortak.ps1")
 $ErrorActionPreference = "Continue"
 $kok = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $envDosyasi = Join-Path $kok ".env"
-$sonucKlasoru = Join-Path $kok "docs\test-results\u11c-zap"
+$sonucKlasoru = Join-Path $kok "docs\test-results\$Klasor"
 $calisma = Join-Path $kok ".tmp\zap-wrk"          # ZAP'in yazdığı ham dosyalar (git dışında)
 $PROJE = "iot-zap"
 $IMAJ = "zaproxy/zap-stable:latest"
@@ -66,7 +71,7 @@ function Ornekli-Tanim([string]$hedef) {
     $metin = (docker exec iot-query-api curl -s --cacert /app/certs/ca.crt https://localhost:8443/v3/api-docs) -join "`n"
     $tanim = $metin | ConvertFrom-Json
     $ornek = @{ deviceId = "sensor-001"; id = "sensor-001"; from = "2020-01-01T00:00:00Z"; to = "2030-01-01T00:00:00Z"
-        page = 0; size = 10; limit = 10; cause = "HEPSI"; sensorType = "TEMPERATURE" }
+        page = 0; size = 10; limit = 10; cause = "HEPSI"; sensorType = "TEMPERATURE"; status = "AKTIF" }
     foreach ($yol in $tanim.paths.PSObject.Properties) {
         foreach ($islem in $yol.Value.PSObject.Properties) {
             foreach ($prm in @($islem.Value.parameters | Where-Object { $_ })) {
@@ -116,7 +121,7 @@ function Tara([string]$ad, [string]$belirtec, [bool]$ornekliTanim) {
     Yaz ("    erişim logunda {0} istek: {1}" -f $istekler.Count,
         (($istekler | Group-Object Durum | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ", "))
     foreach ($yol in @("/api/devices", "/api/devices/sensor-001/readings", "/api/devices/sensor-001/latest", "/api/readings",
-            "/api/alarms", "/api/duplicates", "/api/stats", "/api/thresholds", "/api/rejected-messages")) {
+            "/api/alarms", "/api/alarm-events", "/api/duplicates", "/api/stats", "/api/thresholds", "/api/rejected-messages")) {
         $k = @($istekler | Where-Object { $_.Yontem -eq "GET" -and $_.Yol -eq $yol })
         Yaz ("      GET {0,-34} {1}" -f $yol, (($k | Group-Object Durum | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join " "))
     }
@@ -135,7 +140,7 @@ function Tara([string]$ad, [string]$belirtec, [bool]$ornekliTanim) {
         if ($isabet -gt 0) { Yaz "    GİZLİ DEĞER BULUNDU: $dosya kopyalanmadı ($isabet isabet)"; continue }
         if ($dosya -like "*.html" -or $dosya -like "*.json") {
             Copy-Item -LiteralPath $yol -Destination (Join-Path $sonucKlasoru $dosya)
-            Yaz "    $dosya -> docs\test-results\u11c-zap\ (gizli değer taraması temiz)"
+            Yaz "    $dosya -> docs\test-results\$Klasor\ (gizli değer taraması temiz)"
         }
     }
 }
@@ -145,7 +150,7 @@ Push-Location $kok
 $cikisKodu = 0
 try {
     if (-not "$(docker images -q $IMAJ)") { throw "$IMAJ imajı yok" }
-    if (Test-Path -LiteralPath (Join-Path $sonucKlasoru $ozetAdi)) { throw "u11c-zap klasöründe $ozetAdi var; üzerine yazılmaz" }
+    if (Test-Path -LiteralPath (Join-Path $sonucKlasoru $ozetAdi)) { throw "$Klasor klasöründe $ozetAdi var; üzerine yazılmaz" }
     Yaz "demo yığını durduruluyor (docker compose down, -v yok)"
     docker compose down 2>&1 | Out-Null
     Dc @("up", "-d", "query-api", "ingestion", "processing") | Where-Object { $_ -match "rror" } | ForEach-Object { Yaz $_ }
