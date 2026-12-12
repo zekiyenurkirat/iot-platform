@@ -71,6 +71,13 @@ export interface Rejected {
   createdAt: string;
 }
 
+export interface Threshold {
+  sensorType: SensorType;
+  minValue: number;
+  maxValue: number;
+  updatedAt: string;
+}
+
 export interface Page<T> {
   items: T[];
   page: number;

@@ -19,6 +19,7 @@ export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 export interface ApiClient {
   login(username: string, password: string): Promise<LoginResponse>;
   get<T>(path: string): Promise<T>;
+  put<T>(path: string, body: unknown): Promise<T>;
 }
 
 /** Yanıt gelmezse istek bu süre sonunda bırakılır; ekran donmasın. API veritabanı için 5 sn bekler. */
@@ -48,6 +49,11 @@ export function createClient(baseUrl: string, token: () => string | null, fetchF
     }
   }
 
+  function authorization(): Record<string, string> {
+    const current = token();
+    return current ? { Authorization: `Bearer ${current}` } : {};
+  }
+
   return {
     login: (username, password) =>
       send<LoginResponse>("/api/auth/login", {
@@ -55,9 +61,12 @@ export function createClient(baseUrl: string, token: () => string | null, fetchF
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       }),
-    get: <T>(path: string) => {
-      const current = token();
-      return send<T>(path, { headers: current ? { Authorization: `Bearer ${current}` } : {} });
-    },
+    get: <T>(path: string) => send<T>(path, { headers: authorization() }),
+    put: <T>(path: string, body: unknown) =>
+      send<T>(path, {
+        method: "PUT",
+        headers: { ...authorization(), "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
   };
 }

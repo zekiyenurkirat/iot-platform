@@ -7,6 +7,7 @@ import { CAUSE_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format
 import { table } from "../ui/table";
 import { createCards } from "./cards";
 import { PAGE_SIZE, tabsFor, type Tab, type TabData, type TabQuery } from "./tabs";
+import { createThresholdView } from "./thresholds";
 
 /** Cihaz listesi her turda değil, bu kadar turda bir yenilenir. */
 const DEVICE_REFRESH_EVERY = 10;
@@ -46,6 +47,12 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
   const banner = el("div", { class: "banner", role: "alert" });
   banner.hidden = true;
   const cards = createCards();
+  const thresholds = createThresholdView({
+    client,
+    role: session.role,
+    onSaved: () => poller.now(),
+    onUnauthorized: () => options.onLogout(MESSAGES.expired),
+  });
 
   const deviceSelect = el("select", { id: "device" }, el("option", { value: "" }, "Tüm cihazlar"));
   const causeSelect = el(
@@ -55,6 +62,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     el("option", { value: "HEPSI" }, "Hepsi"),
   );
   const causeFilter = el("label", { class: "filter" }, "Neden ", causeSelect);
+  const deviceFilter = el("label", { class: "filter" }, "Cihaz ", deviceSelect);
   const tabButtons = tabs.map((tab) => el("button", { type: "button", role: "tab", "data-tab": tab.id }, tab.label));
   const note = el("p", { class: "note" });
   const content = el("div", { class: "tab-content" });
@@ -67,7 +75,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     "main",
     {},
     cards.element,
-    el("div", { class: "filters" }, el("label", { class: "filter" }, "Cihaz ", deviceSelect), causeFilter),
+    el("div", { class: "filters" }, deviceFilter, causeFilter),
     el("div", { class: "tabs", role: "tablist" }, ...tabButtons),
     el("section", { class: "panel", role: "tabpanel" }, note, content, pager),
   );
@@ -94,12 +102,20 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       button.setAttribute("aria-selected", String(button.dataset.tab === active.id));
     }
     causeFilter.hidden = active.id !== "duplicates";
+    deviceFilter.hidden = active.id === "thresholds"; // eşikler sensör tipine aittir, cihaza değil
     note.textContent = active.note ?? "";
     content.replaceChildren(el("p", { class: "empty" }, "Yükleniyor…"));
     pager.hidden = true;
   }
 
   function renderData(data: TabData): void {
+    if (data.thresholds) {
+      // Görünüm yerinde durur: yeniden eklemek yazılmakta olan kutunun odağını kaybettirirdi
+      if (content.firstChild !== thresholds.element) content.replaceChildren(thresholds.element);
+      thresholds.update(data.thresholds);
+      pager.hidden = true;
+      return;
+    }
     content.replaceChildren(table(active.headers, data.rows, active.emptyText));
     pager.hidden = data.totalItems === null;
     if (data.totalItems !== null) {
@@ -167,6 +183,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
 
   tabButtons.forEach((button, i) => {
     button.addEventListener("click", () => {
+      if (active !== tabs[i]) thresholds.reset();
       active = tabs[i];
       query.page = 0;
       change();

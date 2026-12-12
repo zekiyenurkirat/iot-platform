@@ -1,5 +1,5 @@
 import type { FetchFn } from "../src/api/client";
-import type { Role, Stats } from "../src/api/types";
+import type { Role, Stats, Threshold } from "../src/api/types";
 
 /** Sahte API: gerçek uç noktaların biçiminde yanıt verir; kesinti ve hata taklit edilebilir. */
 export type Mode = "ok" | "network" | "database" | "unauthorized" | "server" | "locked";
@@ -23,6 +23,11 @@ export interface FakeApi {
   /** "GET /api/stats" biçiminde, geliş sırasıyla. */
   calls: string[];
   lastHeaders: Record<string, string>;
+  thresholds: Threshold[];
+  /** Verilirse eşik güncellemesi bu durum koduyla reddedilir. */
+  putStatus: number | null;
+  /** Gönderilen eşik güncellemelerinin gövdeleri. */
+  updates: unknown[];
 }
 
 const json = (body: unknown, status = 200): Response =>
@@ -38,6 +43,13 @@ export function fakeApi(): FakeApi {
     payload: "{bozuk",
     calls: [],
     lastHeaders: {},
+    thresholds: [
+      { sensorType: "HUMIDITY", minValue: 20, maxValue: 80, updatedAt: "2000-01-01T00:00:00Z" },
+      { sensorType: "TEMPERATURE", minValue: 10, maxValue: 50, updatedAt: "2000-01-01T00:00:00Z" },
+      { sensorType: "VIBRATION", minValue: 0, maxValue: 10, updatedAt: "2000-01-01T00:00:00Z" },
+    ],
+    putStatus: null,
+    updates: [],
     fetchFn: async (url, init) => {
       const path = url.replace("http://api.test", "");
       api.calls.push(`${init.method ?? "GET"} ${path}`);
@@ -60,6 +72,17 @@ export function fakeApi(): FakeApi {
       }
       if (api.mode === "unauthorized") return json({ status: 401 }, 401);
       if (path === "/api/stats") return json(api.stats);
+      if (path === "/api/thresholds") return json(api.thresholds);
+      if (init.method === "PUT" && path.startsWith("/api/thresholds/")) {
+        if (api.putStatus !== null) return json({ status: api.putStatus }, api.putStatus);
+        const update = JSON.parse(String(init.body)) as { minValue: number; maxValue: number };
+        api.updates.push(update);
+        const type = path.slice("/api/thresholds/".length);
+        const saved = { ...api.thresholds.find((t) => t.sensorType === type)!, ...update };
+        saved.updatedAt = "2000-01-02T00:00:00Z";
+        api.thresholds = api.thresholds.map((t) => (t.sensorType === type ? saved : t));
+        return json(saved);
+      }
       if (path === "/api/devices") return json([{ deviceId: "sensor-001", sensorType: "TEMPERATURE", unit: "C" }]);
       if (path.startsWith("/api/readings")) {
         return json([
