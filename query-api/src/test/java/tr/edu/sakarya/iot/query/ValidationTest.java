@@ -193,4 +193,24 @@ class ValidationTest extends ApiTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"minValue\":1,\"maxValue\":2}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status=HATA", "status=aktif", "size=101", "size=0", "page=-1", "deviceId=%00",
+            "deviceId=iki%20kelime"})
+    void gecersiz_alarm_olayi_parametresi_400_ve_sorgu_yapilmaz(String query) throws Exception {
+        mvc.perform(get(java.net.URI.create("/api/alarm-events?" + query)).header("Authorization", viewer()))
+                .andExpect(status().isBadRequest());
+
+        verify(alarmEvents, never()).find(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void alarm_olaylarini_viewer_ve_admin_okur() throws Exception {
+        when(alarmEvents.find(null, null, 0, 20))
+                .thenReturn(new tr.edu.sakarya.iot.query.web.PageResponse<>(java.util.List.of(), 0, 20, 0));
+
+        for (String who : new String[] {viewer(), admin()}) {
+            mvc.perform(get("/api/alarm-events").header("Authorization", who)).andExpect(status().isOk());
+        }
+    }
 }

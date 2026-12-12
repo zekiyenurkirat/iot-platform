@@ -34,7 +34,8 @@ class SecurityTest extends ApiTestBase {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/devices", "/api/devices/x/readings", "/api/devices/x/latest", "/api/readings",
-            "/api/alarms", "/api/thresholds", "/api/duplicates", "/api/stats", "/api/rejected-messages"})
+            "/api/alarms", "/api/thresholds", "/api/duplicates", "/api/stats", "/api/rejected-messages",
+            "/api/alarm-events"})
     void belirtecsiz_istek_401(String path) throws Exception {
         mvc.perform(get(path))
                 .andExpect(status().isUnauthorized())

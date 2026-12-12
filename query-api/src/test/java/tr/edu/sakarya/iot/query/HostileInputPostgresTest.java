@@ -88,6 +88,9 @@ class HostileInputPostgresTest {
                 send("/api/alarms " + name, what, get("/api/alarms").param(name, v), bearer);
             }
             send("/api/readings limit", what, get("/api/readings").param("limit", v), bearer);
+            for (String name : List.of("deviceId", "status", "page", "size")) {
+                send("/api/alarm-events " + name, what, get("/api/alarm-events").param(name, v), bearer);
+            }
             send("/api/duplicates cause", what, get("/api/duplicates").param("cause", v), bearer);
             // Gövde bilerek geçersiz (min > max): eşik tablosu değişmez
             send("PUT /api/thresholds/{sensorType} yol", what, put("/api/thresholds/{t}", v)
