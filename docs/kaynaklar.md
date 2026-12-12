@@ -34,6 +34,15 @@ kaynak girer. "Raporlarda kullanım" sütunu, kaynağın hangi iddiayı destekle
 | K19 | Redgate, "Flyway Documentation" (veritabanı değişikliklerini sürüm kontrolünde yönetme). | https://documentation.red-gate.com/fd/flyway-documentation-138346877.html |
 | K20 | Docker Inc., "Docker Compose" (çok konteynerli uygulamaları tanımlama ve çalıştırma). | https://docs.docker.com/compose/ |
 | K21 | Object Management Group, "Unified Modeling Language (UML), Version 2.5.1" (yayın tarihi sayfadan doğrulanmadı, yazılmayacak). | https://www.omg.org/spec/UML/2.5.1 |
+| K24 | E. Rescorla, "The Transport Layer Security (TLS) Protocol Version 1.3," RFC 9846, IETF, Temmuz 2026. (RFC 8446'nın yerini alır; sayfa başlığı, yazar ve tarih doğrulandı) | https://www.rfc-editor.org/info/rfc9846 | TLS 1.3 (3. rapor, Mühendislik Standartları) |
+| K25 | R. Fielding, M. Nottingham, J. Reschke (Ed.), "HTTP Semantics," RFC 9110, IETF, Haziran 2022. | https://www.rfc-editor.org/info/rfc9110 | HTTP / HTTPS |
+| K26 | M. Nottingham, E. Wilde, S. Dalal, "Problem Details for HTTP APIs," RFC 9457, IETF, Temmuz 2023. | https://www.rfc-editor.org/info/rfc9457 | Hata yanıtı biçimi |
+| K27 | G. Klyne, C. Newman, "Date and Time on the Internet: Timestamps," RFC 3339, IETF, Temmuz 2002. | https://www.rfc-editor.org/info/rfc3339 | ISO 8601 zaman biçimi |
+| K28 | F. Yergeau, "UTF-8, a transformation format of ISO 10646," RFC 3629, IETF, Kasım 2003. | https://www.rfc-editor.org/info/rfc3629 | Karakter kodlaması |
+| K29 | OpenAPI Initiative, "OpenAPI Specification v3.1.0," Şubat 2021. (API tanımımız 3.1.0 üretir) | https://spec.openapis.org/oas/v3.1.0.html | API tanımı |
+| K30 | N. Provos, D. Mazières, "A Future-Adaptable Password Scheme," 1999 USENIX Annual Technical Conference, Monterey, CA, Haziran 1999. | https://www.usenix.org/conference/1999-usenix-annual-technical-conference/future-adaptable-password-scheme | BCrypt parola özeti |
+| K31 | "Conventional Commits 1.0.0." (sayfada yazar ve tarih yok) | https://www.conventionalcommits.org/en/v1.0.0/ | Commit iletisi biçimi |
+| K32 | PostgreSQL Global Development Group, "PostgreSQL 16 Documentation: 13.3. Explicit Locking." (Deadlocks alt bölümü; 3. rapor notlarında doğrulandı) | https://www.postgresql.org/docs/16/explicit-locking.html | Satır kilidi ve kilitlenme |
 
 ## Notlar
 - K10 ve K11 hakemli dergi/konferans yayını değil, arXiv ön baskısıdır; raporda bu şekilde belirtilir.

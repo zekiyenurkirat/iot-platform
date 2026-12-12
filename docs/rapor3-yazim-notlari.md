@@ -3,6 +3,161 @@
 Bu dosya, 3. ara rapor yazılırken dikkat edilecek noktaları toplar. 1. ve 2. rapor SABİS'e yüklendiği için **değiştirilmez**;
 düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yalnızca gerçekten yapılmış ve kanıtı olan şeyler yazılır.
 
+## Rapor planı (yalnızca yönergeye göre)
+
+**Durum:** metin bu plana göre yazıldı (`docs/raporlar/rapor3.py`, çıktı docx ve PDF). Gövde 22 sayfa; aşağıdaki
+sayfa tahminleri planlama aşamasına aittir.
+
+Yapı kaynağı: `docs/referans/Tasarim_ara_raporlar (1).docx`, "3. Ara Rapor: Uygulama ve Geliştirme". Bölüm ve alt başlık
+adları yönergedeki maddelerdir; sona yalnızca "Kaynaklar" eklenir (öğrencinin kararı). Geçen yılın final raporlarına
+(`BSM401_Tasarim_*.pdf`) 3. rapor için bakılmaz. Aşağıdaki plan, bu dosyadaki daha eski adım notlarındaki "3. rapora şu
+şekil/tablo girer" önerileriyle çelişirse **plan geçerlidir**.
+
+**Uzunluk:** gövde (kapak, içindekiler ve kaynaklar hariç) **15-20 sayfa**; 2. raporun gövdesi aynı ölçüyle 17 sayfaydı.
+Yönergede sayfa sınırı yoktur. Kısaltmak için içerik çıkarılmaz; aynı bilgi iki yerde anlatılmaz, dolgu eklenmez. Bölüm
+sayfaları tahmindir (toplam yaklaşık 18,5).
+
+**Kapsam:** yük testi (U11b) ve kabul testlerinin (U12, U12b-UC7, U12c) **ayrıntılı sonuçları 4. rapora** kalır; 3.
+raporda kısa özet ve "ayrıntısı 4. raporda verilecektir" notu vardır. Eşik paneli (U12b) ve alarm olayları (U12c) uygulama,
+ekran görüntüsü ve algoritma olarak **ayrıntılı** anlatılır.
+
+**Biçim:** BSM401 şablonu; diyagramlar PlantUML; raporda tarih yazılmaz.
+
+### Kapak sayfası
+
+1. ve 2. raporun kapağıyla aynı düzen: T.C., üniversite, fakülte, ders adı, proje adı, "B231210388 - Zekiye Nur KIRAT",
+bölüm, danışman, "3. ARA RAPOR: UYGULAMA VE GELİŞTİRME", "2026-2027 Güz Dönemi". Teslim tarihi yoktur.
+
+### BÖLÜM 1. GİRİŞ (yaklaşık 0,75 sayfa)
+
+Yönerge maddesi: "Bir önceki ara rapordan sonra gerçekleşen ilerlemelerin özeti".
+
+- İki kısa paragraf: tasarımdan çalışan sisteme; ana iddianın (mükerrer kayıt oluşmaması) nasıl sınandığı.
+- Tablo: adım, yapılan iş, Git etiketi (v0.1 ... v0.13; kaynak `CHANGELOG.md`).
+
+### BÖLÜM 2. PROJENİN GERÇEKLEŞTİRİLEN KISMI (yaklaşık 7,5 sayfa)
+
+#### 2.1. Geliştirme Ortamının Kurulumu ve Yapılandırılması (1,5 sayfa)
+
+- Gerekli araçlar ve sürümleri (Java 21, Maven sarmalayıcısı, Docker Desktop, Node).
+- Kurulum adımları sırayla: depo, `.env` (yalnızca anahtar adları, değer yok), `scripts/generate-certs.ps1`, CA'nın güven
+  deposuna eklenmesi, `docker compose up -d`, `scripts/demo.ps1`.
+- Yapılandırma: servis başına bellek sınırı, portların yalnızca `127.0.0.1`'e bağlanması, veritabanı rolleri.
+- Git kullanımı: her adım ayrı dal, anlamlı commit, `--no-ff` merge, etiket.
+- Şekiller: `90-u11-ps.png`, [YAPILACAK: görüntü 135, `git log --graph` + `git tag`].
+
+#### 2.2. Kod Yapısı (1,5 sayfa)
+
+- Klasör/modül tablosu: `common`, `test-support`, `simulator`, `ingestion-service`, `processing-service`, `query-api`,
+  `web-ui`, `db`, `scripts`, `load-tests`, `docs`; her biri için görev, dil ve çatı. Yalnızca `query-api` Spring Boot
+  uygulamasıdır.
+- `query-api` paketleri (`auth`, `device`, `reading`, `alarm`, `alarmevent`, `threshold`, `duplicate`, `rejected`, `stats`,
+  `web`, `config`) ve `web-ui` klasörleri (`api`, `auth`, `views`, `ui`, `refresh`).
+- Uç nokta tablosu: 12 uç, rolü ve 2. rapordaki Tablo 4.5'e göre durumu.
+- Şekil: [YAPILACAK: güncel mimari diyagramı].
+
+#### 2.3. Algoritma ve Yöntem Açıklamaları (3,5 sayfa)
+
+Her algoritma için: kısa amaç, numaralı sözde kod, "neden böyle" (alternatifiyle).
+
+- **Algoritma 1, veri alım:** MQTT mesajı, doğrulama, Kafka'ya `deviceId` anahtarıyla yazma, MQTT onayı yalnızca Kafka
+  onayından sonra (ADR-0006).
+- **Algoritma 2, işleme ve mükerrer önleme:** toplu işlem, cihaz kaydı, `INSERT ... ON CONFLICT (event_id) DO NOTHING`,
+  eşik ve alarm yalnızca yeni satırda, mükerrer kaydı, offset COMMIT'ten sonra; hata dalları (ADR-0007, ADR-0009).
+- **Algoritma 3, giriş ve yetkilendirme:** BCrypt, sahte özetle süre eşitleme, deneme sınırı, JWT ve rol denetimi.
+- **Algoritma 4, eşik güncelleme (U12b):** arayüz doğrulaması (sayı, `min < max`), onay, sunucuda rol ve değer denetimi,
+  eski değerin `FOR UPDATE` ile kilitlenerek okunup loglanması, panelin yazılmakta olan kutuyu ezmemesi, yeni eşiğin
+  sonraki okumalara uygulanması (ADR-0010 eki, DY-22).
+- **Algoritma 5, alarm olayları (U12c):** tanım, alarm satırlarından yürüyen gruplama adımları, AKTİF/TEMİZLENDİ, geç
+  gelen okuma, küçük bir örnek zaman çizgisi tablosu, en son 5000 alarm sınırı ve nedeni (ADR-0015, DY-23).
+  Ayrıntılı performans ölçümü 4. raporda.
+- Şekiller: [YAPILACAK: güncellenmiş ER diyagramı, 7 tablo], [YAPILACAK: güncellenmiş işleme akış diyagramı].
+
+#### 2.4. Kullanılan Teknolojiler Hakkında Açıklayıcı Bilgiler (1 sayfa)
+
+- Tablo: teknoloji, sürüm, projedeki görevi, neden seçildiği ve alternatifi (sürümler `pom.xml`, `docker-compose.yml`,
+  `web-ui/package.json` dosyalarından alınır).
+
+### BÖLÜM 3. GERÇEKLEŞTİRİLEN ÇALIŞMALARIN EKRAN GÖRÜNTÜLERİ (yaklaşık 4 sayfa)
+
+Yönerge maddesi: "Arayüzler ve fonksiyonların ekran görüntüleri (ekran görüntüleri ve açıklamaları ile)". Her görüntüye
+ne gösterdiğini anlatan 2-4 cümle.
+
+| Konu | Görüntü |
+| --- | --- |
+| Panel: sayaçlar ve alarmlar | `115-u12-alarm-demo-panel.png` |
+| Panel: engellenen mükerrerler sekmesi | [YAPILACAK: görüntü 136, güncel görünümle] |
+| Eşik paneli: yönetici görünümü | `117-u12b-uc7-admin-esikler.png` |
+| Eşik paneli: girdi doğrulaması | `118-u12b-uc7-dogrulama-hatasi.png` |
+| Eşik paneli: onay penceresi | `119-u12b-uc7-onay-10-55.png` |
+| Eşik değişikliğinin logu (eski → yeni) | `123-u12b-uc7-log.png` |
+| Alarm olayı üretme (simülatör) | `126-u12c-demo-olay.png` |
+| Alarm olayları: AKTİF | `127-u12c-aktif-10.png` |
+| Alarm olayları: TEMİZLENDİ | `130b-u12c-temizlendi-366.png` |
+| Sorgulama API'si (Swagger, HTTPS) | `72-u9-swagger-https.png` |
+| Türkçe girdi hatası yanıtı | `133b-u12c-swagger-400-duzeltmeden-sonra.png` |
+
+Bunlar özellik görüntüleridir; kabul testinin adım adım sonuçları 4. rapordadır. Görüntülerdeki tarih ve saatler veri
+olarak kalır; metinde tarih yazılmaz.
+
+### BÖLÜM 4. TEST SENARYOLARI VE TEST SONUÇLARI (ÖN TESTLER) (yaklaşık 2 sayfa)
+
+Yönerge maddesi: "Sistem bileşenlerinin doğruluğunu gösteren temel test sonuçları".
+
+- Test yöntemi: birim, entegrasyon (Testcontainers), çalışan sisteme karşı betikler.
+- Otomatik testler tablosu: `mvn test` 515 (common 99, simulator 108, ingestion-service 69, processing-service 92,
+  query-api 147), arayüz testleri 66, atlanan 0. Şekil: [YAPILACAK: görüntü 134, güncel `mvn test`;
+  `88-u10-mvn-test.png` 463 gösterdiği için kullanılmaz].
+- Ön testler tablosu (U7): kayıpsızlık, mükerrer, baştan okuma, gecikmeli ve eşzamanlı mükerrer (yukarıdaki "U7 sonuçları").
+- Güvenlik (özet): U9 42/42; ZAP (U11c ve U12c yinelemesi): yeni uçta bulgu yok, giriş ucundaki uyarı yanlış alarm.
+- Yük testi (özet, U11b): 1000 mesaj/sn'de kayıp 0, çift 0, görünür olma süresi p95 15 ms. **Ayrıntısı 4. raporda.**
+- Kabul testi (özet, U12): UC3-UC7 yedi senaryo beklenen sonucu verdi; eşik paneli ve alarm olayları da kabul
+  testinden geçti. **Ayrıntısı 4. raporda.**
+
+### BÖLÜM 5. KARŞILAŞILAN PROBLEMLER VE ÇÖZÜM ÖNERİLERİ (yaklaşık 1,25 sayfa)
+
+Yönerge maddesi: "Çalışma sırasında karşılaşılan zorluklar, çözümleri ve gelecek planlaması".
+
+- Tablo (sorun, nasıl bulundu, çözüm): P8, P10, P11, P25 (boş bayt), P26 (BCrypt 72 bayt), P27 (negatif gecikme); onay
+  penceresinde kalan uyarı (DY-22), alarm olayları sorgusunun büyük veride 51-62 sn sürmesi (ADR-0015), İngilizce 400
+  iletisi (`u12c-alarm-olaylari/kabul-sonuc.md`).
+- Gelecek planlaması: cihaz başına kimlik (en önemli açık), alarm yaşam döngüsü, kalıcı denetim kaydı, artımlı olay
+  özeti.
+
+### BÖLÜM 6. MÜHENDİSLİK STANDARTLARI (yaklaşık 0,75 sayfa)
+
+- Tablo: standart, projede nerede uygulandığı, atıf. Adaylar: MQTT 3.1.1 (ISO/IEC 20922), TLS, HTTPS, JWT (RFC 7519,
+  RFC 8725), Bearer (RFC 6750), problem+json (RFC 9457), OpenAPI 3, ISO 8601 ve UTC, UTF-8, BCrypt, OWASP API Security
+  Top 10, UML, Conventional Commits.
+- `docs/kaynaklar.md`'de doğrulanmış olanlar: MQTT, JWT, Bearer, OWASP, UML. [YAPILACAK: ötekilerin bağlantıları açılıp
+  doğrulanacak; TLS sürümü kurulumdan kontrol edilecek.]
+
+### BÖLÜM 7. DEĞİŞİKLİK YÖNETİMİ (yaklaşık 1,25 sayfa)
+
+Yönerge maddesi: "Projeye Değişiklik Yönetiminin **nasıl uygulanacağı** ile ilgili bilgiler". Önce süreç, sonra örnekler.
+
+- Süreç: değişiklik isteği → etki ve alternatifler → öğrenci onayı → karar kaydı (ADR / DY) → ayrı dal → test → merge,
+  etiket, `CHANGELOG.md`; 1. ve 2. rapor değiştirilmez, fark sonraki raporda yazılır.
+- Uygulanan değişiklikler tablosu (ne, neden, etkisi): Spring Boot 4.1.3 (DY-1), tablo sayısı 5'ten 7'ye (DY-12), web
+  arayüzü ve panelden eşik yönetimi (DY-10, DY-22), alarm olayları (DY-23), TLS ve veritabanı rolleri (DY-14), k6 yerine
+  simülatör (DY-16).
+- **Örnek (iş-zaman çizelgesi değişikliği):** web arayüzü ayrı iş paketi açılmadan İP6'ya katıldı; İP6 "Sorgulama
+  API'si, JWT ve web arayüzü" oldu. Aynı revizyonda yinelenen İP10 numarası düzeltildi (İP11).
+
+### BÖLÜM 8. GÜNCELLENMİŞ PROJE PLANI (yaklaşık 1 sayfa)
+
+Yönerge maddesi: "Sonraki döneme ait faaliyetlerin planlanması ve zaman çizelgesi revizyonu".
+
+- Gantt: İP1-İP11, "Aşama" ile; İP6'nın yeni adı (aşağıdaki "Gantt şeması: İP numaraları" notu).
+- Sonraki faaliyetler tablosu: 4. ara rapor (yük, güvenlik ve kabul testi ayrıntıları, hedeflere ulaşma), final raporu
+  (ticarileşme planı burada), savunma.
+
+### KAYNAKLAR (gövde sayfa sayısına girmez)
+
+2. rapordaki biçim: numarasız "KAYNAKLAR" başlığı; metindeki ilk atıf sırasıyla `[n]`; "Yazar, "başlık," yayıncı, yıl.
+[Çevrimiçi]. bağlantı"; erişim tarihi yazılmaz. Yalnızca `docs/kaynaklar.md`'deki (ya da aynı yöntemle doğrulanıp oraya
+eklenen) kaynaklar girer.
+
 ## Gantt şeması: İP numaraları
 
 - **Sorun:** 1. ve 2. raporun Gantt şemasında `İP10` numarası **iki satırda** geçiyor: `İP10 Ara raporlar (1-4)` ve
@@ -10,9 +165,10 @@ düzeltmeler 3. raporun güncel metin ve şekillerinde yapılır. Raporlara yaln
   1. raporun metni de çalışmanın "on iş paketine" ayrıldığını söylüyor (`rapor1.py` 292. satır).
 - **3. raporda yapılacak:** Güncel Gantt'ta final satırı `İP11 Final raporu ve savunma` olur ve iş paketi sayısı **11** yazılır
   (`İP10 Ara raporlar (1-4)` kalır). Tablodaki paketler: İP1 Altyapı kurulumu, İP2 Analiz ve tasarım, İP3 Sensör simülatörü,
-  İP4 Veri alım servisi, İP5 İşleme servisi ve veritabanı, İP6 Sorgulama API'si ve JWT, İP7 Birim/entegrasyon testleri,
+  İP4 Veri alım servisi, İP5 İşleme servisi ve veritabanı, İP6 Sorgulama API'si, JWT ve web arayüzü, İP7 Birim/entegrasyon testleri,
   İP8 Güvenlik testleri, İP9 Yük testi, İP10 Ara raporlar (1-4), İP11 Final raporu ve savunma.
 - **Değişiklik Yönetimi'ne de girer:** 1. ve 2. rapordaki numaralandırma hatası, 3. raporda düzeltildi.
+- **İP6'nın adı değişti (öğrencinin kararı):** web arayüzü bu pakete katıldı (DY-10); paket sayısı 11 kalır.
 - Gantt şemasında takvim tarihi yazılmaz, "Aşama" kullanılır (rapor kuralı).
 
 ## U5 kanıtları: raporda belirtilecek koşullar
@@ -324,9 +480,10 @@ Test sayısı artık 481 (U10'daki 463 + B1'de 10 + 72 bayt sınırında 8).
   Fark kaydı: DY-21; sorunlar: P27, P28. Yöntem ve sınırlamalar `degerlendirme.md` bölüm 6'dan alınır.
 - Dürüstlük: yalnızca ölçülenler yazılır. Doğrulanmayanlar (3000/sn'de tek örneğin sınırının mekanizması, negatif gecikmenin
   nedeni, yeniden başlatma politikasının gerçek serviste davranışı) "doğrulanmadı" olarak kalır.
+- **4. rapora** (3. raporda yalnızca özet; bkz. "Rapor planı"):
 - Şekiller (öneri): `hiz.png` (N1), `ornek.png` (1 ve 3 örnek, birikim boşaltma), `dayaniklilik.png`; `lag.png` ikinci
   planda. `lag-tumu.png` rapora girmez.
-- Tablolar: N1/N9/N6 karşılaştırma ve 1/3 örnek karşılaştırma (`degerlendirme.md` bölüm 4); hız basamakları tablosu
+- **4. rapora:** tablolar N1/N9/N6 karşılaştırma ve 1/3 örnek karşılaştırma (`degerlendirme.md` bölüm 4); hız basamakları tablosu
   `ozet.md`'den (geçersiz iki koşu çıkarılmış, `Koşu` sütunu 2/3 gösterir).
 - Tek cümle özet: 1000 mesaj/sn'de görünür olma süresi medyan 11 ms, p95 15 ms; hiçbir koşuda kayıp ya da çift satır yok.
   Üst sınır bulunmadı: 3000 mesaj/sn'ye kadar hız tutturuldu.
