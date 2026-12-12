@@ -13,7 +13,12 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 
 ### Sınırlar
 - Alarm olayları en son 5000 alarm kaydından hesaplanır (16,5 milyon okumada en çok 320 ms; sınırsız 51-62 sn).
-- `mvn test` 504 test, arayüz testleri 66, U8 API 77/77, U9 42/42.
+- `mvn test` 515 test, arayüz testleri 66, U8 API 77/77, U9 42/42.
+
+### Düzeltildi
+- Kabul testinde bulunan kusur: geçersiz girdide 400 açıklaması İngilizce ve genel ("Validation failure") idi; artık
+  Türkçe ve yanlış alanı söyler.
+- Kabul testi 125-133 (`docs/test-results/u12c-alarm-olaylari/`).
 
 ## v0.12
 
