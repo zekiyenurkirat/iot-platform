@@ -1,7 +1,7 @@
 # U12c kabul testi: alarm olayları
 
 Demo verisinde yapıldı. Veri ekleyen adımlar yalnızca `demo.ps1 -Olay` (50 okuma) ve `demo.ps1 -Temizle` (10 okuma).
-`Gerçekleşen` sütunu öğrencinin bildirdiği sonuçlardır; görüntüler (`docs/screenshots/125` ... `133`) ve veritabanı
+`Gerçekleşen` sütunu öğrencinin bildirdiği sonuçlardır; görüntüler (`docs/screenshots/125` ... `133b`) ve veritabanı
 sorgusuyla karşılaştırılmıştır.
 
 Başlangıç: `readings` 26695, `alarms` 407, `duplicate_events` 24048, `rejected_messages` 4; 357 olay, 1 aktif
@@ -14,11 +14,12 @@ Başlangıç: `readings` 26695, `alarms` 407, `duplicate_events` 24048, `rejecte
 | 127 | Durum = AKTİF | 10 olay; dokuzunda 5, `sensor-010`'da 6 ölçüm | Beklenenle aynı |
 | 128 | Durum = Hepsi: kartlar ve ölçüm sayıları | Mükerrer arttı; olayların ölçüm sayısı değişmedi | Beklenenle aynı. +50 okuma, +17 mükerrer, +50 alarm; aktif olayların ölçüm sayıları 5 (`sensor-010` 6); toplam 366 |
 | 129 | `.\scripts\demo.ps1 -Temizle` | 10 benzersiz; `TAMAM` | Beklenenle aynı |
-| 130a | Durum = AKTİF | Boş liste | Öğrenci: boş. **Görüntü alınmadı/iletilmedi** [YAPILACAK: 130a görüntüsü]. Veritabanı sorgusu 0 aktif olay veriyor |
+| 130a | Durum = AKTİF | Boş liste | Beklenenle aynı (görüntü 130a: "Bu süzgeçlerle alarm olayı yok", toplam 0). Veritabanı sorgusu da 0 aktif olay veriyor |
 | 130b | Durum = TEMİZLENDİ | 366 olay, bitiş zamanları dolu | Beklenenle aynı. 366; yeni olayların bitişi 16:47:24-25 |
 | 131 | Cihaz = `sensor-010` | Yalnızca o cihaz; en üstteki 6 ölçümlü, TEMİZLENDİ | Beklenenle aynı. 38 olay |
 | 132 | Swagger (`viewer`): `deviceId=sensor-001`, `status=TEMIZLENDI` | 200, yalnızca `sensor-001` | 200; ilk olay 60,51-76,64, 5 ölçüm (panelle aynı) |
-| 133 | Swagger: geçersiz parametre | 400 | Planlanan `status=HATA` yazılamadı: Swagger bu alanı açılır liste gösterir. Onun yerine `deviceId=sensor-001!` ile 400 alındı |
+| 133 (düzeltmeden önce) | Swagger: geçersiz parametre | 400 | Planlanan `status=HATA` yazılamadı: Swagger bu alanı açılır liste gösterir. Onun yerine `deviceId=sensor-001!` ile 400 alındı; açıklama "Validation failure" (kusur, aşağıda) |
+| 133b (düzeltmeden sonra) | Aynı istek, düzeltilmiş sürüm | 400, Türkçe ve alanı söyleyen açıklama | Beklenenle aynı: 400, "Geçersiz cihaz kimliği" |
 
 `status=HATA` durumunun sınandığı yerler: `ValidationTest`
 (`gecersiz_alarm_olayi_parametresi_400_ve_sorgu_yapilmaz` ve `girdi_hatasi_turkce_ve_alani_soyler`) ve çalışan API'ye
@@ -31,8 +32,9 @@ karşı U8 betiği (`u8-loglar/v9-sonrasi/sonuc-5.txt`: "beklenen: 400 | gerçek
 - **Düzeltme:** `query-api/.../web/RequestErrorHandler.java`: açıklama Türkçe ve alanı söyler ("Geçersiz cihaz kimliği",
   "Geçersiz durum değeri (AKTIF ya da TEMIZLENDI olmalı)" gibi). Gönderilen değer geri yazılmaz. Başlık (`title`,
   ör. "Bad Request") ve problem+json biçimi değişmedi.
-- **Test:** `ValidationTest`, 11 yeni durum; `mvn test` 515/515. Çalışan API'de yeni ileti tarayıcıdan henüz
-  görülmedi [YAPILACAK: istenirse 133'ün yinelenen görüntüsü, 133b]. Görüntü 133 düzeltmeden **önceki** hâlidir.
+- **Test:** `ValidationTest`, 11 yeni durum; `mvn test` 515/515.
+- **Canlı doğrulama:** görüntü `133-...-duzeltmeden-once` kusurlu hâli, `133b-...-duzeltmeden-sonra` aynı isteğin
+  düzeltilmiş sürümdeki yanıtını ("Geçersiz cihaz kimliği") gösterir.
 
 ## Test sonrası denetim
 

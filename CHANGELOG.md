@@ -18,7 +18,7 @@ Sürümler Git etiketleridir. Tasarımdan sapmaların gerekçeleri `docs/adr/` v
 ### Düzeltildi
 - Kabul testinde bulunan kusur: geçersiz girdide 400 açıklaması İngilizce ve genel ("Validation failure") idi; artık
   Türkçe ve yanlış alanı söyler.
-- Kabul testi 125-133 (`docs/test-results/u12c-alarm-olaylari/`).
+- Kabul testi 125-133b (`docs/test-results/u12c-alarm-olaylari/`).
 
 ## v0.12
 
