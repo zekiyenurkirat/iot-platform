@@ -1,0 +1,80 @@
+@startuml
+!include ortak.puml
+hide circle
+skinparam linetype ortho
+skinparam nodesep 90
+skinparam ranksep 45
+
+entity "users" as US {
+  * id : bigserial <<PK>>
+  --
+  username : varchar <<UNIQUE>>
+  password_hash : varchar
+  role : varchar
+}
+
+entity "thresholds" as TH {
+  * sensor_type : varchar <<PK>>
+  --
+  min_value : double precision
+  max_value : double precision
+  updated_at : timestamptz
+}
+
+entity "devices" as DV {
+  * device_id : varchar <<PK>>
+  --
+  sensor_type : varchar <<FK>>
+  unit : varchar
+  created_at : timestamptz
+}
+
+entity "rejected_messages" as RJ {
+  * id : bigserial <<PK>>
+  --
+  topic, kafka_partition,
+  kafka_offset, kafka_timestamp <<UNIQUE>>
+  reason : varchar
+  payload : text
+  created_at : timestamptz
+}
+
+entity "readings" as RD {
+  * id : bigserial <<PK>>
+  --
+  event_id : uuid <<UNIQUE>>
+  device_id : varchar <<FK>>
+  value : double precision
+  measured_at : timestamptz
+  received_at : timestamptz
+  kafka_topic, kafka_partition,
+  kafka_offset, kafka_timestamp
+}
+
+entity "alarms" as AL {
+  * id : bigserial <<PK>>
+  --
+  reading_id : bigint <<FK, UNIQUE>>
+  message : varchar
+  created_at : timestamptz
+}
+
+entity "duplicate_events" as DE {
+  * id : bigserial <<PK>>
+  --
+  event_id : uuid <<FK>>
+  device_id : varchar
+  cause : varchar
+  topic, kafka_partition,
+  kafka_offset, kafka_timestamp <<UNIQUE>>
+  detected_at : timestamptz
+}
+
+TH ||-right-o{ DV : "eşik"
+DV ||-down-o{ RD : "üretir"
+RD ||-right-o| AL : "tetikler"
+RD ||-down-o{ DE : "tekrarı"
+US -[hidden]right- TH
+US -[hidden]down- RJ
+RJ -[hidden]right- RD
+@enduml

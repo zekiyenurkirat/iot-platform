@@ -1,0 +1,43 @@
+@startuml
+!include ortak.puml
+skinparam activityBorderColor black
+skinparam ConditionEndStyle hline
+
+start
+:Kafka'dan bir grup oku (en çok 500);
+:BEGIN; eşikleri oku;
+while (Grupta kayıt var mı?) is (evet)
+  if (Mesaj geçerli ve cihaz tipi uyumlu mu?) then (hayır)
+    :rejected_messages'a yaz;
+  else (evet)
+    :INSERT readings
+    ON CONFLICT (event_id) DO NOTHING;
+    if (Satır eklendi mi?) then (evet)
+      if (Değer eşik dışında mı?) then (evet)
+        :Alarm kaydı oluştur;
+      else (hayır)
+      endif
+    else (hayır: mükerrer)
+      :duplicate_events'e yaz;
+    endif
+  endif
+endwhile (hayır)
+if (İşlem başarılı mı?) then (evet)
+  :COMMIT;
+  :Kafka offset'ini kaydet;
+else (hayır)
+  :ROLLBACK
+  (offset ilerlemez);
+  switch (Hata türü?)
+  case (geçici)
+    :Bekle, aynı grubu
+    yeniden dene;
+  case (kayda özgü)
+    :Kayıtları tek tek
+    işle;
+  case (yapılandırma)
+    :Servis durur;
+  endswitch
+endif
+stop
+@enduml

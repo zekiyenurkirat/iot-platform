@@ -730,3 +730,55 @@ Kanıtlar: `docs/adr/0015-alarm-olaylari.md`.
   *(Öğrenci: doğru.)*
 - **Ekleme:** "gelmedi" = veritabanına henüz ulaşmadı; işleme gecikiyorsa da AKTİF görünür. Susan cihazın açık olayı çok
   eskirse 5000 sınırının dışına düşüp listeden kaybolabilir.
+
+## 3. ara rapor: bölüm bölüm olası sorular
+
+Her rapor bölümü için hocanın sorabileceği üç soru ve kısa cevapları. Cevapları kendi cümlelerinle çalış.
+
+### Bölüm 1. Giriş
+
+1. **İkinci rapordan bu yana ne yaptın?** Tasarımdaki dört uygulamayı geliştirdim; web paneli, TLS ve yetki, otomatik testler ve tek komutla kurulum ekledim; ön testleri yaptım.
+2. **Projenin ana iddiası ne, nasıl sınadın?** Aynı mesaj birden fazla gelse de tek kayıt. Mükerrer modu, araya karışmış ve eşzamanlı mükerrer testleri, kabul testi.
+3. **Sürüm etiketleri ne işe yarıyor?** Her adımın çalışan hâli geri alınabilir bir noktada duruyor; neyin ne zaman eklendiği izlenebiliyor.
+
+### Bölüm 2. Projenin gerçekleştirilen kısmı
+
+1. **Offset neden veritabanı COMMIT'inden sonra kaydediliyor?** Önce kaydedilseydi servis çökünce yazılmamış mesajlar kaybolurdu. Sonra kaydedilince en kötü durumda mesaj yeniden okunur; `ON CONFLICT` ikinci satırı engeller.
+2. **Neden yalnızca API Spring Boot?** Diğer servislerin değeri sıra kurallarında; sade kodda okunup test edilebiliyor, bellek de az. API'de güvenlik süzgeçleri ve doğrulama hazır olduğu için Spring'in getirisi gerçek.
+3. **Alarm olayları neden tabloda tutulmuyor, sınırı ne?** İşleme hattına ve şemaya dokunmamak için sorgu anında hesaplanıyor. Bedeli performans: en son 5000 alarmla sınırlı, daha eski olaylar görünmüyor.
+
+### Bölüm 3. Ekran görüntüleri
+
+1. **Panel veriyi nasıl güncelliyor?** 3 saniyede bir API'den yeniden istiyor. WebSocket yerine bu seçildi: basit, ek altyapı yok; bedeli gecikme ve gereksiz istek.
+2. **İzleyiciye eşik kutularını göstermemek güvenlik mi?** Hayır, kullanım kolaylığı. Yetkiyi sunucu denetliyor; izleyicinin `PUT` isteği 403 alıyor.
+3. **Onay penceresi görüntüsünde eski bir hata mesajı var, neden?** Kabul testinde bulduğum kusurun görüntüsü; sonra düzelttim ve test ekledim.
+
+### Bölüm 4. Ön testler
+
+1. **515 test geçti, sistem hatasız mı?** Hayır. Yalnızca yazdığım durumları sınıyor; yük, uzun süreli çalışma ve gerçek cihazlar ayrı konular.
+2. **Ölçüt neden sayaçlar değil satır sayısı?** Sayaçlar bellekte, yeniden başlatmada sıfırlanıyor ve yeniden okuma onları şişirebiliyor; veritabanındaki satır gerçeğin kendisi.
+3. **Testin gerçekten bir şeyi sınadığını nasıl biliyorsun?** Kuralı bilerek bozup testin kaldığını gördüm; bir denemede test kalmadı ve testi güçlendirdim.
+
+### Bölüm 5. Karşılaşılan problemler
+
+1. **En öğretici sorun hangisiydi?** Güvenlik taramasının ilk turda temiz çıkması: ürettiği değerler sorguya ulaşmıyordu; geçerli örneklerle 500 bulundu.
+2. **Alarm olayları sorgusu neden yavaştı, nasıl çözdün?** Maliyet bütün alarmları okumalarla eşleştirmekti; 16,5 milyon okumada dakikaya yaklaştı. En son 5000 alarmla sınırladım.
+3. **En önemli eksik ne?** Bütün sanal sensörler tek MQTT kullanıcısıyla bağlanıyor; parolayı bilen her cihaz adına yazabilir.
+
+### Bölüm 6. Mühendislik standartları
+
+1. **Neden MQTT 5 değil 3.1.1?** Kullandığım Paho istemcisi 3.1.1; ihtiyacım olan QoS 1, kalıcı oturum, kimlik ve TLS bu sürümde var; ISO standardı.
+2. **RFC 9457 ne sağlıyor?** Hata yanıtlarının ortak biçimi (problem+json); istemci her hatayı aynı alanlardan okuyabiliyor.
+3. **HS256 JWT'nin zayıf yanı ne?** Simetrik anahtar: anahtarı bilen belirteç üretebilir. Tek servis ürettiği ve doğruladığı için yeterli; anahtar depoda değil.
+
+### Bölüm 7. Değişiklik yönetimi
+
+1. **Bir değişiklik isteği gelince ne yaparsın?** Etki ve seçenekleri çıkarır, karar verir, kayda yazar, ayrı dalda uygular, test eder, birleştirip etiketlerim.
+2. **Planda olmayan web arayüzünü neden ekledin, takvime etkisi ne?** Sistemin gösterilebilmesi için; ayrı iş paketi açmadım, İP6'ya kattım.
+3. **Teslim edilmiş raporlardaki hatayı nasıl ele aldın?** Değiştirmedim; yeni raporda düzeltip değişiklik olarak yazdım (İP10 numarası).
+
+### Bölüm 8. Güncellenmiş plan
+
+1. **Ne kaldı?** 4. ara rapor (test ayrıntıları), final raporu (ticarileşme planı) ve savunma.
+2. **Geliştirme bitti mi?** Planlanan iş paketleri tamam; kalan iyileştirmeler "gelecek planlaması"nda, kapsam dışı olanlar belli.
+3. **En büyük risk ne?** Zaman: rapor ve sınav hazırlığı. Sistem tek komutla kurulduğu için gösterim riski düşük; yine de önceden prova gerekir.

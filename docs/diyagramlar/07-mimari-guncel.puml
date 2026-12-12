@@ -1,0 +1,28 @@
+@startuml
+!include ortak.puml
+skinparam nodesep 35
+skinparam ranksep 40
+
+rectangle "Docker Compose ağı (bilgisayara açılan portlar yalnızca 127.0.0.1)" as NET {
+  component "Sensör\nSimülatörü" as SIM
+  queue "Mosquitto\nTLS 8883\nparola + ACL" as MQ
+  component "Veri Alım\nServisi" as ING
+  queue "Kafka (KRaft)\nsensor.readings\n3 bölüm" as KF
+  component "İşleme Servisi\n1-3 örnek" as PRC
+  database "PostgreSQL\n7 tablo\nUNIQUE(event_id)" as DB
+  component "Sorgulama API\nHTTPS 8443\nJWT + rol" as API
+  component "Web Arayüzü\n(nginx)" as WEB
+}
+actor "Kullanıcı\n(tarayıcı)" as U
+
+SIM -right-> MQ : "MQTT/TLS\nQoS 1"
+MQ -right-> ING : "abonelik (TLS)"
+ING -down-> KF : "acks=all, idempotent"
+KF -left-> PRC : "tüketici grubu"
+PRC -left-> DB : "yazar\n(iot_processing)"
+SIM -[hidden]down- DB
+DB <-down- API : "okur (iot_api)"
+API -[hidden]right- WEB
+API <-down- U : "HTTPS + JWT"
+WEB <-down- U : "HTTP, sayfa"
+@enduml
