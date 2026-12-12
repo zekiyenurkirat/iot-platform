@@ -3,6 +3,7 @@ package tr.edu.sakarya.iot.query.threshold;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,9 +48,15 @@ public class ThresholdController {
         if (!Double.isFinite(min) || !Double.isFinite(max) || min >= max) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minValue, maxValue'dan küçük ve sonlu olmalı");
         }
-        Threshold result = thresholds.update(sensorType, min, max)
+        ThresholdChange change = thresholds.update(sensorType, min, max)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Eşik tanımı yok"));
-        LOG.info("Eşik güncellendi: {} min={} max={} kullanıcı={}", sensorType, min, max, authentication.getName());
-        return result;
+        LOG.info("Eşik güncellendi: {} {}–{} → {}–{}, kullanıcı={}", sensorType, plain(change.oldMinValue()),
+                plain(change.oldMaxValue()), plain(min), plain(max), authentication.getName());
+        return change.current();
+    }
+
+    /** 50.0 yerine 50, 10.5 yerine 10.5 yazar. */
+    private static String plain(double value) {
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 }
