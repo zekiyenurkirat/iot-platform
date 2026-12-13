@@ -38,11 +38,18 @@ export function ticks(low: number, high: number): number[] {
   return result;
 }
 
-export const isOutside = (value: number, threshold: Threshold | undefined): boolean =>
-  threshold !== undefined && (value < threshold.minValue || value > threshold.maxValue);
-
-/** @param newestFirst API'nin verdiği sıra (ölçüm zamanına göre yeniden eskiye). */
-export function lineChart(newestFirst: Reading[], threshold: Threshold | undefined): HTMLElement {
+/**
+ * @param newestFirst API'nin verdiği sıra (ölçüm zamanına göre yeniden eskiye)
+ * @param threshold güncel eşik: yalnız çizgileri belirler
+ * @param alarmed alarm üretmiş okumaların olay kimlikleri: kırmızı noktalar ve "Eşik dışı" sayısı
+ * @param newest en yeni sayfa mı (eski sayfalarda "son" denmez)
+ */
+export function lineChart(
+  newestFirst: Reading[],
+  threshold: Threshold | undefined,
+  alarmed: ReadonlySet<string>,
+  newest = true,
+): HTMLElement {
   if (newestFirst.length === 0) return el("p", { class: "empty" }, "Bu sensörde okuma yok.");
   const readings = [...newestFirst].reverse();
   const values = readings.map((r) => r.value);
@@ -64,13 +71,14 @@ export function lineChart(newestFirst: Reading[], threshold: Threshold | undefin
   const y = (value: number): number => PLOT.top + ((top - value) / (top - bottom)) * plotHeight;
 
   const last = readings[readings.length - 1];
-  const outside = values.filter((v) => isOutside(v, threshold)).length;
+  const outside = readings.filter((r) => alarmed.has(r.eventId)).length;
   const summary =
-    `Son ${readings.length} okuma, ${formatTime(readings[0].measuredAt)} – ${formatTime(last.measuredAt)}. ` +
-    (threshold ? `Eşik dışı: ${outside}.` : "Bu sensör tipi için eşik yok.");
+    `${newest ? `Son ${readings.length} okuma` : `${readings.length} eski okuma`}, ` +
+    `${formatTime(readings[0].measuredAt)} – ${formatTime(last.measuredAt)}. Eşik dışı: ${outside}.`;
   const describe = (r: Reading): string =>
-    `${formatTime(r.measuredAt)} · ${formatValue(r.value, r.unit)}${isOutside(r.value, threshold) ? " · eşik dışı" : ""}`;
-  const readout = el("p", { class: "chart-readout" }, `Son değer: ${describe(last)}`);
+    `${formatTime(r.measuredAt)} · ${formatValue(r.value, r.unit)}${alarmed.has(r.eventId) ? " · eşik dışı" : ""}`;
+  const resting = `${newest ? "Son değer" : "Bu sayfadaki son"}: ${describe(last)}`;
+  const readout = el("p", { class: "chart-readout" }, resting);
 
   const grid = marks.flatMap((value) => [
     svg("line", { class: "chart-grid", x1: left, x2: WIDTH - PLOT.right, y1: y(value), y2: y(value) }),
@@ -98,7 +106,7 @@ export function lineChart(newestFirst: Reading[], threshold: Threshold | undefin
   }
   // Nokta yalnız eşik dışı ölçümlerde ve son ölçümde: her noktayı işaretlemek çizgiyi boğar
   const points = readings.flatMap((r, i) => {
-    const out = isOutside(r.value, threshold);
+    const out = alarmed.has(r.eventId);
     if (!out && i !== readings.length - 1) return [];
     return [svg("circle", { class: out ? "chart-point out" : "chart-point", cx: x(i), cy: y(r.value), r: 4 })];
   });
@@ -136,7 +144,7 @@ export function lineChart(newestFirst: Reading[], threshold: Threshold | undefin
   });
   chart.addEventListener("pointerleave", () => {
     cursor.setAttribute("visibility", "hidden");
-    readout.textContent = `Son değer: ${describe(last)}`;
+    readout.textContent = resting;
   });
 
   return el(

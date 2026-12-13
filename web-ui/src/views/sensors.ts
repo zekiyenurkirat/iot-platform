@@ -1,11 +1,13 @@
 import { ApiError, type ApiClient } from "../api/client";
-import type { AlarmEvent, Device, Page, Reading, SensorType, Threshold } from "../api/types";
+import type { Alarm, AlarmEvent, Device, Page, Reading, SensorType, Threshold } from "../api/types";
 import { lineChart } from "../ui/chart";
 import { el } from "../ui/dom";
 import { SENSOR_NAMES, formatAgo, formatTime, formatValue } from "../ui/format";
 
-/** Grafikte gösterilen okuma sayısı (API'nin sayfa üst sınırı 100). */
+/** Grafikte bir sayfada gösterilen okuma sayısı (API'nin sayfa üst sınırı 100). */
 export const CHART_SIZE = 50;
+/** Alarm kaydı ile okumanın alınma zamanı arasındaki en büyük fark için pay. */
+const ALARM_MARGIN_MS = 5000;
 
 /**
  * Sensörler bölümü verisi. Mevcut uçlar kullanılır, arka uç değişmedi: her sensör için ayrı bir "son değer" isteği
@@ -18,10 +20,37 @@ export interface SensorData {
   alarming: Set<string>;
   thresholds: Threshold[];
   selected: string | null;
+  /** Seçili sensörün bu sayfadaki okumaları (yeniden eskiye). */
   readings: Reading[];
+  totalReadings: number;
+  page: number;
+  /** Bu okumalardan alarm üretmiş olanların olay kimlikleri. */
+  alarmed: Set<string>;
 }
 
-export async function loadSensors(client: ApiClient, selected: string | null): Promise<SensorData> {
+/**
+ * Grafikteki kırmızı noktalar güncel eşiğe göre YENİDEN HESAPLANMAZ: alarm kararı ölçüm işlenirken verilir ve eşik
+ * sonradan değişse de geçmiş değişmez (ADR-0015). Bu yüzden alarm kayıtları sorulur.
+ */
+async function alarmedAmong(client: ApiClient, deviceId: string, readings: Reading[]): Promise<Set<string>> {
+  const ids = new Set<string>();
+  if (readings.length === 0) return ids;
+  const times = readings.map((r) => Date.parse(r.receivedAt));
+  const range = new URLSearchParams({
+    deviceId,
+    from: new Date(Math.min(...times) - ALARM_MARGIN_MS).toISOString(),
+    to: new Date(Math.max(...times) + ALARM_MARGIN_MS).toISOString(),
+    size: "100",
+  });
+  for (let page = 0; page < 3; page++) {
+    const alarms = await client.get<Page<Alarm>>(`/api/alarms?${range}&page=${page}`);
+    alarms.items.forEach((a) => ids.add(a.eventId));
+    if ((page + 1) * 100 >= alarms.totalItems) break;
+  }
+  return ids;
+}
+
+export async function loadSensors(client: ApiClient, selected: string | null, page: number): Promise<SensorData> {
   const [devices, events, thresholds] = await Promise.all([
     client.get<Device[]>("/api/devices"),
     client.get<Page<AlarmEvent>>("/api/alarm-events?status=AKTIF&size=100"),
@@ -44,10 +73,15 @@ export async function loadSensors(client: ApiClient, selected: string | null): P
     devices.find((d) => alarming.has(d.deviceId))?.deviceId ??
     devices[0]?.deviceId ??
     null;
-  const readings = chosen
-    ? (await client.get<Page<Reading>>(`/api/devices/${encodeURIComponent(chosen)}/readings?size=${CHART_SIZE}`)).items
-    : [];
-  return { devices, latest, alarming, thresholds, selected: chosen, readings };
+  const history = chosen
+    ? await client.get<Page<Reading>>(
+        `/api/devices/${encodeURIComponent(chosen)}/readings?size=${CHART_SIZE}&page=${page}`,
+      )
+    : null;
+  const readings = history?.items ?? [];
+  const alarmed = chosen ? await alarmedAmong(client, chosen, readings) : new Set<string>();
+  const totalReadings = history?.totalItems ?? 0;
+  return { devices, latest, alarming, thresholds, selected: chosen, readings, totalReadings, page, alarmed };
 }
 
 const TYPES = Object.keys(SENSOR_NAMES) as SensorType[];
@@ -116,8 +150,18 @@ export function sensorsView(data: SensorData, now: number, onSelect: (deviceId: 
       el(
         "section",
         { class: "sensor-chart", "aria-label": "Seçili sensörün grafiği" },
-        el("h2", {}, chosen ? `${chosen.deviceId} · ${SENSOR_NAMES[chosen.sensorType]}` : ""),
-        lineChart(data.readings, data.thresholds.find((t) => t.sensorType === chosen?.sensorType)),
+        // Sayfa düğmeleri panel tarafından bu satıra taşınır
+        el(
+          "div",
+          { class: "chart-head" },
+          el("h2", {}, chosen ? `${chosen.deviceId} · ${SENSOR_NAMES[chosen.sensorType]}` : ""),
+        ),
+        lineChart(
+          data.readings,
+          data.thresholds.find((t) => t.sensorType === chosen?.sensorType),
+          data.alarmed,
+          data.page === 0,
+        ),
       ),
     ),
   );

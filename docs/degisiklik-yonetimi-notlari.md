@@ -467,3 +467,22 @@ tek ekranda; 1536, 1366, 1024 ve 420 px'te sayfada yatay kaydırma yok; konsolda
 
 Doğrulama: vitest 93/93 (eşik yerleşimi için 8 yeni durum), tip denetimi temiz; tarayıcıda yazı kutuları ölçülerek 11 uç
 durumda ve 3000 rastgele durumda çakışma ve kırpılma yok.
+
+Gerçek veriyle ilk denemeden sonraki değişiklikler:
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-13 | `demo.ps1` terminale tam adres yazmaz: "PUT /api/thresholds/TEMPERATURE (izleyici)" | Tıklanabilir adres | Tıklayınca tarayıcı belirteçsiz gidip 401 gösteriyordu | Adresi metin olarak tırnak içinde yazmak (terminal yine bağlantı yapardı) |
+| T-14 | Menü genişliği en uzun ada göre; seçili öğe kalınlaşmıyor | Sabit genişlik; seçili "Son kaydedilen okumalar" kesiliyordu | Yazı tipi ve yakınlaştırma farkından bağımsız | Menüyü sabit daha geniş yapmak |
+| T-15 | "Son kaydedilen okumalar": en son 200 kayıt, tarayıcıda 20'şer sayfa. Sensörler: grafikteki okumalar 50'şer sayfa (sunucuda) | Son 20; grafik yalnız son 50 | `/api/readings` sayfa parametresi sunmuyor, en çok 200 veriyor; cihaz okuma ucu sayfalıyor | Uca sayfalama eklemek (arka uç değişikliği) |
+| T-16 | Başlıkta zil ve aktif alarm olayı sayısı; yeni olayda 5 saniyelik uyarı. Mevcut alarm olayı ucu 3 saniyede bir sorulur | Yoktu | Alarm hangi bölümdeyken olursa olsun görülsün | Sunucudan itme (WebSocket/SSE): arka uç değişikliği |
+| T-17 | Grafikte kırmızı nokta ve "Eşik dışı" sayısı alarm kayıtlarına göre; kesik çizgi güncel eşik | Güncel eşikle yeniden hesaplanıyordu | Eşik değişince eski ölçümler "eşik dışı" görünürdü; sistemde karar ölçüm işlenirken verilir (ADR-0015) | Okuma yanıtına alarm bilgisi eklemek (arka uç değişikliği) |
+| T-18 | Demoya "eşik değişikliğinin etkisi" adımı (30, sonra 50); simülatör sabit `--seed=67` ile; betik eşiği okuyup doğrular, değiştirmez | Adım yoktu | Normal sıcaklık 15-35 arasında; rastgele değerlerle hiçbir sensörün alarmda kalmama olasılığı yaklaşık üçte birdi | Eşiği daha düşük seçmek (yine rastgele sonuç) |
+
+Sınır: zil iki sorgu (3 saniye) arasında başlayıp kapanan olayı göstermez; sayı son 5.000 alarm kaydından hesaplanan
+olaylardandır.
+
+Doğrulama: vitest 100/100, tip denetimi temiz. `seed=67` gerçek simülatör sınıfıyla denendi: sensor-004 34,92 ve
+sensor-010 32,94 ile biter, sensor-001 ve sensor-007 30'un altında. `demo.ps1 -Yetki` 403 döndü; eşik denetimi 50'yi
+okudu. Sahte veriyle 420-1920 px'te menü kesilmiyor, konsolda hata yok. 7. adım gerçek sistemde baştan sona henüz
+denenmedi.

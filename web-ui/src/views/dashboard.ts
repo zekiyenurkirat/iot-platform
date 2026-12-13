@@ -1,11 +1,12 @@
 import { ApiError, type ApiClient } from "../api/client";
-import type { CauseFilter, Device, EventStatus, Stats } from "../api/types";
+import type { AlarmEvent, CauseFilter, Device, EventStatus, Page, Stats } from "../api/types";
 import type { Session } from "../auth/session";
 import { startPoller } from "../refresh/poller";
 import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { CAUSE_NAMES, EVENT_STATUS_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format";
 import { table } from "../ui/table";
+import { ACTIVE_EVENTS_PATH, createBell } from "./bell";
 import { createCards } from "./cards";
 import { sensorsView } from "./sensors";
 import { PAGE_SIZE, tabsFor, type Tab, type TabData, type TabQuery } from "./tabs";
@@ -45,6 +46,9 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
   let destroyed = false;
 
   const lastRefresh = el("span", { class: "last-refresh" }, "yükleniyor…");
+  const bell = createBell();
+  /** Sensörler bölümünde o an grafiği gösterilen cihaz: sayfa çevirirken seçim kaymasın. */
+  let shownSensor = "";
   const logoutButton = el("button", { type: "button", class: "button" }, "Çıkış");
   const banner = el("div", { class: "banner", role: "alert" });
   banner.hidden = true;
@@ -82,13 +86,8 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
   const pageInfo = el("span", { class: "page-info" });
   const pager = el("nav", { class: "pager", "aria-label": "Sayfalar" }, previous, pageInfo, next);
 
-  const main = el(
-    "main",
-    {},
-    cards.element,
-    el("div", { class: "filters" }, deviceFilter, causeFilter, statusFilter),
-    el("section", { class: "panel", role: "tabpanel" }, note, content, pager),
-  );
+  const panel = el("section", { class: "panel", role: "tabpanel" }, note, content, pager);
+  const main = el("main", {}, cards.element, el("div", { class: "filters" }, deviceFilter, causeFilter, statusFilter), panel);
   // Sol menü: sekmelerle aynı düğmeler ve adlar, yalnız dikey dizilir
   const sidebar = el(
     "nav",
@@ -109,12 +108,14 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
           session.username,
           el("span", { class: `role role-${session.role.toLowerCase()}` }, ROLE_NAMES[session.role]),
         ),
+        bell.element,
         lastRefresh,
         logoutButton,
       ),
     ),
     banner,
     el("div", { class: "layout" }, sidebar, main),
+    bell.toast,
   );
 
   /** Seçili sekmeyi hazırlar; veri gelene kadar eski sekmenin satırları görünmez. */
@@ -128,6 +129,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     deviceFilter.hidden = active.id === "thresholds" || active.id === "sensors";
     content.dataset.view = active.id; // görünüme özgü stil (uzun metinli tablo satıra sarar)
     note.textContent = active.note ?? "";
+    panel.append(pager); // Sensörler bölümünde grafiğin başlığına taşınmıştı
     content.replaceChildren(el("p", { class: "empty" }, "Yükleniyor…"));
     pager.hidden = true;
   }
@@ -141,26 +143,46 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       return;
     }
     if (data.sensors) {
-      // Yenilemede klavye odağı kaybolmasın: seçili düğmedeyse yeni düğmeye taşınır
-      const focused = (document.activeElement as HTMLElement | null)?.dataset.device;
-      content.replaceChildren(sensorsView(data.sensors, now(), selectSensor));
-      if (focused) content.querySelector<HTMLElement>(`[data-device="${focused}"]`)?.focus();
-      pager.hidden = true;
+      // Yenilemede klavye odağı kaybolmasın: aynı düğmeye taşınır
+      const focused = document.activeElement as HTMLElement | null;
+      const device = focused?.dataset.device;
+      shownSensor = data.sensors.selected ?? "";
+      const view = sensorsView(data.sensors, now(), selectSensor);
+      view.querySelector(".chart-head")?.append(pager);
+      content.replaceChildren(view);
+      showPager(data);
+      if (focused === previous || focused === next) focused.focus();
+      else if (device) content.querySelector<HTMLElement>(`[data-device="${device}"]`)?.focus();
       return;
     }
     content.replaceChildren(table(active.headers, data.rows, active.emptyText));
+    showPager(data);
+  }
+
+  function showPager(data: TabData): void {
     pager.hidden = data.totalItems === null;
-    if (data.totalItems !== null) {
-      const pages = Math.max(1, Math.ceil(data.totalItems / PAGE_SIZE));
-      pageInfo.textContent = `Sayfa ${query.page + 1} / ${formatCount(pages)} (toplam ${formatCount(data.totalItems)})`;
-      previous.disabled = query.page === 0;
-      next.disabled = query.page + 1 >= pages;
+    if (data.totalItems === null) return;
+    const pages = Math.max(1, Math.ceil(data.totalItems / (data.pageSize ?? PAGE_SIZE)));
+    pageInfo.textContent = `Sayfa ${query.page + 1} / ${formatCount(pages)} (toplam ${formatCount(data.totalItems)})`;
+    previous.disabled = query.page === 0;
+    next.disabled = query.page + 1 >= pages;
+  }
+
+  function turnPage(step: number): void {
+    query.page += step;
+    if (active.id !== "sensors") {
+      change();
+      return;
     }
+    query.sensor = shownSensor; // görünüm yerinde kalır, yalnız yeni sayfa gelince değişir
+    previous.disabled = next.disabled = true;
+    poller.now();
   }
 
   function selectSensor(deviceId: string): void {
     if (query.sensor === deviceId) return;
     query.sensor = deviceId;
+    query.page = 0;
     poller.now(); // tablo yerinde kalır, yalnız yeni grafik gelince değişir
   }
 
@@ -186,14 +208,16 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     }
     const requested = JSON.stringify([active.id, query]);
     try {
-      const [stats, data, devices] = await Promise.all([
+      const [stats, data, devices, alarms] = await Promise.all([
         client.get<Stats>("/api/stats"),
         active.load(client, query),
         ticks % DEVICE_REFRESH_EVERY === 0 ? client.get<Device[]>("/api/devices") : Promise.resolve(null),
+        client.get<Page<AlarmEvent>>(ACTIVE_EVENTS_PATH),
       ]);
       if (destroyed) return;
       ticks++;
       cards.update(stats);
+      bell.update(alarms);
       if (devices) renderDevices(devices);
       // İstek sürerken sekme ya da filtre değiştiyse eski sonucu yazma
       if (requested === JSON.stringify([active.id, query])) renderData(data);
@@ -242,20 +266,15 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     query.page = 0;
     change();
   });
-  previous.addEventListener("click", () => {
-    query.page--;
-    change();
-  });
-  next.addEventListener("click", () => {
-    query.page++;
-    change();
-  });
+  previous.addEventListener("click", () => turnPage(-1));
+  next.addEventListener("click", () => turnPage(1));
   logoutButton.addEventListener("click", () => options.onLogout());
 
   return {
     destroy() {
       destroyed = true;
       poller.stop();
+      bell.destroy();
     },
   };
 }

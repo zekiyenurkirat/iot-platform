@@ -28,7 +28,13 @@ export interface FakeApi {
   putStatus: number | null;
   /** Gönderilen eşik güncellemelerinin gövdeleri. */
   updates: unknown[];
+  /** Alarm olayları; status=AKTIF sorgusunda süzülür. */
+  events: Record<string, unknown>[];
+  /** /api/readings'in döndürdüğü kayıt sayısı. */
+  readingCount: number;
 }
+
+const event = { deviceId: "sensor-001", sensorType: "TEMPERATURE", unit: "C" };
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -50,6 +56,29 @@ export function fakeApi(): FakeApi {
     ],
     putStatus: null,
     updates: [],
+    events: [
+      {
+        ...event,
+        startedAt: "2000-01-01T00:00:05Z",
+        lastSeenAt: "2000-01-01T00:00:09Z",
+        endedAt: null,
+        minValue: 61.5,
+        maxValue: 79,
+        readingCount: 5,
+        status: "AKTIF",
+      },
+      {
+        ...event,
+        startedAt: "2000-01-01T00:00:01Z",
+        lastSeenAt: "2000-01-01T00:00:02Z",
+        endedAt: "2000-01-01T00:00:03Z",
+        minValue: 70,
+        maxValue: 70,
+        readingCount: 1,
+        status: "TEMIZLENDI",
+      },
+    ],
+    readingCount: 1,
     fetchFn: async (url, init) => {
       const path = url.replace("http://api.test", "");
       api.calls.push(`${init.method ?? "GET"} ${path}`);
@@ -85,45 +114,21 @@ export function fakeApi(): FakeApi {
       }
       if (path === "/api/devices") return json([{ deviceId: "sensor-001", sensorType: "TEMPERATURE", unit: "C" }]);
       if (path.startsWith("/api/readings")) {
-        return json([
-          {
+        return json(
+          Array.from({ length: api.readingCount }, (_, i) => ({
             eventId: "11111111-1111-1111-1111-111111111111",
             deviceId: "sensor-001",
             sensorType: "TEMPERATURE",
             unit: "C",
-            value: 21.5,
+            value: 21.5 + i,
             measuredAt: "2000-01-01T00:00:00Z",
             receivedAt: "2000-01-01T00:00:01Z",
-          },
-        ]);
+          })),
+        );
       }
       if (path.startsWith("/api/alarm-events")) {
-        const base = { deviceId: "sensor-001", sensorType: "TEMPERATURE", unit: "C" };
-        return page(
-          [
-            {
-              ...base,
-              startedAt: "2000-01-01T00:00:05Z",
-              lastSeenAt: "2000-01-01T00:00:09Z",
-              endedAt: null,
-              minValue: 61.5,
-              maxValue: 79,
-              readingCount: 5,
-              status: "AKTIF",
-            },
-            {
-              ...base,
-              startedAt: "2000-01-01T00:00:01Z",
-              lastSeenAt: "2000-01-01T00:00:02Z",
-              endedAt: "2000-01-01T00:00:03Z",
-              minValue: 70,
-              maxValue: 70,
-              readingCount: 1,
-              status: "TEMIZLENDI",
-            },
-          ],
-          2,
-        );
+        const items = path.includes("status=AKTIF") ? api.events.filter((e) => e.status === "AKTIF") : api.events;
+        return page(items, items.length);
       }
       if (path.startsWith("/api/alarms")) {
         return page(
