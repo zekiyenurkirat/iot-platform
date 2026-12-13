@@ -782,3 +782,48 @@ Her rapor bölümü için hocanın sorabileceği üç soru ve kısa cevapları. 
 1. **Ne kaldı?** 4. ara rapor (test ayrıntıları), final raporu (ticarileşme planı) ve savunma.
 2. **Geliştirme bitti mi?** Planlanan iş paketleri tamam; kalan iyileştirmeler "gelecek planlaması"nda, kapsam dışı olanlar belli.
 3. **En büyük risk ne?** Zaman: rapor ve sınav hazırlığı. Sistem tek komutla kurulduğu için gösterim riski düşük; yine de önceden prova gerekir.
+
+## 4. ara rapor: bölüm bölüm olası sorular
+
+### Bölüm 1-2 (giriş ve tamamlanmış uygulama)
+
+1. **Projenin ana iddiası nedir, nasıl sağlıyorsun?** Aynı eventId kaç kez gelirse gelsin tek satır. Veritabanındaki
+   UNIQUE kısıt ve `ON CONFLICT DO NOTHING`; uygulama belleğine güvenmiyorum.
+2. **Sistemde şifresiz kalan yer var mı?** Evet: servislerin Kafka ve PostgreSQL bağlantıları (Docker iç ağı) ve web
+   arayüzü dosyaları (yalnızca 127.0.0.1). MQTT ve API TLS'lidir.
+3. **Onayı neden Kafka yazımından sonra veriyorsun?** Önce verseydim broker mesajı silerdi; Kafka'ya yazılamazsa veri
+   kaybolurdu.
+
+### Bölüm 3 (test ve değerlendirme)
+
+1. **Kabul testini kim yaptı?** Ben, geliştirici olarak; 2. rapordaki senaryolara göre elle. Bağımsız bir sınama değildir.
+2. **İlk ZAP turu temizdi, neden yetmedi?** ZAP'in ürettiği değerler girdi denetiminde kalmış, sorgular hiç
+   çalışmamıştı. Geçerli örnek değerlerle yapılan turda boş bayt açığı çıktı.
+3. **3000 mesaj/sn'de gecikme neden dalgalandı?** Tek örnek kapasitesine yakın çalışıyordu. Kesin nedeni ölçmedim;
+   önce grup başına süre loglanmalı.
+
+### Bölüm 4 (sonuç ve öneriler)
+
+1. **%96 nasıl hesaplandı?** K1-K4, F1-F13, N1-N9 toplam 26 madde; 25'i kayıtlı testle gösterildi, 1'i (N7)
+   kısmen. Her madde eşit ağırlıkta.
+2. **Alarm listesinde aralık hangi zamana göre?** Alarmın oluşma zamanına göre; başlangıç dahil, bitiş hariç. Ölçüm
+   zamanına göre değil: servis kesintisinden sonra işlenen okumanın alarmı, işlendiği aralıkta görünür.
+3. **Neden bölümlendirme yapmadın?** Bölümlü tabloda UNIQUE kısıt bölümleme sütununu içermek zorunda; yalnız
+   event_id'nin benzersizliği korunamaz, ana iddia zayıflardı.
+
+### U14 kapanış soruları (cevaplar düzeltilmiş haliyle)
+
+1. **Ani çökmede mesajlar nerede bekledi, neden kaybolmadı?** Kafka'da. İşleme servisi offset'i veritabanı COMMIT'inden
+   sonra kaydettiği için öldürülen örneğin bitiremedikleri işlenmemiş görünüyordu; o bölüme yeni gelenler de orada
+   birikti (LAG en çok 7663). Grup koordinatörü örneğin gittiğini büyük olasılıkla oturum zaman aşımı (varsayılan 45 sn)
+   dolunca anladı; bölümün yeniden dağıtıldığı ölçülen süre 50,5 sn'dir, neden ayrıca sınanmadı. Bölümü alan örnek son
+   kaydedilen offset'ten devam etti; 2 mesaj ikinci kez okundu, `ON CONFLICT` sayesinde satır oluşmadı ve yeniden okuma
+   olarak kaydedildi. Kayıp 0, çift satır 0; yalnız gecikme arttı.
+2. **Mutasyon denemesi ne demek; test kırılmazsa?** Kodu bilerek tek yerden bozup testlerin yakalayıp yakalamadığına
+   bakmak. Kırılırsa en azından o bozmaya karşı kural korunuyor. Kırılmazsa: test zayıftır (mesaj doğrulayıcıda öyleydi,
+   güçlendirildi); değişiklik davranışı değiştirmiyordur; kuralı başka düzeydeki bir test koruyordur (denenmeden
+   söylenmez; MQTT onay sırası entegrasyon testiyle bozularak denendi); ya da kural otomatik olarak hiç sınanmıyordur.
+3. **N7 neden kısmen?** `docker compose up -d` tek komut, ama önce bir kerelik `.env` ve sertifika üretimi gerekiyor;
+   tarayıcıdan erişmek için ayrıca CA güven deposuna eklenir. Kurulum yalnız kendi bilgisayarımda denendi; boş disklerle
+   yapılan denemede imajlar önceden derlenmişti. Karşılandı demek için başka bir bilgisayarda yalnız README adımlarıyla
+   sıfırdan denemek ve hazırlığı tek betikte toplamak gerekir.
