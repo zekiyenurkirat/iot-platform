@@ -2,6 +2,7 @@
 
 ## Öncesi
 
+0. `akilli-ev` kapalı olmalı (8443 portu çakışıyor; açıksa panel "API'ye ulaşılamıyor" der).
 1. Docker Desktop açık; proje klasöründe `docker compose up -d`, sonra `docker compose ps -a` (servisler "Up", üç tek
    seferlik iş "Exited (0)").
 2. Tarayıcıda `http://localhost:5173`, `viewer` ile giriş. Karttaki sayıları not alın.

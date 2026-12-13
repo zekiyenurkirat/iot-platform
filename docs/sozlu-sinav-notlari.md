@@ -827,3 +827,16 @@ Her rapor bölümü için hocanın sorabileceği üç soru ve kısa cevapları. 
    tarayıcıdan erişmek için ayrıca CA güven deposuna eklenir. Kurulum yalnız kendi bilgisayarımda denendi; boş disklerle
    yapılan denemede imajlar önceden derlenmişti. Karşılandı demek için başka bir bilgisayarda yalnız README adımlarıyla
    sıfırdan denemek ve hazırlığı tek betikte toplamak gerekir.
+
+## Arayüz ekran uyumu (DY-24): sorular ve düzeltilmiş cevaplar
+
+1. **Panel ve giriş ekranı neden küçük ve dar görünüyordu?** İçerik `76rem`, giriş kutusu `26rem` ile sınırlıydı; yazı
+   1600 px altında 18 px, üstünde 21 px idi. Ekranım (1920, ölçek %125) tarayıcıya 1536 px verdiği için panel 1368 px'de
+   kalıp iki yanda boşluk bırakıyor, giriş kutusu 468 px görünüyordu. Sınırlar `120rem` ve `34rem` oldu, yazı 18-24 px
+   arasında ekranla büyüyor, kart sayısı kartın genişliğine göre boyutlanıyor.
+2. **66 test geçti; görünüm doğru demek mi?** Hayır. Testler davranışı sınar (oturum, sekmeler, doğrulama); sahte DOM
+   (jsdom) stil dosyasını uygulamaz. Görünüm tarayıcıda altı genişlikte, sahte veriyle, sayfa kayması ve kart taşması
+   ölçülerek; kendi ekranımda ise ekran görüntüsüyle doğrulandı.
+3. **Düğmeyi CSS ile gizlemek yetki sayılır mı?** Hayır, yalnız kullanım kolaylığıdır. Yetki sunucuda denetlenir:
+   izleyici API'ye doğrudan istek atsa da 403 alır (`demo.ps1 -Yetki`). Bu değişiklikte yalnız `styles.css` değişti;
+   API ve yetki koduna dokunulmadı.
