@@ -423,8 +423,8 @@ görünümün görüntüleri kullanılabilir.
 ## DY-25: Web arayüzünde yeni görsel tema, sol menü ve iki bölmeli giriş ekranı
 
 Talep (öğrenci): turuncu ana renkli, gri-beyaz zeminli, profesyonel bir izleme arayüzü (başka platformların logosu, adı
-ya da tasarımı kullanılmadan); sekmeler yerine sol menü; iki bölmeli giriş ekranı. İkinci aşamada sensör bilgileri ve
-çizgi grafiği eklenecek (henüz yapılmadı).
+ya da tasarımı kullanılmadan); sekmeler yerine sol menü; iki bölmeli giriş ekranı; sensör bilgileri ve eşik çizgili çizgi
+grafiği.
 
 | No | Karar | Önceki hali | Gerekçe | Alternatif |
 | --- | --- | --- | --- | --- |
@@ -438,3 +438,21 @@ davranışı aynı: Reddedilenler yalnız yöneticide, eşiği yalnız yönetici
 
 Doğrulama: vitest 72/72 (6'sı yeni: giriş bölmeleri, menü adları ve rol farkı), tip denetimi temiz. Sahte veriyle
 tarayıcıda 1536, 1366, 1024, 800 ve 420 px genişliklerde sayfada yatay kaydırma 0, taşan kart 0.
+
+İkinci aşama ve ilk denemeden sonraki düzeltmeler:
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-5 | Artış bilgisi sayının altında, kartlar eşit yükseklikte; menü adları tek satır, küçük satır içi SVG simgeler; rol renkli etiket (yazıyla birlikte); izleyiciye Eşikler'de "yalnızca görüntüleyebilirsiniz" notu | Bilgi sayının yanında iki satır; iki ad bölünüyor; rol düz yazı | Öğrencinin ilk deneme geri bildirimi; yetki denetimi değişmedi | Simge kütüphanesi (ek bağımlılık) |
+| T-6 | "Sensörler" bölümü: toplam ve türe göre sayı, her sensörün son değeri ve "2 dk önce" biçiminde yaşı, AKTİF alarm olayı olan satır kırmızı ve "Alarm" yazılı | Yoktu | Hangi sensörün sorunlu olduğu tek bakışta görülsün | Çevrimiçi/çevrimdışı durumu: simülatör yalnız demoda çalıştığı için yanıltıcı olurdu |
+| T-7 | Kütüphanesiz SVG çizgi grafiği: son 50 okuma, alt ve üst eşik kesik kırmızı çizgi, eşik dışı noktalar kırmızı | Yoktu | İnternet ve paket bağımlılığı yok, içerik güvenlik politikası değişmiyor | Chart.js (pakete yaklaşık yüzlerce KB ekler) |
+| T-8 | Yatay eksen zaman ölçekli değil, okumalar eşit aralıkla | — | Demo verisinde günlerce boşluk var; zaman ölçeği çizgiyi sıkıştırırdı. Grafik altında yazılı | Zaman ölçeği ve boşlukta çizgiyi kesme |
+| T-9 | Mevcut uçlar kullanıldı; sensör başına bir "son değer" isteği, yalnız bölüm açıkken | — | Arka uca dokunmama şartı | Tek toplu uç (arka uç değişikliği) |
+
+Sınır: istek sayısı sensör sayısıyla artar (10 sensörde her yenilemede sayaç isteğiyle birlikte 15 istek);
+sensör sayısı yüzlere çıkarsa toplu bir uç gerekir.
+
+Doğrulama (ikinci aşama): vitest 85/85, tip denetimi temiz. Sahte veriyle tarayıcıda 1536x730'da 10 sensör ve grafik
+tek ekranda; 1536, 1366, 1024 ve 420 px'te sayfada yatay kaydırma yok; konsolda hata yok. Gerçek veriyle ve
+`demo.ps1 -Sunum` ile bu arayüzde henüz prova yapılmadı.
+

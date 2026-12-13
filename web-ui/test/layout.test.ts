@@ -63,6 +63,7 @@ describe("sol menü", () => {
 
     expect(menu()).toEqual([
       "Son kaydedilen okumalar",
+      "Sensörler",
       "Alarmlar",
       "Alarm olayları",
       "Engellenen mükerrerler",
@@ -74,7 +75,7 @@ describe("sol menü", () => {
     await login("ADMIN");
 
     expect(menu()).toContain("Reddedilenler");
-    expect(menu()).toHaveLength(6);
+    expect(menu()).toHaveLength(7);
   });
 
   it("her menü öğesinde süs amaçlı bir simge var, ad değişmiyor", async () => {

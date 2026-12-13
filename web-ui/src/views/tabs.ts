@@ -22,6 +22,7 @@ import {
   formatValue,
 } from "../ui/format";
 import type { Cell } from "../ui/table";
+import { loadSensors, type SensorData } from "./sensors";
 
 export const PAGE_SIZE = 20;
 
@@ -31,6 +32,8 @@ export interface TabQuery {
   cause: CauseFilter;
   /** Yalnızca alarm olaylarında; boş: hepsi. */
   status: EventStatus | "";
+  /** Yalnızca Sensörler bölümünde: grafiği gösterilen cihaz (boşsa kendiliğinden seçilir). */
+  sensor: string;
 }
 
 export interface TabData {
@@ -39,10 +42,12 @@ export interface TabData {
   totalItems: number | null;
   /** Yalnızca eşik sekmesinde: satırlar tabloya değil, düzenlenebilir eşik görünümüne gider. */
   thresholds?: Threshold[];
+  /** Yalnızca Sensörler bölümünde: tablo ve grafik birlikte çizilir. */
+  sensors?: SensorData;
 }
 
 export interface Tab {
-  id: "readings" | "alarms" | "alarm-events" | "duplicates" | "rejected" | "thresholds";
+  id: "readings" | "sensors" | "alarms" | "alarm-events" | "duplicates" | "rejected" | "thresholds";
   label: string;
   headers: string[];
   emptyText: string;
@@ -76,6 +81,17 @@ const READINGS: Tab = {
         formatValue(r.value, r.unit),
       ]),
     };
+  },
+};
+
+const SENSORS: Tab = {
+  id: "sensors",
+  label: "Sensörler",
+  headers: [],
+  emptyText: "",
+  note: "Alarm: cihazda AKTİF alarm olayı var. Bir satıra tıklayınca grafiği açılır.",
+  async load(client, query) {
+    return { rows: [], totalItems: null, sensors: await loadSensors(client, query.sensor || null) };
   },
 };
 
@@ -189,6 +205,6 @@ const THRESHOLDS: Tab = {
 /** Reddedilenler yalnızca yöneticiye gösterilir; asıl engel API'dedir (403). */
 export function tabsFor(role: Role): Tab[] {
   return role === "ADMIN"
-    ? [READINGS, ALARMS, ALARM_EVENTS, DUPLICATES, REJECTED, THRESHOLDS]
-    : [READINGS, ALARMS, ALARM_EVENTS, DUPLICATES, THRESHOLDS];
+    ? [READINGS, SENSORS, ALARMS, ALARM_EVENTS, DUPLICATES, REJECTED, THRESHOLDS]
+    : [READINGS, SENSORS, ALARMS, ALARM_EVENTS, DUPLICATES, THRESHOLDS];
 }

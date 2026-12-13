@@ -10,7 +10,7 @@
 
 .PARAMETER Olay
   Alarm olayı oluşturur: 50 okumanın HEPSİ eşik dışıdır (her cihaza art arda 5), bir kısmı mükerrer gönderilir.
-  Panelde "Alarm olayları" sekmesinde 10 AKTİF olay görünür.
+  Panelde "Alarm olayları" bölümünde 10 AKTİF olay görünür.
 
 .PARAMETER Temizle
   Her cihaza bir normal okuma gönderir (10 okuma): açık olaylar TEMİZLENDİ olur.
@@ -190,22 +190,22 @@ function Sunum-Calistir {
     Bekle
 
     Adim-Basligi 3 "Veri akışı"
-    Hatirlatma "Panelde (izleyici) 'Son kaydedilen okumalar' sekmesini aç"
+    Hatirlatma "Panelde (izleyici) sol menüden 'Son kaydedilen okumalar' bölümünü aç"
     Simulator-Adimi @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0")
     Bekle
 
     Adim-Basligi 4 "Mükerrer gönderim"
-    Hatirlatma "Panelde 'Engellenen mükerrer' kartı ve 'Engellenen mükerrerler' sekmesi"
+    Hatirlatma "Panelde 'Engellenen mükerrer' kartı ve sol menüde 'Engellenen mükerrerler'"
     Simulator-Adimi @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0.3")
     Bekle
 
     Adim-Basligi 5 "Eşik dışı okumalar: alarm olayları"
-    Hatirlatma "Panelde 'Alarm olayları' sekmesi, Durum = AKTİF"
+    Hatirlatma "Panelde sol menüde 'Alarm olayları', Durum = AKTİF"
     Simulator-Adimi $olayDemo
     Bekle
 
     Adim-Basligi 6 "Değerler normale döner: olaylar kapanır"
-    Hatirlatma "Aynı sekmede Durum = TEMİZLENDİ"
+    Hatirlatma "Aynı bölümde Durum = TEMİZLENDİ"
     Simulator-Adimi $temizleDemo
     Bekle
 

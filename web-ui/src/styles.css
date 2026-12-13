@@ -121,6 +121,140 @@ header {
   border: 1px solid #9ca3af;
 }
 
+/* Sensörler bölümü: solda tablo, sağda seçili sensörün grafiği; dar ekranda alt alta */
+.sensor-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.chip {
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.chip-alarm {
+  border-color: var(--critical);
+  color: var(--critical);
+  font-weight: 700;
+}
+
+.sensor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.sensor-grid tbody tr {
+  cursor: pointer;
+}
+
+.sensor-grid td {
+  padding-top: 0.12rem;
+  padding-bottom: 0.12rem;
+  vertical-align: middle;
+}
+
+.row-alarm td {
+  background: #fdecea;
+}
+
+.row-selected td:first-child {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.sensor-select {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.row-selected .sensor-select {
+  font-weight: 700;
+}
+
+.sensor-chart h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.chart-box {
+  margin: 0;
+}
+
+.chart-readout {
+  margin: 0.2rem 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 14px; /* görüş kutusu birimi: grafikle birlikte ölçeklenir */
+  touch-action: pan-y;
+}
+
+.chart-grid {
+  stroke: #e5e7eb;
+}
+
+.chart-tick {
+  fill: var(--text-secondary);
+}
+
+.chart-line {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart-limit {
+  stroke: var(--critical);
+  stroke-width: 1.5;
+  stroke-dasharray: 7 5;
+}
+
+.chart-limit-label {
+  fill: var(--critical);
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
+.chart-point {
+  fill: #334155;
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart-point.out {
+  fill: var(--critical);
+}
+
+.chart-cursor {
+  stroke: #6b7280;
+}
+
+@media (max-width: 1200px) {
+  .sensor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .layout {
   display: grid;
   grid-template-columns: 13.25rem minmax(0, 1fr);
@@ -222,7 +356,7 @@ main.stale .panel {
   container-type: inline-size; /* sayının boyutu kartın genişliğine göre seçilir */
   display: flex;
   flex-direction: column;
-  padding: 0.5rem 0.9rem 0.6rem;
+  padding: 0.35rem 0.9rem 0.4rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: 4px solid var(--accent-bright);
@@ -241,7 +375,7 @@ main.stale .panel {
 }
 
 .card-value {
-  font-size: clamp(1.6rem, 15cqi, 3rem); /* 16.567.500 gibi büyük sayılar da karttan taşmaz */
+  font-size: clamp(1.6rem, 12cqi, 2.5rem); /* 16.567.500 gibi büyük sayılar da karttan taşmaz */
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -275,6 +409,11 @@ main.stale .panel {
 
 .filter {
   font-weight: 600;
+}
+
+/* Süzgeci olmayan bölümlerde boş satır yer tutmasın */
+.filters:not(:has(> .filter:not([hidden]))) {
+  margin: 0.5rem 0 0;
 }
 
 .panel {

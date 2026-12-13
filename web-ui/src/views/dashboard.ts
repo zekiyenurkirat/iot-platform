@@ -7,6 +7,7 @@ import { icon } from "../ui/icons";
 import { CAUSE_NAMES, EVENT_STATUS_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format";
 import { table } from "../ui/table";
 import { createCards } from "./cards";
+import { sensorsView } from "./sensors";
 import { PAGE_SIZE, tabsFor, type Tab, type TabData, type TabQuery } from "./tabs";
 import { createThresholdView } from "./thresholds";
 
@@ -38,7 +39,7 @@ export interface Dashboard {
 export function renderDashboard(root: HTMLElement, options: DashboardOptions): Dashboard {
   const { client, session, now } = options;
   const tabs = tabsFor(session.role);
-  const query: TabQuery = { deviceId: "", page: 0, cause: "TEKRAR_GONDERIM", status: "" };
+  const query: TabQuery = { deviceId: "", page: 0, cause: "TEKRAR_GONDERIM", status: "", sensor: "" };
   let active: Tab = tabs[0];
   let ticks = 0;
   let destroyed = false;
@@ -123,7 +124,8 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     }
     causeFilter.hidden = active.id !== "duplicates";
     statusFilter.hidden = active.id !== "alarm-events";
-    deviceFilter.hidden = active.id === "thresholds"; // eşikler sensör tipine aittir, cihaza değil
+    // Eşikler sensör tipine aittir; Sensörler bölümünde cihaz tablodan seçilir
+    deviceFilter.hidden = active.id === "thresholds" || active.id === "sensors";
     content.dataset.view = active.id; // görünüme özgü stil (uzun metinli tablo satıra sarar)
     note.textContent = active.note ?? "";
     content.replaceChildren(el("p", { class: "empty" }, "Yükleniyor…"));
@@ -138,6 +140,14 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       pager.hidden = true;
       return;
     }
+    if (data.sensors) {
+      // Yenilemede klavye odağı kaybolmasın: seçili düğmedeyse yeni düğmeye taşınır
+      const focused = (document.activeElement as HTMLElement | null)?.dataset.device;
+      content.replaceChildren(sensorsView(data.sensors, now(), selectSensor));
+      if (focused) content.querySelector<HTMLElement>(`[data-device="${focused}"]`)?.focus();
+      pager.hidden = true;
+      return;
+    }
     content.replaceChildren(table(active.headers, data.rows, active.emptyText));
     pager.hidden = data.totalItems === null;
     if (data.totalItems !== null) {
@@ -146,6 +156,12 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       previous.disabled = query.page === 0;
       next.disabled = query.page + 1 >= pages;
     }
+  }
+
+  function selectSensor(deviceId: string): void {
+    if (query.sensor === deviceId) return;
+    query.sensor = deviceId;
+    poller.now(); // tablo yerinde kalır, yalnız yeni grafik gelince değişir
   }
 
   function renderDevices(devices: Device[]): void {
