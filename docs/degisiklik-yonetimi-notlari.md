@@ -446,7 +446,7 @@ tarayıcıda 1536, 1366, 1024, 800 ve 420 px genişliklerde sayfada yatay kaydı
 | T-5 | Artış bilgisi sayının altında, kartlar eşit yükseklikte; menü adları tek satır, küçük satır içi SVG simgeler; rol renkli etiket (yazıyla birlikte); izleyiciye Eşikler'de "yalnızca görüntüleyebilirsiniz" notu | Bilgi sayının yanında iki satır; iki ad bölünüyor; rol düz yazı | Öğrencinin ilk deneme geri bildirimi; yetki denetimi değişmedi | Simge kütüphanesi (ek bağımlılık) |
 | T-6 | "Sensörler" bölümü: toplam ve türe göre sayı, her sensörün son değeri ve "2 dk önce" biçiminde yaşı, AKTİF alarm olayı olan satır kırmızı ve "Alarm" yazılı | Yoktu | Hangi sensörün sorunlu olduğu tek bakışta görülsün | Çevrimiçi/çevrimdışı durumu: simülatör yalnız demoda çalıştığı için yanıltıcı olurdu |
 | T-7 | Kütüphanesiz SVG çizgi grafiği: son 50 okuma, alt ve üst eşik kesik kırmızı çizgi, eşik dışı noktalar kırmızı | Yoktu | İnternet ve paket bağımlılığı yok, içerik güvenlik politikası değişmiyor | Chart.js (pakete yaklaşık yüzlerce KB ekler) |
-| T-8 | Yatay eksen zaman ölçekli değil, okumalar eşit aralıkla | — | Demo verisinde günlerce boşluk var; zaman ölçeği çizgiyi sıkıştırırdı. Grafik altında yazılı | Zaman ölçeği ve boşlukta çizgiyi kesme |
+| T-8 | Yatay eksen zaman ölçekli değil, okumalar eşit aralıkla | — | Demo verisinde günlerce boşluk var; zaman ölçeği çizgiyi sıkıştırırdı. Grafikte yalnız ilk ve son okumanın zamanı yazılı | Zaman ölçeği ve boşlukta çizgiyi kesme |
 | T-9 | Mevcut uçlar kullanıldı; sensör başına bir "son değer" isteği, yalnız bölüm açıkken | — | Arka uca dokunmama şartı | Tek toplu uç (arka uç değişikliği) |
 
 Sınır: istek sayısı sensör sayısıyla artar (10 sensörde her yenilemede sayaç isteğiyle birlikte 15 istek);
@@ -456,3 +456,14 @@ Doğrulama (ikinci aşama): vitest 85/85, tip denetimi temiz. Sahte veriyle tara
 tek ekranda; 1536, 1366, 1024 ve 420 px'te sayfada yatay kaydırma yok; konsolda hata yok. Gerçek veriyle ve
 `demo.ps1 -Sunum` ile bu arayüzde henüz prova yapılmadı.
 
+
+Önizleme geri bildirimiyle üç düzeltme:
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-10 | "Engellenen mükerrer" kartının açıklaması "cihazın tekrar gönderdiği kopyalar"; yeniden okuma ve bilinmiyor sayıları yalnız "Engellenen mükerrerler" bölümünde (Neden süzgeci) | Açıklamada üç sayı yan yana | Büyük sayı yalnız tekrar gönderimdir (API: `blockedDuplicates`); diğerleri toplamla karışıyordu | Kartta toplam göstermek (farklı nedenleri tek sayıda birleştirirdi) |
+| T-11 | Grafiğin altında yalnız okuma sayısı, zaman aralığı ve eşik dışı sayısı; eksenin zaman ölçekli olmadığı cümlesi kaldırıldı (karar T-8 aynen geçerli) | Açıklayıcı ikinci cümle | Öğrenci isteği; sade görünüm | Cümleyi ipucu (title) olarak tutmak |
+| T-12 | Eşik etiketleri hep çizim alanının içinde: altta yer yoksa çizginin üstüne, iki etiket yakınsa yan yana; uzun sayılarda sol boşluk genişler | Alt etiket zaman yazısına biniyor, üst etiket kenardan kırpılıyordu | Ölçüm: 3000 rastgele eşik/veri durumunun 478'inde çakışma ya da kırpılma, düzeltmeden sonra 0 | Etiketleri grafiğin üstünde açıklama satırı yapmak |
+
+Doğrulama: vitest 93/93 (eşik yerleşimi için 8 yeni durum), tip denetimi temiz; tarayıcıda yazı kutuları ölçülerek 11 uç
+durumda ve 3000 rastgele durumda çakışma ve kırpılma yok.

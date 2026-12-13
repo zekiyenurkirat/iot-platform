@@ -114,7 +114,7 @@ describe("sensörler bölümü", () => {
     expect(all(".chart-limit-label").map((t) => t.textContent)).toEqual(["Üst eşik 50 °C", "Alt eşik 10 °C"]);
     expect(query(".chart-line").getAttribute("points")!.split(" ")).toHaveLength(2);
     expect(all(".chart-point.out")).toHaveLength(1);
-    expect(query(".chart-box figcaption").textContent).toContain("Eşik dışı: 1");
+    expect(query(".chart-box figcaption").textContent).toMatch(/^Son 2 okuma, .+ – .+\. Eşik dışı: 1\.$/);
   });
 
   it("satıra tıklayınca o sensörün grafiği açılır ve yenilemede seçim korunur", async () => {
@@ -172,6 +172,34 @@ describe("grafik ve zaman yazımı", () => {
       true,
     ]);
     expect(isOutside(1000, undefined)).toBe(false);
+  });
+
+  // jsdom yazı ölçemez: yerleşim kuralı koordinatlardan denetlenir (çizim alanı 24–270, zaman yazısı 275'ten başlar)
+  it.each([
+    ["alt eşik eksenin en altında", [34, 91], [20, 80]],
+    ["üst eşik eksenin en üstünde", [30, 80], [20, 80]],
+    ["veri tam eşiklerde", [20, 80], [20, 80]],
+    ["alt eşik sıfır", [2, 13], [0, 10]],
+    ["eşikler birbirine çok yakın", [0, 1000], [49, 50]],
+    ["yakın eşikler en altta", [0, 1000], [0, 1]],
+    ["yakın eşikler en üstte", [0, 1000], [999, 1000]],
+    ["eşikler veriden çok uzak", [20, 30], [-1000, 100_000]],
+  ])("eşik etiketleri eksen yazılarına ve birbirine binmez: %s", (_name, [low, high], [minValue, maxValue]) => {
+    const chart = lineChart(
+      [reading("sensor-002", "HUMIDITY", high, 1), reading("sensor-002", "HUMIDITY", low, 2)],
+      { sensorType: "HUMIDITY", minValue, maxValue, updatedAt: "" },
+    );
+    const [upper, lower] = [...chart.querySelectorAll(".chart-limit-label")].map((t) => ({
+      x: Number(t.getAttribute("x")),
+      y: Number(t.getAttribute("y")),
+    }));
+
+    for (const label of [upper, lower]) {
+      expect(label.y - 15).toBeGreaterThanOrEqual(0);
+      expect(label.y + 4).toBeLessThanOrEqual(270);
+    }
+    if (upper.x === lower.x) expect(Math.abs(upper.y - lower.y)).toBeGreaterThanOrEqual(19);
+    else expect(Math.abs(upper.x - lower.x)).toBeGreaterThanOrEqual(200);
   });
 
   it("okuma yoksa grafik yerine not; tek okumada çizim bozulmaz", () => {
