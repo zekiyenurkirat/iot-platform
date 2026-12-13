@@ -394,3 +394,28 @@ alarm). "Olay" kavramı, `GET /api/alarm-events` ucu ve panel sekmesi yoktur.
 **3. raporda:** ekran görüntülerine "Alarm olayları" sekmesi; API uç noktası sayısı ve Tablo 4.5'e göre fark; algoritma
 bölümüne gruplama sözde kodu; performans sınırı.
 
+
+## DY-24: Web arayüzünde ekran uyumu
+
+Talep (öğrenci): %100 yakınlaştırmada (1920x1080, Windows ölçeği %125; tarayıcı genişliği 1536 px) giriş kutusu küçük
+kalıyor, panel ortada dar duruyor; elle büyütmek gerekiyor. Ölçümde ayrıca iki kusur bulundu: büyük sayılar karttan
+taşıyordu (1024 px'de 3 kart) ve 420 px'de sayfa 69 px yana kayıyordu.
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| W-1 | Temel yazı ekran genişliğiyle büyür (18-24 px; `rem` payı sayesinde yakınlaştırma çalışmaya devam eder) | 18 px; 1600 px üstünde 21 px | 1536 px'de yazı 18 px'den 21 px'e | Kullanıcının elle yakınlaştırması; yalnız `vw` (yakınlaştırmayı bozar) |
+| W-2 | İçerik üst sınırı `120rem`, giriş kutusu `34rem` | `76rem` ve `26rem` | 1536 px'de panel tam genişlik (kenar 76 px'den 0); giriş kutusu 468'den 716 px | Sınırı tamamen kaldırmak (çok geniş ekranda satır okunmaz) |
+| W-3 | Kart sayısının boyutu kartın genişliğine göre (`container-type`); 600 px altında tek sütun | `clamp(2.8rem, 5vw, 4.5rem)` | Sayı karttan taşmaz | `overflow: hidden` (sayı kesilir) |
+
+Yalnızca `web-ui/src/styles.css` değişti; veri, API çağrıları, yetki ve güvenlik davranışı aynı. Dışarıdan yüklenen bir
+şey eklenmedi.
+
+Doğrulama: vitest 66/66. Tarayıcıda sahte veriyle 1920, 1536, 1366, 1024, 800 ve 420 px genişliklerde panel ölçüldü:
+sayfada yatay kaydırma 0, taşan kart 0; geniş tablolar gerektiğinde yalnız kendi kutusunda kayar. Bedel: 1536x730'da
+kaydırmadan görünen alarm satırı 8'den 6'ya indi.
+
+**Görüntüler:** önce 74 (giriş) ve 137 (panel); sonra 140 (panel), %100 yakınlaştırmada. Giriş ekranının yeni görüntüsü daha
+sonra, alanlar boşken alınacak. Görünüm öğrenci tarafından uygun bulundu.
+
+**Raporlarda:** teslim edilen raporlardaki arayüz görüntüleri önceki görünümdedir; değiştirilmez. Final raporunda yeni
+görünümün görüntüleri kullanılabilir.

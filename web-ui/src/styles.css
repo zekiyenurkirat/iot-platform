@@ -8,21 +8,16 @@
   --accent: #1a5fb4;
   --critical: #b3261e;
   font-family: system-ui, "Segoe UI", sans-serif;
-  font-size: 18px;
+  /* Yazı ekran genişliğiyle büyür (18-24 px). rem payı sayesinde tarayıcı yakınlaştırması yine işe yarar. */
+  font-size: clamp(1.125rem, 0.5rem + 0.85vw, 1.5rem);
   line-height: 1.45;
   color: var(--text);
   background: var(--page);
 }
 
-/* Geniş ekran ve projeksiyon: yazı büyür, içerik ortada sınırlı genişlikte kalır */
+/* İçerik pencereyi kullanır; üst sınır yalnızca çok geniş ekranlarda satırlar okunabilsin diye */
 :root {
-  --content-width: 76rem;
-}
-
-@media (min-width: 1600px) {
-  :root {
-    font-size: 21px;
-  }
+  --content-width: 120rem;
 }
 
 * {
@@ -84,7 +79,7 @@ main.stale .panel {
   opacity: 0.55;
 }
 
-/* Dört kart tek sırada; dar pencerede 2 x 2 (3 + 1 dizilmesin) */
+/* Dört kart tek sırada; dar pencerede 2 x 2 (3 + 1 dizilmesin), telefonda alt alta */
 .cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -97,7 +92,14 @@ main.stale .panel {
   }
 }
 
+@media (max-width: 600px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .card {
+  container-type: inline-size; /* sayının boyutu kartın genişliğine göre seçilir */
   padding: 1rem 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -115,9 +117,10 @@ main.stale .panel {
 }
 
 .card-value {
-  font-size: clamp(2.8rem, 5vw, 4.5rem);
+  font-size: clamp(2rem, 19cqi, 4.5rem); /* 16.567.500 gibi büyük sayılar da karttan taşmaz */
   font-weight: 700;
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .card-delta {
@@ -225,7 +228,7 @@ input {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -268,9 +271,11 @@ td:first-child {
 }
 
 .login {
-  max-width: 26rem;
-  margin: 12vh auto;
-  padding: 2rem;
+  width: calc(100% - 2rem);
+  max-width: 34rem;
+  margin: clamp(1rem, 9vh, 7rem) auto;
+  padding: 2.5rem;
+  font-size: 1.1rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: 6px solid var(--accent);
@@ -288,8 +293,17 @@ td:first-child {
   font-weight: 600;
 }
 
+.login h1 {
+  font-size: 1.9rem;
+}
+
+.login input {
+  padding: 0.6rem 0.75rem;
+}
+
 .login button {
   margin-top: 0.9rem;
+  padding: 0.65rem 1rem;
 }
 
 .form-error {
@@ -365,13 +379,9 @@ td:first-child {
     padding-bottom: 0.5rem;
   }
 
-  .card-value {
-    font-size: 3rem;
-  }
-
   .card-delta,
   .card-note {
-    font-size: 0.9rem;
+    font-size: 0.85rem; /* alçak ekranda tabloya yer kalsın; yine de eskisinden büyük */
     line-height: 1.3;
   }
 
@@ -390,7 +400,6 @@ td:first-child {
 
   .note {
     margin: 0.2rem 0;
-    font-size: 0.9rem;
   }
 
   th,
@@ -400,3 +409,31 @@ td:first-child {
   }
 }
 
+/* Telefon genişliği: boşluklar daralır; geniş tablolar yalnızca kendi kutusunda kayar */
+@media (max-width: 600px) {
+  header,
+  main {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .login {
+    padding: 1.25rem;
+  }
+
+  .panel {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  th,
+  td {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+
+  .tabs button {
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+  }
+}
