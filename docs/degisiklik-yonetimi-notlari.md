@@ -419,3 +419,22 @@ sonra, alanlar boşken alınacak. Görünüm öğrenci tarafından uygun bulundu
 
 **Raporlarda:** teslim edilen raporlardaki arayüz görüntüleri önceki görünümdedir; değiştirilmez. Final raporunda yeni
 görünümün görüntüleri kullanılabilir.
+
+## DY-25: Web arayüzünde yeni görsel tema, sol menü ve iki bölmeli giriş ekranı
+
+Talep (öğrenci): turuncu ana renkli, gri-beyaz zeminli, profesyonel bir izleme arayüzü (başka platformların logosu, adı
+ya da tasarımı kullanılmadan); sekmeler yerine sol menü; iki bölmeli giriş ekranı. İkinci aşamada sensör bilgileri ve
+çizgi grafiği eklenecek (henüz yapılmadı).
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-1 | Turuncu ana renk; kırmızı yalnız alarm ve uyarı, yeşil yalnız "normal"; durum yazıyla da belirtilir | Mavi vurgu | Talep; renk tek ipucu olmasın | Koyu tema (projeksiyonda okunurluk riski) |
+| T-2 | Sekmeler sol menüye taşındı; bölüm adları, rol kuralları ve açılış bölümü aynı | Yatay sekmeler | Tablolar için dikey yer açılır; demo akışı korunur | Üst menü |
+| T-3 | Alçak kartlar (artış bilgisi sayının yanında), sık tablo satırları; uzun metinli "Reddedilenler" satıra sarar | 1536x730'da 6 satır | Aynı ekranda 9-11 satır | Kartları gizlemek (demo adımları kartlara bakıyor) |
+| T-4 | Giriş ekranı: solda proje adı ve üç özellik, sağda aynı form; görsel ya da logo yok | Ortada tek kutu | Talep | Tek bölme |
+
+Arka uç (API, veritabanı), nginx ve güvenlik başlıkları (CSP) değişmedi; dışarıdan yüklenen bir şey eklenmedi. Yetki
+davranışı aynı: Reddedilenler yalnız yöneticide, eşiği yalnız yönetici değiştirir (sunucuda denetlenir).
+
+Doğrulama: vitest 72/72 (6'sı yeni: giriş bölmeleri, menü adları ve rol farkı), tip denetimi temiz. Sahte veriyle
+tarayıcıda 1536, 1366, 1024, 800 ve 420 px genişliklerde sayfada yatay kaydırma 0, taşan kart 0.

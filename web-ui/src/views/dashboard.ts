@@ -70,7 +70,9 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
   );
   const statusFilter = el("label", { class: "filter" }, "Durum ", statusSelect);
   const deviceFilter = el("label", { class: "filter" }, "Cihaz ", deviceSelect);
-  const tabButtons = tabs.map((tab) => el("button", { type: "button", role: "tab", "data-tab": tab.id }, tab.label));
+  const tabButtons = tabs.map((tab) =>
+    el("button", { type: "button", role: "tab", class: "menu-item", "data-tab": tab.id }, tab.label),
+  );
   const note = el("p", { class: "note" });
   const content = el("div", { class: "tab-content" });
   const previous = el("button", { type: "button", class: "button" }, "‹ Önceki");
@@ -83,8 +85,13 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     {},
     cards.element,
     el("div", { class: "filters" }, deviceFilter, causeFilter, statusFilter),
-    el("div", { class: "tabs", role: "tablist" }, ...tabButtons),
     el("section", { class: "panel", role: "tabpanel" }, note, content, pager),
+  );
+  // Sol menü: sekmelerle aynı düğmeler ve adlar, yalnız dikey dizilir
+  const sidebar = el(
+    "nav",
+    { class: "sidebar", "aria-label": "Bölümler" },
+    el("div", { class: "menu", role: "tablist", "aria-orientation": "vertical" }, ...tabButtons),
   );
   root.replaceChildren(
     el(
@@ -100,7 +107,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       ),
     ),
     banner,
-    main,
+    el("div", { class: "layout" }, sidebar, main),
   );
 
   /** Seçili sekmeyi hazırlar; veri gelene kadar eski sekmenin satırları görünmez. */
@@ -111,6 +118,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
     causeFilter.hidden = active.id !== "duplicates";
     statusFilter.hidden = active.id !== "alarm-events";
     deviceFilter.hidden = active.id === "thresholds"; // eşikler sensör tipine aittir, cihaza değil
+    content.dataset.view = active.id; // görünüme özgü stil (uzun metinli tablo satıra sarar)
     note.textContent = active.note ?? "";
     content.replaceChildren(el("p", { class: "empty" }, "Yükleniyor…"));
     pager.hidden = true;
