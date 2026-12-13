@@ -43,6 +43,9 @@ kaynak girer. "Raporlarda kullanım" sütunu, kaynağın hangi iddiayı destekle
 | K30 | N. Provos, D. Mazières, "A Future-Adaptable Password Scheme," 1999 USENIX Annual Technical Conference, Monterey, CA, Haziran 1999. | https://www.usenix.org/conference/1999-usenix-annual-technical-conference/future-adaptable-password-scheme | BCrypt parola özeti |
 | K31 | "Conventional Commits 1.0.0." (sayfada yazar ve tarih yok) | https://www.conventionalcommits.org/en/v1.0.0/ | Commit iletisi biçimi |
 | K32 | PostgreSQL Global Development Group, "PostgreSQL 16 Documentation: 13.3. Explicit Locking." (Deadlocks alt bölümü; 3. rapor notlarında doğrulandı) | https://www.postgresql.org/docs/16/explicit-locking.html | Satır kilidi ve kilitlenme |
+| K33 | K. Davis, B. Peabody, P. Leach, "Universally Unique IDentifiers (UUIDs)," RFC 9562, IETF, Mayıs 2024. | https://www.rfc-editor.org/info/rfc9562 |
+| K34 | PostgreSQL Global Development Group, "PostgreSQL 16 Documentation: 5.11. Table Partitioning." | https://www.postgresql.org/docs/16/ddl-partitioning.html |
+| K35 | PostgreSQL JDBC Driver, "Initializing the Driver" (`reWriteBatchedInserts` özelliği). (sayfada yazar ve tarih görülmedi) | https://jdbc.postgresql.org/documentation/use/ |
 
 ## Notlar
 - K10 ve K11 hakemli dergi/konferans yayını değil, arXiv ön baskısıdır; raporda bu şekilde belirtilir.

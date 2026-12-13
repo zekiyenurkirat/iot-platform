@@ -1,0 +1,13 @@
+
+> iot-izleme-paneli@0.5.0 test
+> vitest run
+
+
+ RUN  v5.1.2 C:/Users/Zekiye Nur Kırat/Desktop/iot-platform/web-ui
+
+
+ Test Files  7 passed (7)
+      Tests  66 passed (66)
+   Start at  02:16:40
+   Duration  2.16s (environment 89%, tests 5%, transform 3%, import 2%)
+
