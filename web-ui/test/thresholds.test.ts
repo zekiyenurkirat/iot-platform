@@ -57,7 +57,7 @@ describe("eşikler sekmesi", () => {
     expect(cells.slice(0, 4)).toEqual(["Sıcaklık", "°C", "10", "50"]);
     expect(root.querySelectorAll("tr[data-type]").length).toBe(3);
     expect(root.querySelector(".thresholds input, .thresholds button")).toBeNull();
-    expect(text()).toContain("Eşikleri yalnızca yönetici değiştirebilir.");
+    expect(text()).toContain("Bu bölümü yalnızca görüntüleyebilirsiniz; eşikleri yönetici değiştirir.");
     expect(query<HTMLSelectElement>("#device").closest<HTMLElement>(".filter")!.hidden).toBe(true);
   });
 

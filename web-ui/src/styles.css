@@ -101,9 +101,29 @@ header {
   color: var(--text-secondary);
 }
 
+/* Rol etiketi: yazıyla da belirtilir, renk tek ipucu değildir */
+.role {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.role-admin {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.role-viewer {
+  background: #e5e7eb;
+  color: #374151;
+  border: 1px solid #9ca3af;
+}
+
 .layout {
   display: grid;
-  grid-template-columns: 11.5rem minmax(0, 1fr);
+  grid-template-columns: 13.25rem minmax(0, 1fr);
   align-items: start;
 }
 
@@ -123,14 +143,24 @@ header {
 }
 
 .menu-item {
-  padding: 0.45rem 0.7rem;
-  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
   line-height: 1.3;
   text-align: left;
   background: transparent;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
+}
+
+.icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
 }
 
 .menu-item:hover {
@@ -190,25 +220,13 @@ main.stale .panel {
 
 .card {
   container-type: inline-size; /* sayının boyutu kartın genişliğine göre seçilir */
-  display: grid; /* artış bilgisi sayının yanında: kart alçalır, tabloya yer kalır */
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
-  column-gap: 0.6rem;
+  display: flex;
+  flex-direction: column;
   padding: 0.5rem 0.9rem 0.6rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: 4px solid var(--accent-bright);
   border-radius: 10px;
-}
-
-.card h2,
-.card-note {
-  grid-column: 1 / -1;
-}
-
-.card-delta {
-  align-self: end;
-  padding-bottom: 0.3rem;
 }
 
 .card h2 {
@@ -234,6 +252,11 @@ main.stale .panel {
   font-size: 0.75rem;
   line-height: 1.3;
   color: var(--text-secondary);
+}
+
+.card-note {
+  min-height: 2.6em; /* kısa ve uzun açıklamalı kartlar aynı hizada kalsın */
+  font-size: 0.7rem;
 }
 
 .card-delta.changed {

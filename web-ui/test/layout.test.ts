@@ -77,6 +77,33 @@ describe("sol menü", () => {
     expect(menu()).toHaveLength(6);
   });
 
+  it("her menü öğesinde süs amaçlı bir simge var, ad değişmiyor", async () => {
+    await login("VIEWER");
+
+    for (const item of root.querySelectorAll(".menu-item")) {
+      expect(item.querySelector("svg.icon")?.getAttribute("aria-hidden")).toBe("true");
+      expect(item.querySelector("svg")!.textContent).toBe("");
+    }
+  });
+
+  it("rol etiketi yazıyla ve rol sınıfıyla gösterilir", async () => {
+    await login("ADMIN");
+
+    expect(query(".session .role-admin").textContent).toBe("Yönetici");
+    expect(root.querySelector(".role-viewer")).toBeNull();
+  });
+
+  it("izleyicinin rol etiketi ayrıdır ve eşiklerde yalnız görüntüleme notu çıkar", async () => {
+    await login("VIEWER");
+    expect(query(".session .role-viewer").textContent).toBe("İzleyici");
+
+    query<HTMLButtonElement>('[data-tab="thresholds"]').click();
+    await settle();
+
+    expect(query(".thresholds .notice").textContent).toContain("yalnızca görüntüleyebilirsiniz");
+    expect(root.querySelector(".thresholds input, .thresholds button")).toBeNull();
+  });
+
   it("menü dikeydir ve seçilen bölüm işaretlenir", async () => {
     await login("VIEWER");
     expect(query(".menu").getAttribute("aria-orientation")).toBe("vertical");

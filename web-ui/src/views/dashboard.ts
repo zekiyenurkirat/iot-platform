@@ -3,6 +3,7 @@ import type { CauseFilter, Device, EventStatus, Stats } from "../api/types";
 import type { Session } from "../auth/session";
 import { startPoller } from "../refresh/poller";
 import { el } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { CAUSE_NAMES, EVENT_STATUS_NAMES, ROLE_NAMES, SENSOR_NAMES, formatCount } from "../ui/format";
 import { table } from "../ui/table";
 import { createCards } from "./cards";
@@ -71,7 +72,7 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
   const statusFilter = el("label", { class: "filter" }, "Durum ", statusSelect);
   const deviceFilter = el("label", { class: "filter" }, "Cihaz ", deviceSelect);
   const tabButtons = tabs.map((tab) =>
-    el("button", { type: "button", role: "tab", class: "menu-item", "data-tab": tab.id }, tab.label),
+    el("button", { type: "button", role: "tab", class: "menu-item", "data-tab": tab.id }, icon(tab.id), tab.label),
   );
   const note = el("p", { class: "note" });
   const content = el("div", { class: "tab-content" });
@@ -101,7 +102,12 @@ export function renderDashboard(root: HTMLElement, options: DashboardOptions): D
       el(
         "div",
         { class: "session" },
-        el("span", {}, `${session.username} (${ROLE_NAMES[session.role]})`),
+        el(
+          "span",
+          { class: "user" },
+          session.username,
+          el("span", { class: `role role-${session.role.toLowerCase()}` }, ROLE_NAMES[session.role]),
+        ),
         lastRefresh,
         logoutButton,
       ),
