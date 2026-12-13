@@ -18,6 +18,17 @@
 .PARAMETER Yardim
   Kısa açıklama yazar; hiçbir şey çalıştırmaz.
 
+.PARAMETER Sunum
+  Ana demonun adımlarını sırayla çalıştırır; her adımdan sonra Enter bekler. Ekranda yalnızca adım başlığı,
+  çalıştırılan komut ve panelde bakılacak yer görünür. Veri silmez; veritabanına demo satırları ekler.
+
+.PARAMETER Yetki
+  İzleyici (viewer) ile eşik güncellemeyi dener ve dönen HTTP kodunu yazar (beklenen 403). Parolayı .env'den
+  okur; parola ve belirteç ekrana yazılmaz. Mevcut değerleri gönderdiği için eşik değişmez.
+
+.PARAMETER Kuru
+  Hiçbir şey çalıştırmaz, .env okumaz; yalnızca yapılacakları ve komutları yazar.
+
 .EXAMPLE
   .\scripts\demo.ps1
 .EXAMPLE
@@ -26,16 +37,22 @@
   .\scripts\demo.ps1 -Temizle
 .EXAMPLE
   .\scripts\demo.ps1 -Yardim
+.EXAMPLE
+  .\scripts\demo.ps1 -Sunum
+.EXAMPLE
+  .\scripts\demo.ps1 -Sunum -Kuru
+.EXAMPLE
+  .\scripts\demo.ps1 -Yetki
 #>
-param([switch]$Olay, [switch]$Temizle, [switch]$Yardim)
+param([switch]$Olay, [switch]$Temizle, [switch]$Yardim, [switch]$Sunum, [switch]$Yetki, [switch]$Kuru)
 
 $kok = Split-Path $PSScriptRoot -Parent
 # Demo ayarları yalnızca burada: ekrana yazılan komut ile çalıştırılan komut aynı listeden üretilir
 $normalDemo = @("--count=600", "--rate=20", "--anomaly-rate=0.05", "--duplicate-rate=0.2")
 $olayDemo = @("--count=50", "--rate=10", "--anomaly-rate=1", "--duplicate-rate=0.2")
 $temizleDemo = @("--count=10", "--rate=10", "--anomaly-rate=0", "--duplicate-rate=0")
-if ($Olay -and $Temizle) {
-    Write-Host "-Olay ve -Temizle birlikte kullanılamaz." -ForegroundColor Yellow
+if (@(@($Olay.IsPresent, $Temizle.IsPresent, $Sunum.IsPresent, $Yetki.IsPresent) | Where-Object { $_ }).Count -gt 1) {
+    Write-Host "-Olay, -Temizle, -Sunum ve -Yetki'den yalnızca biri kullanılabilir." -ForegroundColor Yellow
     exit 1
 }
 $secilen = if ($Olay) { $olayDemo } elseif ($Temizle) { $temizleDemo } else { $normalDemo }
@@ -46,6 +63,9 @@ if ($Yardim) {
     Write-Host "           .\scripts\demo.ps1 -Olay     her cihaza art arda 5 eşik dışı okuma (AKTİF alarm olayları)"
     Write-Host "           .\scripts\demo.ps1 -Temizle  her cihaza 1 normal okuma (olaylar TEMİZLENDİ olur)"
     Write-Host "           .\scripts\demo.ps1 -Yardim   bu açıklama"
+    Write-Host "           .\scripts\demo.ps1 -Sunum    ana demo, adım adım (her adımda Enter)"
+    Write-Host "           .\scripts\demo.ps1 -Yetki    izleyici ile eşik güncelleme denemesi (403)"
+    Write-Host "           -Kuru eklenirse hiçbir şey çalıştırmadan yapılacakları yazar"
     Write-Host ""
     Write-Host "Önkoşul:   Docker Desktop açık ve yığın ayakta:  docker compose up -d"
     Write-Host ""
@@ -63,8 +83,153 @@ if ($Yardim) {
     exit 0
 }
 
+# ------------------------------------------------------------------ -Yetki: izleyici eşik değiştiremez
+function Yetki-Denemesi {
+    . (Join-Path $kok "scripts\ortak.ps1")
+    $ayar = Join-Path $kok ".env"
+    if ($Kuru) {
+        Write-Host "PUT https://127.0.0.1:<API_HOST_PORT>/api/thresholds/TEMPERATURE  (izleyici belirteciyle)" -ForegroundColor Cyan
+        Write-Host "  (kuru çalışma: .env okunmadı, istek gönderilmedi; beklenen yanıt 403)"
+        return 0
+    }
+    $port = Oku-Ayar "API_HOST_PORT" $ayar
+    if (-not $port) { Write-Host "HATA: .env'de API_HOST_PORT yok" -ForegroundColor Yellow; return 1 }
+    $adres = "https://127.0.0.1:$port"
+    # Sertifika doğrulaması kapatılmaz: CA Windows güven deposunda olmalı (README)
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # Parola göndermeden önce: bu adresteki gerçekten sorgulama API'si mi?
+    $bizim = $false
+    try { Invoke-WebRequest -Uri "$adres/api/devices" -UseBasicParsing -TimeoutSec 10 | Out-Null }
+    catch {
+        $y = $_.Exception.Response
+        $bizim = $y -and [int]$y.StatusCode -eq 401 -and [string]$y.Headers["WWW-Authenticate"] -like "Bearer*" -and
+            [string]$y.ContentType -like "application/problem+json*"
+    }
+    if (-not $bizim) {
+        Write-Host "$adres adresinde sorgulama API'si yok ya da CA güven deposunda değil. Parola GÖNDERİLMEDİ." -ForegroundColor Yellow
+        return 1
+    }
+    $parola = Oku-Ayar "VIEWER_PASSWORD" $ayar
+    if (-not $parola) { Write-Host "HATA: .env'de VIEWER_PASSWORD yok" -ForegroundColor Yellow; return 1 }
+    try {
+        $govde = @{ username = "viewer"; password = $parola } | ConvertTo-Json -Compress
+        $oturum = Invoke-RestMethod -Uri "$adres/api/auth/login" -Method Post -ContentType "application/json" -Body $govde
+    }
+    catch { Write-Host "İzleyici girişi başarısız." -ForegroundColor Yellow; return 1 }
+    finally { $parola = $null; $govde = $null }
+
+    $baslik = @{ Authorization = "Bearer $($oturum.token)" }
+    # Mevcut değerler gönderilir: yetki denetimi çalışmasa bile eşik değerleri değişmez
+    $esik = (Invoke-RestMethod -Uri "$adres/api/thresholds" -Headers $baslik) | Where-Object { $_.sensorType -eq "TEMPERATURE" }
+    $ayni = @{ minValue = $esik.minValue; maxValue = $esik.maxValue } | ConvertTo-Json -Compress
+    Write-Host "PUT $adres/api/thresholds/TEMPERATURE  (izleyici belirteciyle)" -ForegroundColor Cyan
+    try {
+        $kod = [int](Invoke-WebRequest -Uri "$adres/api/thresholds/TEMPERATURE" -Method Put -Headers $baslik `
+                -ContentType "application/json" -Body $ayni -UseBasicParsing).StatusCode
+    }
+    catch { $kod = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 } }
+    finally { $oturum = $null; $baslik = $null }
+    if ($kod -eq 403) { Write-Host "403" -ForegroundColor Green; return 0 }
+    Write-Host "BEKLENMEYEN yanıt: $kod" -ForegroundColor Red
+    return 1
+}
+
+# ------------------------------------------------------------------ -Sunum: ana demo, adım adım
+function Adim-Basligi([int]$no, [string]$metin) { Write-Host ""; Write-Host "=== $no/8  $metin ===" -ForegroundColor Green }
+function Hatirlatma([string]$metin) { Write-Host "  >> $metin" -ForegroundColor Yellow }
+function Komut-Yaz([string]$metin) { Write-Host "  komut: $metin" -ForegroundColor Cyan }
+function Bekle { if (-not $Kuru) { $null = Read-Host "`n  [Enter] sonraki adım" } }
+
+function Dosya-Ac([string]$goreli) {
+    Komut-Yaz "Invoke-Item $goreli"
+    if (-not $Kuru) { Invoke-Item -LiteralPath (Join-Path $kok $goreli) }
+}
+
+# Simülatörü çalıştırır; ekrana yalnızca komutu ve gönderilen sayıları yazar
+function Simulator-Adimi([string[]]$ayarlar) {
+    $arg = @("compose", "run", "--rm", "-T", "simulator") + $ayarlar
+    Komut-Yaz "docker $($arg -join ' ')"
+    if ($Kuru) { return }
+    $eski = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8   # kapsayıcı UTF-8 yazar (Türkçe özet satırları)
+        $cikti = @(& docker @arg 2>&1 | ForEach-Object { "$_" })
+        $kod = $LASTEXITCODE
+    }
+    finally { [Console]::OutputEncoding = $eski }
+    $sayi = Ozet-Oku $cikti
+    if ($kod -ne 0 -or $null -eq $sayi) {
+        Write-Host "  HATA (çıkış kodu $kod). Son satırlar:" -ForegroundColor Red
+        $cikti | Select-Object -Last 8 | ForEach-Object { Write-Host "    $_" }
+        Write-Host "  Plan B: kopya kâğıdındaki ekran görüntüsüne geçin." -ForegroundColor Yellow
+        return
+    }
+    Write-Host "  gönderildi: $($sayi.Yeni) yeni, $($sayi.Kopya) kopya  ->  panelde okuma +$($sayi.Yeni), engellenen mükerrer +$($sayi.Kopya)"
+}
+
+# Simülatör özetinden "benzersiz" ve "mükerrer" sayıları; özet yoksa $null
+function Ozet-Oku([string[]]$satirlar) {
+    $yeni = $null
+    $kopya = $null
+    foreach ($satir in $satirlar) {
+        if ($satir -cmatch 'benzersiz gönderilen\s*:\s*(\d+)') { $yeni = $matches[1] }
+        if ($satir -cmatch 'mükerrer gönderilen\s*:\s*(\d+)') { $kopya = $matches[1] }
+    }
+    if ($null -eq $yeni -or $null -eq $kopya) { return $null }
+    return @{ Yeni = $yeni; Kopya = $kopya }
+}
+
+function Sunum-Calistir {
+    Adim-Basligi 1 "Mimari (Şekil 2.1)"
+    Dosya-Ac "docs\diyagramlar\07-mimari-guncel.png"
+    Bekle
+
+    Adim-Basligi 2 "Sistem ayakta (anlık kontrol)"
+    Komut-Yaz 'docker compose ps --format "table {{.Service}}\t{{.Status}}"'
+    if (-not $Kuru) { & docker compose ps --format "table {{.Service}}\t{{.Status}}" | Out-Host }
+    Bekle
+
+    Adim-Basligi 3 "Veri akışı"
+    Hatirlatma "Panelde (izleyici) 'Son kaydedilen okumalar' sekmesini aç"
+    Simulator-Adimi @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0")
+    Bekle
+
+    Adim-Basligi 4 "Mükerrer gönderim"
+    Hatirlatma "Panelde 'Engellenen mükerrer' kartı ve 'Engellenen mükerrerler' sekmesi"
+    Simulator-Adimi @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0.3")
+    Bekle
+
+    Adim-Basligi 5 "Eşik dışı okumalar: alarm olayları"
+    Hatirlatma "Panelde 'Alarm olayları' sekmesi, Durum = AKTİF"
+    Simulator-Adimi $olayDemo
+    Bekle
+
+    Adim-Basligi 6 "Değerler normale döner: olaylar kapanır"
+    Hatirlatma "Aynı sekmede Durum = TEMİZLENDİ"
+    Simulator-Adimi $temizleDemo
+    Bekle
+
+    Adim-Basligi 7 "Rol farkı"
+    Hatirlatma "Yönetici sekmesine geç: 'Eşikler'. İzleyicide Kaydet düğmesi yok."
+    $null = Yetki-Denemesi   # izleyici API'ye doğrudan istek atar: 403 (eşik değişmez)
+    Bekle
+
+    Adim-Basligi 8 "Yük testi sonucu"
+    Dosya-Ac "docs\test-results\u11b-yuk\hiz.png"
+    Write-Host ""
+    Write-Host "Sunum adımları bitti." -ForegroundColor Green
+}
+
 Push-Location $kok
 try {
+    if ($Yetki) { exit (Yetki-Denemesi) }
+    if ($Sunum -and $Kuru) { Sunum-Calistir; exit 0 }
+    if ($Kuru) {
+        Write-Host "Çalıştırılacak komut (kuru çalışma, çalıştırılmadı):" -ForegroundColor Cyan
+        Write-Host "  docker $($komut -join ' ')" -ForegroundColor Cyan
+        exit 0
+    }
+
     docker info *> $null
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Docker'a ulaşılamıyor. Docker Desktop'ı açıp hazır olmasını bekleyin, sonra:" -ForegroundColor Yellow
@@ -82,6 +247,8 @@ try {
         Write-Host "  docker compose up -d"
         exit 1
     }
+
+    if ($Sunum) { Sunum-Calistir; exit 0 }
 
     Write-Host "Çalıştırılan komut:" -ForegroundColor Cyan
     Write-Host "  docker $($komut -join ' ')" -ForegroundColor Cyan
