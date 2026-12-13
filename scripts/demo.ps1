@@ -200,12 +200,12 @@ function Sunum-Calistir {
     Bekle
 
     Adim-Basligi 5 "Eşik dışı okumalar: alarm olayları"
-    Hatirlatma "Panelde sol menüde 'Alarm olayları', Durum = AKTİF"
+    Hatirlatma "Panelde sol menüde 'Alarm olayları', Durum = AKTİF; sonra 'Sensörler': alarmlı sensörün grafiği"
     Simulator-Adimi $olayDemo
     Bekle
 
     Adim-Basligi 6 "Değerler normale döner: olaylar kapanır"
-    Hatirlatma "Aynı bölümde Durum = TEMİZLENDİ"
+    Hatirlatma "'Alarm olayları'nda Durum = TEMİZLENDİ; 'Sensörler'de hepsi Normal"
     Simulator-Adimi $temizleDemo
     Bekle
 
