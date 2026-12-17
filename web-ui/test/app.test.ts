@@ -119,7 +119,8 @@ describe("panel metinleri ve rol", () => {
     expect(text()).toContain("yalnızca işleme servisinin reddettikleri");
     expect(text()).toContain("Son kaydedilen okumalar");
     expect(text()).not.toContain("son ölçülen");
-    expect(text()).toContain("yeniden okuma 3.760, nedeni bilinmiyor 8.942");
+    expect(text()).toContain("cihazın tekrar gönderdiği kopyalar");
+    expect(root.querySelector(".cards")!.textContent).not.toMatch(/yeniden okuma|bilinmiyor|3\.760|8\.942/);
   });
 
   it("VIEWER reddedilenler sekmesini görmez ve o adrese istek yapmaz", async () => {

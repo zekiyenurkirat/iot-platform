@@ -9,6 +9,25 @@ export interface LoginOptions {
   onSuccess: (username: string, response: LoginResponse) => void;
 }
 
+/** Giriş ekranının sol bölmesi: projenin kısa tanıtımı (yalnız metin). */
+const PROJECT_TITLE = "Güvenli ve Ölçeklenebilir, Olay Güdümlü IoT Veri Toplama ve İzleme Platformu";
+const PROJECT_SUMMARY = "Sensör verisini MQTT ile toplar, Kafka üzerinden işler ve PostgreSQL'de saklar.";
+const FEATURES: [string, string][] = [
+  ["TLS ve rol bazlı yetki", "MQTT ve API trafiği şifreli; eşikleri yalnızca yönetici değiştirir."],
+  ["Mükerrer kayıt önleme", "Aynı olay kaç kez gelirse gelsin tek satır olarak saklanır."],
+  ["Alarm takibi", "Eşik dışı değerler alarm olayı olarak izlenir."],
+];
+
+function hero(): HTMLElement {
+  return el(
+    "aside",
+    { class: "login-hero", "aria-label": "Proje" },
+    el("p", { class: "hero-title" }, PROJECT_TITLE),
+    el("p", { class: "hero-summary" }, PROJECT_SUMMARY),
+    el("ul", {}, ...FEATURES.map(([title, detail]) => el("li", {}, el("strong", {}, title), el("span", {}, detail)))),
+  );
+}
+
 const ERRORS = {
   unauthorized: "Kullanıcı adı veya parola hatalı",
   database: "Veritabanına ulaşılamıyor",
@@ -62,11 +81,16 @@ export function renderLogin(root: HTMLElement, options: LoginOptions): void {
   );
   root.replaceChildren(
     el(
-      "main",
-      { class: "login" },
-      el("h1", {}, "IoT İzleme Paneli"),
-      ...(options.notice ? [el("p", { class: "notice", role: "status" }, options.notice)] : []),
-      form,
+      "div",
+      { class: "login-page" },
+      hero(),
+      el(
+        "main",
+        { class: "login" },
+        el("h1", {}, "IoT İzleme Paneli"),
+        ...(options.notice ? [el("p", { class: "notice", role: "status" }, options.notice)] : []),
+        form,
+      ),
     ),
   );
   username.focus();

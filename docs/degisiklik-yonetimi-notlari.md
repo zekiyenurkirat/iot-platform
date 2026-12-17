@@ -419,3 +419,70 @@ sonra, alanlar boşken alınacak. Görünüm öğrenci tarafından uygun bulundu
 
 **Raporlarda:** teslim edilen raporlardaki arayüz görüntüleri önceki görünümdedir; değiştirilmez. Final raporunda yeni
 görünümün görüntüleri kullanılabilir.
+
+## DY-25: Web arayüzünde yeni görsel tema, sol menü ve iki bölmeli giriş ekranı
+
+Talep (öğrenci): turuncu ana renkli, gri-beyaz zeminli, profesyonel bir izleme arayüzü (başka platformların logosu, adı
+ya da tasarımı kullanılmadan); sekmeler yerine sol menü; iki bölmeli giriş ekranı; sensör bilgileri ve eşik çizgili çizgi
+grafiği.
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-1 | Turuncu ana renk; kırmızı yalnız alarm ve uyarı, yeşil yalnız "normal"; durum yazıyla da belirtilir | Mavi vurgu | Talep; renk tek ipucu olmasın | Koyu tema (projeksiyonda okunurluk riski) |
+| T-2 | Sekmeler sol menüye taşındı; bölüm adları, rol kuralları ve açılış bölümü aynı | Yatay sekmeler | Tablolar için dikey yer açılır; demo akışı korunur | Üst menü |
+| T-3 | Alçak kartlar (artış bilgisi sayının yanında), sık tablo satırları; uzun metinli "Reddedilenler" satıra sarar | 1536x730'da 6 satır | Aynı ekranda 9-11 satır | Kartları gizlemek (demo adımları kartlara bakıyor) |
+| T-4 | Giriş ekranı: solda proje adı ve üç özellik, sağda aynı form; görsel ya da logo yok | Ortada tek kutu | Talep | Tek bölme |
+
+Arka uç (API, veritabanı), nginx ve güvenlik başlıkları (CSP) değişmedi; dışarıdan yüklenen bir şey eklenmedi. Yetki
+davranışı aynı: Reddedilenler yalnız yöneticide, eşiği yalnız yönetici değiştirir (sunucuda denetlenir).
+
+Doğrulama: vitest 72/72 (6'sı yeni: giriş bölmeleri, menü adları ve rol farkı), tip denetimi temiz. Sahte veriyle
+tarayıcıda 1536, 1366, 1024, 800 ve 420 px genişliklerde sayfada yatay kaydırma 0, taşan kart 0.
+
+İkinci aşama ve ilk denemeden sonraki düzeltmeler:
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-5 | Artış bilgisi sayının altında, kartlar eşit yükseklikte; menü adları tek satır, küçük satır içi SVG simgeler; rol renkli etiket (yazıyla birlikte); izleyiciye Eşikler'de "yalnızca görüntüleyebilirsiniz" notu | Bilgi sayının yanında iki satır; iki ad bölünüyor; rol düz yazı | Öğrencinin ilk deneme geri bildirimi; yetki denetimi değişmedi | Simge kütüphanesi (ek bağımlılık) |
+| T-6 | "Sensörler" bölümü: toplam ve türe göre sayı, her sensörün son değeri ve "2 dk önce" biçiminde yaşı, AKTİF alarm olayı olan satır kırmızı ve "Alarm" yazılı | Yoktu | Hangi sensörün sorunlu olduğu tek bakışta görülsün | Çevrimiçi/çevrimdışı durumu: simülatör yalnız demoda çalıştığı için yanıltıcı olurdu |
+| T-7 | Kütüphanesiz SVG çizgi grafiği: son 50 okuma, alt ve üst eşik kesik kırmızı çizgi, eşik dışı noktalar kırmızı | Yoktu | İnternet ve paket bağımlılığı yok, içerik güvenlik politikası değişmiyor | Chart.js (pakete yaklaşık yüzlerce KB ekler) |
+| T-8 | Yatay eksen zaman ölçekli değil, okumalar eşit aralıkla | — | Demo verisinde günlerce boşluk var; zaman ölçeği çizgiyi sıkıştırırdı. Grafikte yalnız ilk ve son okumanın zamanı yazılı | Zaman ölçeği ve boşlukta çizgiyi kesme |
+| T-9 | Mevcut uçlar kullanıldı; sensör başına bir "son değer" isteği, yalnız bölüm açıkken | — | Arka uca dokunmama şartı | Tek toplu uç (arka uç değişikliği) |
+
+Sınır: istek sayısı sensör sayısıyla artar (10 sensörde her yenilemede sayaç isteğiyle birlikte 15 istek);
+sensör sayısı yüzlere çıkarsa toplu bir uç gerekir.
+
+Doğrulama (ikinci aşama): vitest 85/85, tip denetimi temiz. Sahte veriyle tarayıcıda 1536x730'da 10 sensör ve grafik
+tek ekranda; 1536, 1366, 1024 ve 420 px'te sayfada yatay kaydırma yok; konsolda hata yok. Gerçek veriyle ve
+`demo.ps1 -Sunum` ile bu arayüzde henüz prova yapılmadı.
+
+
+Önizleme geri bildirimiyle üç düzeltme:
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-10 | "Engellenen mükerrer" kartının açıklaması "cihazın tekrar gönderdiği kopyalar"; yeniden okuma ve bilinmiyor sayıları yalnız "Engellenen mükerrerler" bölümünde (Neden süzgeci) | Açıklamada üç sayı yan yana | Büyük sayı yalnız tekrar gönderimdir (API: `blockedDuplicates`); diğerleri toplamla karışıyordu | Kartta toplam göstermek (farklı nedenleri tek sayıda birleştirirdi) |
+| T-11 | Grafiğin altında yalnız okuma sayısı, zaman aralığı ve eşik dışı sayısı; eksenin zaman ölçekli olmadığı cümlesi kaldırıldı (karar T-8 aynen geçerli) | Açıklayıcı ikinci cümle | Öğrenci isteği; sade görünüm | Cümleyi ipucu (title) olarak tutmak |
+| T-12 | Eşik etiketleri hep çizim alanının içinde: altta yer yoksa çizginin üstüne, iki etiket yakınsa yan yana; uzun sayılarda sol boşluk genişler | Alt etiket zaman yazısına biniyor, üst etiket kenardan kırpılıyordu | Ölçüm: 3000 rastgele eşik/veri durumunun 478'inde çakışma ya da kırpılma, düzeltmeden sonra 0 | Etiketleri grafiğin üstünde açıklama satırı yapmak |
+
+Doğrulama: vitest 93/93 (eşik yerleşimi için 8 yeni durum), tip denetimi temiz; tarayıcıda yazı kutuları ölçülerek 11 uç
+durumda ve 3000 rastgele durumda çakışma ve kırpılma yok.
+
+Gerçek veriyle ilk denemeden sonraki değişiklikler:
+
+| No | Karar | Önceki hali | Gerekçe | Alternatif |
+| --- | --- | --- | --- | --- |
+| T-13 | `demo.ps1` terminale tam adres yazmaz: "PUT /api/thresholds/TEMPERATURE (izleyici)" | Tıklanabilir adres | Tıklayınca tarayıcı belirteçsiz gidip 401 gösteriyordu | Adresi metin olarak tırnak içinde yazmak (terminal yine bağlantı yapardı) |
+| T-14 | Menü genişliği en uzun ada göre; seçili öğe kalınlaşmıyor | Sabit genişlik; seçili "Son kaydedilen okumalar" kesiliyordu | Yazı tipi ve yakınlaştırma farkından bağımsız | Menüyü sabit daha geniş yapmak |
+| T-15 | "Son kaydedilen okumalar": en son 200 kayıt, tarayıcıda 20'şer sayfa. Sensörler: grafikteki okumalar 50'şer sayfa (sunucuda) | Son 20; grafik yalnız son 50 | `/api/readings` sayfa parametresi sunmuyor, en çok 200 veriyor; cihaz okuma ucu sayfalıyor | Uca sayfalama eklemek (arka uç değişikliği) |
+| T-16 | Başlıkta zil ve aktif alarm olayı sayısı; yeni olayda 5 saniyelik uyarı. Mevcut alarm olayı ucu 3 saniyede bir sorulur | Yoktu | Alarm hangi bölümdeyken olursa olsun görülsün | Sunucudan itme (WebSocket/SSE): arka uç değişikliği |
+| T-17 | Grafikte kırmızı nokta ve "Eşik dışı" sayısı alarm kayıtlarına göre; kesik çizgi güncel eşik | Güncel eşikle yeniden hesaplanıyordu | Eşik değişince eski ölçümler "eşik dışı" görünürdü; sistemde karar ölçüm işlenirken verilir (ADR-0015) | Okuma yanıtına alarm bilgisi eklemek (arka uç değişikliği) |
+| T-18 | Demoya "eşik değişikliğinin etkisi" adımı (30, sonra 50); simülatör sabit `--seed=67` ile; betik eşiği okuyup doğrular, değiştirmez | Adım yoktu | Normal sıcaklık 15-35 arasında; rastgele değerlerle hiçbir sensörün alarmda kalmama olasılığı yaklaşık üçte birdi | Eşiği daha düşük seçmek (yine rastgele sonuç) |
+
+Sınır: zil iki sorgu (3 saniye) arasında başlayıp kapanan olayı göstermez; sayı son 5.000 alarm kaydından hesaplanan
+olaylardandır.
+
+Doğrulama: vitest 100/100, tip denetimi temiz. `seed=67` gerçek simülatör sınıfıyla denendi: sensor-004 34,92 ve
+sensor-010 32,94 ile biter, sensor-001 ve sensor-007 30'un altında. `demo.ps1 -Yetki` 403 döndü; eşik denetimi 50'yi
+okudu. Sahte veriyle 420-1920 px'te menü kesilmiyor, konsolda hata yok. 7. adım gerçek sistemde baştan sona henüz
+denenmedi.

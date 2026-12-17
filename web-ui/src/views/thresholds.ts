@@ -63,10 +63,10 @@ export function createThresholdView(options: ThresholdViewOptions): ThresholdVie
     { class: "thresholds" },
     el(
       "p",
-      { class: "note" },
+      { class: admin ? "note" : "notice" },
       admin
         ? "Yeni eşik, bundan sonra işlenen okumalara uygulanır; eski alarmlar değişmez."
-        : "Eşikleri yalnızca yönetici değiştirebilir.",
+        : "Bu bölümü yalnızca görüntüleyebilirsiniz; eşikleri yönetici değiştirir.",
     ),
     status,
     el(

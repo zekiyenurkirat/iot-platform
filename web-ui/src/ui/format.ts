@@ -20,6 +20,16 @@ export function formatTime(iso: string): string {
   return `${two(d.getDate())}.${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
 
+/** "az önce", "2 dk önce": son verinin ne kadar eski olduğunu gösterir (çevrimiçi/çevrimdışı hükmü vermez). */
+export function formatAgo(iso: string, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
+  if (seconds < 10) return "az önce";
+  if (seconds < 60) return `${seconds} sn önce`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} dk önce`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} sa önce`;
+  return `${Math.floor(seconds / 86_400)} gün önce`;
+}
+
 export const SENSOR_NAMES: Record<SensorType, string> = {
   TEMPERATURE: "Sıcaklık",
   HUMIDITY: "Nem",

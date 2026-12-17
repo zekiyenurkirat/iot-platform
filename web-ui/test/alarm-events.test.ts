@@ -8,7 +8,9 @@ let api: FakeApi;
 
 const query = <T extends HTMLElement>(selector: string): T => root.querySelector<T>(selector)!;
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
-const eventCalls = (): string[] => api.calls.filter((call) => call.includes("/api/alarm-events"));
+// Başlıktaki zilin her yenilemedeki sorgusu (status=AKTIF&size=100) sayılmaz; burada sekmenin kendi listesi denetlenir
+const eventCalls = (): string[] =>
+  api.calls.filter((call) => call.includes("/api/alarm-events") && call !== "GET /api/alarm-events?status=AKTIF&size=100");
 const rows = (): string[][] =>
   [...root.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent!));
 

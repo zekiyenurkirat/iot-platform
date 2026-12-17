@@ -10,7 +10,7 @@
 
 .PARAMETER Olay
   Alarm olayı oluşturur: 50 okumanın HEPSİ eşik dışıdır (her cihaza art arda 5), bir kısmı mükerrer gönderilir.
-  Panelde "Alarm olayları" sekmesinde 10 AKTİF olay görünür.
+  Panelde "Alarm olayları" bölümünde 10 AKTİF olay görünür.
 
 .PARAMETER Temizle
   Her cihaza bir normal okuma gönderir (10 okuma): açık olaylar TEMİZLENDİ olur.
@@ -51,6 +51,8 @@ $kok = Split-Path $PSScriptRoot -Parent
 $normalDemo = @("--count=600", "--rate=20", "--anomaly-rate=0.05", "--duplicate-rate=0.2")
 $olayDemo = @("--count=50", "--rate=10", "--anomaly-rate=1", "--duplicate-rate=0.2")
 $temizleDemo = @("--count=10", "--rate=10", "--anomaly-rate=0", "--duplicate-rate=0")
+# Normal değerler, sabit seed: sıcaklık üst eşiği 30 iken her seferinde sensor-004 ve sensor-010 alarmda kalır
+$esikDemo = @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0", "--seed=67")
 if (@(@($Olay.IsPresent, $Temizle.IsPresent, $Sunum.IsPresent, $Yetki.IsPresent) | Where-Object { $_ }).Count -gt 1) {
     Write-Host "-Olay, -Temizle, -Sunum ve -Yetki'den yalnızca biri kullanılabilir." -ForegroundColor Yellow
     exit 1
@@ -84,16 +86,12 @@ if ($Yardim) {
 }
 
 # ------------------------------------------------------------------ -Yetki: izleyici eşik değiştiremez
-function Yetki-Denemesi {
+# İzleyici olarak giriş yapar; @{ Adres; Baslik } ya da $null döner. Parola ve belirteç ekrana yazılmaz.
+function Izleyici-Oturumu {
     . (Join-Path $kok "scripts\ortak.ps1")
     $ayar = Join-Path $kok ".env"
-    if ($Kuru) {
-        Write-Host "PUT https://127.0.0.1:<API_HOST_PORT>/api/thresholds/TEMPERATURE  (izleyici belirteciyle)" -ForegroundColor Cyan
-        Write-Host "  (kuru çalışma: .env okunmadı, istek gönderilmedi; beklenen yanıt 403)"
-        return 0
-    }
     $port = Oku-Ayar "API_HOST_PORT" $ayar
-    if (-not $port) { Write-Host "HATA: .env'de API_HOST_PORT yok" -ForegroundColor Yellow; return 1 }
+    if (-not $port) { Write-Host "HATA: .env'de API_HOST_PORT yok" -ForegroundColor Yellow; return $null }
     $adres = "https://127.0.0.1:$port"
     # Sertifika doğrulaması kapatılmaz: CA Windows güven deposunda olmalı (README)
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -106,23 +104,60 @@ function Yetki-Denemesi {
             [string]$y.ContentType -like "application/problem+json*"
     }
     if (-not $bizim) {
-        Write-Host "$adres adresinde sorgulama API'si yok ya da CA güven deposunda değil. Parola GÖNDERİLMEDİ." -ForegroundColor Yellow
-        return 1
+        Write-Host "127.0.0.1, $port numaralı portta sorgulama API'si yok ya da CA güven deposunda değil. Parola GÖNDERİLMEDİ." -ForegroundColor Yellow
+        return $null
     }
     $parola = Oku-Ayar "VIEWER_PASSWORD" $ayar
-    if (-not $parola) { Write-Host "HATA: .env'de VIEWER_PASSWORD yok" -ForegroundColor Yellow; return 1 }
+    if (-not $parola) { Write-Host "HATA: .env'de VIEWER_PASSWORD yok" -ForegroundColor Yellow; return $null }
     try {
         $govde = @{ username = "viewer"; password = $parola } | ConvertTo-Json -Compress
         $oturum = Invoke-RestMethod -Uri "$adres/api/auth/login" -Method Post -ContentType "application/json" -Body $govde
     }
-    catch { Write-Host "İzleyici girişi başarısız." -ForegroundColor Yellow; return 1 }
+    catch { Write-Host "İzleyici girişi başarısız." -ForegroundColor Yellow; return $null }
     finally { $parola = $null; $govde = $null }
 
-    $baslik = @{ Authorization = "Bearer $($oturum.token)" }
+    return @{ Adres = $adres; Baslik = @{ Authorization = "Bearer $($oturum.token)" } }
+}
+
+# Sıcaklık eşiği satırı; okunamazsa $null
+function Sicaklik-Esigi($oturum) {
+    try { return (Invoke-RestMethod -Uri "$($oturum.Adres)/api/thresholds" -Headers $oturum.Baslik) | Where-Object { $_.sensorType -eq "TEMPERATURE" } }
+    catch { return $null }
+}
+
+# Sıcaklık üst eşiği beklenen değerde mi? Değilse uyarır, düzeltilmesini bekleyip bir kez daha bakar. Eşiği değiştirmez.
+function Esik-Dogrula([double]$beklenen) {
+    if ($Kuru) { Komut-Yaz "eşik denetimi (kuru çalışma: yapılmadı); beklenen sıcaklık üst eşiği $beklenen"; return }
+    foreach ($deneme in 1, 2) {
+        $oturum = Izleyici-Oturumu
+        $esik = if ($oturum) { Sicaklik-Esigi $oturum }
+        $oturum = $null
+        if ($esik -and [double]$esik.maxValue -eq $beklenen) {
+            Write-Host "  doğrulandı: sıcaklık üst eşiği $beklenen" -ForegroundColor Green
+            return
+        }
+        $bulunan = if ($esik) { $esik.maxValue } else { "okunamadı" }
+        Write-Host "  DİKKAT: sıcaklık üst eşiği $bulunan, beklenen $beklenen. Yönetici sekmesinde $beklenen yazıp Kaydet." -ForegroundColor Red
+        if ($deneme -eq 1) { $null = Read-Host "  [Enter] yeniden denetle" }
+    }
+}
+
+# ------------------------------------------------------------------ -Yetki: izleyici eşik değiştiremez
+function Yetki-Denemesi {
+    if ($Kuru) {
+        Write-Host "PUT /api/thresholds/TEMPERATURE (izleyici)" -ForegroundColor Cyan
+        Write-Host "  (kuru çalışma: .env okunmadı, istek gönderilmedi; beklenen yanıt 403)"
+        return 0
+    }
+    $oturum = Izleyici-Oturumu
+    if (-not $oturum) { return 1 }
+    $adres = $oturum.Adres
+    $baslik = $oturum.Baslik
     # Mevcut değerler gönderilir: yetki denetimi çalışmasa bile eşik değerleri değişmez
-    $esik = (Invoke-RestMethod -Uri "$adres/api/thresholds" -Headers $baslik) | Where-Object { $_.sensorType -eq "TEMPERATURE" }
+    $esik = Sicaklik-Esigi $oturum
+    if (-not $esik) { Write-Host "Eşikler okunamadı." -ForegroundColor Yellow; return 1 }
     $ayni = @{ minValue = $esik.minValue; maxValue = $esik.maxValue } | ConvertTo-Json -Compress
-    Write-Host "PUT $adres/api/thresholds/TEMPERATURE  (izleyici belirteciyle)" -ForegroundColor Cyan
+    Write-Host "PUT /api/thresholds/TEMPERATURE (izleyici)" -ForegroundColor Cyan
     try {
         $kod = [int](Invoke-WebRequest -Uri "$adres/api/thresholds/TEMPERATURE" -Method Put -Headers $baslik `
                 -ContentType "application/json" -Body $ayni -UseBasicParsing).StatusCode
@@ -135,7 +170,7 @@ function Yetki-Denemesi {
 }
 
 # ------------------------------------------------------------------ -Sunum: ana demo, adım adım
-function Adim-Basligi([int]$no, [string]$metin) { Write-Host ""; Write-Host "=== $no/8  $metin ===" -ForegroundColor Green }
+function Adim-Basligi([int]$no, [string]$metin) { Write-Host ""; Write-Host "=== $no/9  $metin ===" -ForegroundColor Green }
 function Hatirlatma([string]$metin) { Write-Host "  >> $metin" -ForegroundColor Yellow }
 function Komut-Yaz([string]$metin) { Write-Host "  komut: $metin" -ForegroundColor Cyan }
 function Bekle { if (-not $Kuru) { $null = Read-Host "`n  [Enter] sonraki adım" } }
@@ -190,31 +225,47 @@ function Sunum-Calistir {
     Bekle
 
     Adim-Basligi 3 "Veri akışı"
-    Hatirlatma "Panelde (izleyici) 'Son kaydedilen okumalar' sekmesini aç"
+    Hatirlatma "Panelde (izleyici) sol menüden 'Son kaydedilen okumalar' bölümünü aç"
     Simulator-Adimi @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0")
     Bekle
 
     Adim-Basligi 4 "Mükerrer gönderim"
-    Hatirlatma "Panelde 'Engellenen mükerrer' kartı ve 'Engellenen mükerrerler' sekmesi"
+    Hatirlatma "Panelde 'Engellenen mükerrer' kartı ve sol menüde 'Engellenen mükerrerler'"
     Simulator-Adimi @("--count=100", "--rate=20", "--anomaly-rate=0", "--duplicate-rate=0.3")
     Bekle
 
     Adim-Basligi 5 "Eşik dışı okumalar: alarm olayları"
-    Hatirlatma "Panelde 'Alarm olayları' sekmesi, Durum = AKTİF"
+    Hatirlatma "Panelde sol menüde 'Alarm olayları', Durum = AKTİF; sonra 'Sensörler': alarmlı sensörün grafiği"
     Simulator-Adimi $olayDemo
     Bekle
 
     Adim-Basligi 6 "Değerler normale döner: olaylar kapanır"
-    Hatirlatma "Aynı sekmede Durum = TEMİZLENDİ"
+    Hatirlatma "'Alarm olayları'nda Durum = TEMİZLENDİ; 'Sensörler'de hepsi Normal"
     Simulator-Adimi $temizleDemo
     Bekle
 
-    Adim-Basligi 7 "Rol farkı"
+    Adim-Basligi 7 "Eşik değişikliğinin etkisi"
+    Hatirlatma "Yönetici sekmesi: 'Eşikler' > Sıcaklık üst eşiği 30 > Kaydet"
+    Hatirlatma "Söyle: yeni eşik yalnız bundan sonra işlenen ölçümlere uygulanır; geçmiş alarmlar değişmez."
+    if (-not $Kuru) { $null = Read-Host "`n  [Enter] eşiği kaydettikten sonra" }
+    Esik-Dogrula 30
+    Simulator-Adimi $esikDemo
+    Hatirlatma "İzleyici sekmesi: zil 2; 'Sensörler'de sensor-004 ve sensor-010 Alarm; sensor-004'e tıkla: üst eşik çizgisi 30"
+    Bekle
+    Hatirlatma "Yönetici sekmesi: Sıcaklık üst eşiği 50 > Kaydet"
+    if (-not $Kuru) { $null = Read-Host "`n  [Enter] eşiği kaydettikten sonra" }
+    Esik-Dogrula 50
+    Simulator-Adimi $temizleDemo
+    Hatirlatma "İzleyici sekmesi: zil 0, 'Sensörler'de hepsi Normal"
+    Esik-Dogrula 50
+    Bekle
+
+    Adim-Basligi 8 "Rol farkı"
     Hatirlatma "Yönetici sekmesine geç: 'Eşikler'. İzleyicide Kaydet düğmesi yok."
     $null = Yetki-Denemesi   # izleyici API'ye doğrudan istek atar: 403 (eşik değişmez)
     Bekle
 
-    Adim-Basligi 8 "Yük testi sonucu"
+    Adim-Basligi 9 "Yük testi sonucu"
     Dosya-Ac "docs\test-results\u11b-yuk\hiz.png"
     Write-Host ""
     Write-Host "Sunum adımları bitti." -ForegroundColor Green

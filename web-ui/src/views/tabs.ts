@@ -22,8 +22,11 @@ import {
   formatValue,
 } from "../ui/format";
 import type { Cell } from "../ui/table";
+import { CHART_SIZE, loadSensors, type SensorData } from "./sensors";
 
 export const PAGE_SIZE = 20;
+/** /api/readings en çok bu kadar kayıt verir ve sayfa parametresi yoktur; sayfalama bu pencerede tarayıcıda yapılır. */
+export const LAST_LIMIT = 200;
 
 export interface TabQuery {
   deviceId: string;
@@ -31,18 +34,24 @@ export interface TabQuery {
   cause: CauseFilter;
   /** Yalnızca alarm olaylarında; boş: hepsi. */
   status: EventStatus | "";
+  /** Yalnızca Sensörler bölümünde: grafiği gösterilen cihaz (boşsa kendiliğinden seçilir). */
+  sensor: string;
 }
 
 export interface TabData {
   rows: Cell[][];
   /** Sayfalı listelerde toplam kayıt; sayfasız listede null. */
   totalItems: number | null;
+  /** Sayfa başına kayıt; verilmezse PAGE_SIZE. */
+  pageSize?: number;
   /** Yalnızca eşik sekmesinde: satırlar tabloya değil, düzenlenebilir eşik görünümüne gider. */
   thresholds?: Threshold[];
+  /** Yalnızca Sensörler bölümünde: tablo ve grafik birlikte çizilir. */
+  sensors?: SensorData;
 }
 
 export interface Tab {
-  id: "readings" | "alarms" | "alarm-events" | "duplicates" | "rejected" | "thresholds";
+  id: "readings" | "sensors" | "alarms" | "alarm-events" | "duplicates" | "rejected" | "thresholds";
   label: string;
   headers: string[];
   emptyText: string;
@@ -63,12 +72,13 @@ const READINGS: Tab = {
   label: "Son kaydedilen okumalar",
   headers: ["Kaydedilme", "Ölçüm", "Cihaz", "Tip", "Değer"],
   emptyText: "Henüz okuma yok.",
-  note: `Veritabanına en son kaydedilen ${PAGE_SIZE} okuma.`,
+  note: `Veritabanına en son kaydedilen ${LAST_LIMIT} okuma (API'nin üst sınırı), sayfa başına ${PAGE_SIZE}.`,
   async load(client, query) {
-    const readings = await client.get<Reading[]>(`/api/readings?${parameters(query, { limit: String(PAGE_SIZE) })}`);
+    const readings = await client.get<Reading[]>(`/api/readings?${parameters(query, { limit: String(LAST_LIMIT) })}`);
+    const first = query.page * PAGE_SIZE;
     return {
-      totalItems: null,
-      rows: readings.map((r) => [
+      totalItems: readings.length,
+      rows: readings.slice(first, first + PAGE_SIZE).map((r) => [
         formatTime(r.receivedAt),
         formatTime(r.measuredAt),
         r.deviceId,
@@ -76,6 +86,20 @@ const READINGS: Tab = {
         formatValue(r.value, r.unit),
       ]),
     };
+  },
+};
+
+const SENSORS: Tab = {
+  id: "sensors",
+  label: "Sensörler",
+  headers: [],
+  emptyText: "",
+  note:
+    "Alarm: cihazda AKTİF alarm olayı var. Bir satıra tıklayınca grafiği açılır. " +
+    "Kırmızı nokta: alarm üretmiş ölçüm (ölçüm işlendiği andaki eşikle).",
+  async load(client, query) {
+    const sensors = await loadSensors(client, query.sensor || null, query.page);
+    return { rows: [], totalItems: sensors.totalReadings, pageSize: CHART_SIZE, sensors };
   },
 };
 
@@ -189,6 +213,6 @@ const THRESHOLDS: Tab = {
 /** Reddedilenler yalnızca yöneticiye gösterilir; asıl engel API'dedir (403). */
 export function tabsFor(role: Role): Tab[] {
   return role === "ADMIN"
-    ? [READINGS, ALARMS, ALARM_EVENTS, DUPLICATES, REJECTED, THRESHOLDS]
-    : [READINGS, ALARMS, ALARM_EVENTS, DUPLICATES, THRESHOLDS];
+    ? [READINGS, SENSORS, ALARMS, ALARM_EVENTS, DUPLICATES, REJECTED, THRESHOLDS]
+    : [READINGS, SENSORS, ALARMS, ALARM_EVENTS, DUPLICATES, THRESHOLDS];
 }

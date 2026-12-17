@@ -10,13 +10,8 @@ interface CardDefinition {
 
 const CARDS: CardDefinition[] = [
   { label: "Kaydedilen okuma", value: (s) => s.readings, note: () => "veritabanındaki ölçüm sayısı" },
-  {
-    label: "Engellenen mükerrer",
-    value: (s) => s.blockedDuplicates,
-    note: (s) =>
-      `tekrar gönderim · ayrıca yeniden okuma ${formatCount(s.duplicatesByCause.YENIDEN_OKUMA)}, ` +
-      `nedeni bilinmiyor ${formatCount(s.duplicatesByCause.BILINMIYOR)}`,
-  },
+  // Sayı yalnız tekrar gönderimlerdir; diğer nedenler "Engellenen mükerrerler" bölümündeki süzgeçte görünür
+  { label: "Engellenen mükerrer", value: (s) => s.blockedDuplicates, note: () => "cihazın tekrar gönderdiği kopyalar" },
   { label: "Alarm", value: (s) => s.alarms, note: () => "eşik dışı ölçüm" },
   {
     label: "Reddedilen",
